@@ -216,6 +216,7 @@
   <script>
     const MERCHANT_ID = '140488';
     const SESSION_PREFIX = 'if_ticket_state_';
+    const ACTIVE_TICKET_KEY = 'if_active_ticket_v2';
 
     function normalizeBoard(raw) {
       const clean = String(raw || '').replace(/\D+/g, '').slice(0, 4);
@@ -238,7 +239,6 @@
       return '199' + String(Math.floor(1000000 + Math.random() * 9000000));
     }
 
-    // Генератор QR-коду Version 4-M (33x33) за стандартом ISO/IEC 18004
     function generateQrSvgV4(text) {
       const EXP = new Uint8Array(512);
       const LOG = new Uint8Array(256);
@@ -406,32 +406,45 @@
       return `<svg viewBox="0 0 ${N} ${N}" width="231" height="231" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect width="${N}" height="${N}" fill="#ffffff"/><path d="${path}" fill="#000000"/></svg>`;
     }
 
+    async function keepScreenAwake() {
+      if ('wakeLock' in navigator) {
+        try { await navigator.wakeLock.request('screen'); } catch {}
+      }
+    }
+
     (function initTicket() {
       const params = new URLSearchParams(window.location.search);
       const board = normalizeBoard(params.get('b') || params.get('n') || '0112');
+      const paramId = params.get('id');
       const isFresh = params.has('new');
       const storageKey = SESSION_PREFIX + board;
 
       let state = null;
       if (!isFresh) {
         try {
-          const raw = sessionStorage.getItem(storageKey);
-          if (raw) state = JSON.parse(raw);
+          const raw = sessionStorage.getItem(storageKey) || localStorage.getItem(ACTIVE_TICKET_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed.board === board && (!paramId || parsed.ticketNo === paramId)) {
+              state = parsed;
+            }
+          }
         } catch {}
       }
 
       if (!state || !state.ticketNo || !state.createdAt) {
         state = {
           board,
-          ticketNo: params.get('id') && /^\d{10}$/.test(params.get('id')) ? params.get('id') : generateTicketNumber(),
+          ticketNo: paramId && /^\d{10}$/.test(paramId) ? paramId : generateTicketNumber(),
           createdAt: Date.now()
         };
-        try {
-          sessionStorage.setItem(storageKey, JSON.stringify(state));
-        } catch {}
       }
 
-      // Прибираємо технічний параметр new з адресного рядка, щоб оновлення вкладки не скидало таймер
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify(state));
+        localStorage.setItem(ACTIVE_TICKET_KEY, JSON.stringify(state));
+      } catch {}
+
       if (isFresh && window.history && window.history.replaceState) {
         const cleanUrl = `./ticket.html?id=${encodeURIComponent(state.ticketNo)}&b=${encodeURIComponent(board)}`;
         window.history.replaceState(null, '', cleanUrl);
@@ -469,6 +482,11 @@
           if (!tick()) clearInterval(intervalId);
         }, 1000);
       }
+
+      keepScreenAwake();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') keepScreenAwake();
+      });
 
       document.getElementById('shareBtn').addEventListener('click', () => {
         if (navigator.share) {
