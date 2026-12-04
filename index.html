@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060608" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ІФ Проїзд" />
+  <title>Івано-Франківськ · Проїзд</title>
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #060608;
+      --chassis-top: #121216;
+      --chassis-btm: #0a0a0d;
+      --pass-top: #19191f;
+      --pass-btm: #101014;
+      --ivory: #f7f5f0;
+      --champagne: #d6c7ae;
+      --champagne-dim: rgba(214, 199, 174, 0.34);
+      --muted: #7e7d86;
+      --subtle: #494850;
+      --key-bg: rgba(255, 255, 255, 0.025);
+      --key-hover: rgba(255, 255, 255, 0.055);
+      --key-active: rgba(214, 199, 174, 0.12);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      min-height: 100dvh;
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(65% 45% at 50% 0%, rgba(214, 199, 174, 0.07) 0%, transparent 100%),
+        radial-gradient(50% 40% at 50% 100%, rgba(255, 255, 255, 0.025) 0%, transparent 100%);
+      color: var(--ivory);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(12px, env(safe-area-inset-top))
+        14px
+        max(14px, env(safe-area-inset-bottom));
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.032;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .chassis {
+      width: 100%;
+      max-width: 384px;
+      border-radius: 32px;
+      padding: clamp(16px, 2.4vh, 22px);
+      background:
+        linear-gradient(180deg, var(--chassis-top) 0%, var(--chassis-btm) 100%) padding-box,
+        linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0.015) 100%) border-box;
+      border: 1px solid transparent;
+      box-shadow:
+        0 40px 90px -20px rgba(0, 0, 0, 0.92),
+        0 0 0 1px rgba(0, 0, 0, 0.8),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(12px, 1.8vh, 16px);
+      position: relative;
+      z-index: 1;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background:
+        linear-gradient(145deg, #222229, #131317) padding-box,
+        linear-gradient(145deg, rgba(214, 199, 174, 0.35), rgba(255, 255, 255, 0.04)) border-box;
+      border: 1px solid transparent;
+      display: grid;
+      place-items: center;
+      color: var(--champagne);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .brand-city {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .brand-sub {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ivory);
+      letter-spacing: -0.01em;
+    }
+
+    .protocol-tag {
+      font-family: 'Space Grotesk', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .pass-screen {
+      border-radius: 22px;
+      padding: clamp(18px, 2.6vh, 24px) 18px 14px;
+      background:
+        radial-gradient(90% 90% at 50% 0%, rgba(214, 199, 174, 0.06), transparent 70%),
+        linear-gradient(180deg, var(--pass-top) 0%, var(--pass-btm) 100%) padding-box,
+        linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.025) 100%) border-box;
+      border: 1px solid transparent;
+      box-shadow: inset 0 12px 28px -12px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      transition: border-color 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out);
+    }
+
+    .pass-screen.ready {
+      background:
+        radial-gradient(85% 85% at 50% 0%, rgba(214, 199, 174, 0.11), transparent 72%),
+        linear-gradient(180deg, var(--pass-top) 0%, var(--pass-btm) 100%) padding-box,
+        linear-gradient(180deg, rgba(214, 199, 174, 0.36) 0%, rgba(214, 199, 174, 0.06) 100%) border-box;
+    }
+
+    .screen-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .readout {
+      font-family: 'Space Grotesk', -apple-system, sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+      font-size: clamp(48px, 11.5vw, 60px);
+      font-weight: 600;
+      line-height: 1.05;
+      letter-spacing: 0.1em;
+      padding-left: 0.1em;
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ivory);
+    }
+
+    .readout .placeholder {
+      color: rgba(255, 255, 255, 0.08);
+      font-weight: 500;
+    }
+
+    .readout .ghost-zero {
+      color: var(--champagne-dim);
+      transition: color 0.2s var(--ease-out);
+    }
+
+    .readout .digit {
+      display: inline-block;
+      animation: digitIn 0.2s var(--ease-out);
+    }
+
+    @keyframes digitIn {
+      from { opacity: 0.25; transform: translateY(5px) scale(0.94); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .screen-meta {
+      margin-top: 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+      height: 18px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.25s ease;
+    }
+
+    .pass-screen.ready .screen-meta {
+      color: var(--champagne);
+    }
+
+    .recent-strip {
+      width: 100%;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.055);
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .recent-strip.visible {
+      display: flex;
+    }
+
+    .recent-scroll {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .recent-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    a.chip {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: var(--ivory);
+      font-family: 'Space Grotesk', sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
+    }
+
+    a.chip svg {
+      width: 11px;
+      height: 11px;
+      color: var(--champagne);
+      opacity: 0.8;
+    }
+
+    a.chip:hover {
+      background: rgba(214, 199, 174, 0.1);
+      border-color: rgba(214, 199, 174, 0.3);
+    }
+
+    a.chip:active {
+      transform: scale(0.95);
+    }
+
+    .clear-recent {
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: transparent;
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .clear-recent:hover {
+      color: var(--ivory);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .key {
+      height: clamp(46px, 6.2vh, 54px);
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.045);
+      background: var(--key-bg);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      color: var(--ivory);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 22px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s var(--ease-out);
+    }
+
+    .key:hover {
+      background: var(--key-hover);
+      border-color: rgba(255, 255, 255, 0.09);
+    }
+
+    .key:active,
+    .key.pressed {
+      transform: scale(0.95);
+      background: var(--key-active);
+      border-color: rgba(214, 199, 174, 0.28);
+    }
+
+    .key.aux {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      color: var(--muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .key.aux:hover {
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--ivory);
+    }
+
+    .key.aux:active,
+    .key.aux.pressed {
+      background: rgba(255, 255, 255, 0.07);
+      transform: scale(0.94);
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    a.cta {
+      height: 54px;
+      border-radius: 18px;
+      padding: 0 10px 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-decoration: none;
+      background:
+        linear-gradient(180deg, #faf8f4 0%, #dcd4c6 100%) padding-box,
+        linear-gradient(180deg, #ffffff 0%, #b8ae9e 100%) border-box;
+      border: 1px solid transparent;
+      color: #09090b;
+      box-shadow:
+        0 14px 32px -8px rgba(214, 199, 174, 0.24),
+        inset 0 1px 0 #ffffff;
+      cursor: pointer;
+      transition: transform 0.18s var(--ease-out), opacity 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+    }
+
+    a.cta:hover {
+      box-shadow:
+        0 18px 38px -8px rgba(214, 199, 174, 0.34),
+        inset 0 1px 0 #ffffff;
+    }
+
+    a.cta:active {
+      transform: scale(0.985);
+    }
+
+    a.cta.disabled {
+      background: rgba(255, 255, 255, 0.028);
+      border: 1px solid rgba(255, 255, 255, 0.055);
+      color: var(--subtle);
+      box-shadow: none;
+      pointer-events: none;
+      cursor: default;
+      justify-content: center;
+      padding: 0 20px;
+    }
+
+    .cta-label {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .cta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 12px;
+      background: #0c0c0f;
+      color: var(--ivory);
+      font-family: 'Space Grotesk', sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+    }
+
+    .cta-badge svg {
+      width: 14px;
+      height: 14px;
+      color: var(--champagne);
+      transition: transform 0.2s var(--ease-out);
+    }
+
+    a.cta:not(.disabled):hover .cta-badge svg {
+      transform: translate(1.5px, -1.5px);
+    }
+
+    a.ticket-btn {
+      height: 46px;
+      border-radius: 15px;
+      border: 1px solid rgba(214, 199, 174, 0.22);
+      background: rgba(214, 199, 174, 0.06);
+      color: var(--ivory);
+      font-family: 'Inter', sans-serif;
+      font-size: 13.5px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    a.ticket-btn svg {
+      color: var(--champagne);
+    }
+
+    a.ticket-btn:hover:not(.disabled) {
+      background: rgba(214, 199, 174, 0.12);
+      border-color: rgba(214, 199, 174, 0.38);
+    }
+
+    a.ticket-btn:active:not(.disabled) {
+      transform: scale(0.985);
+    }
+
+    a.ticket-btn.disabled {
+      opacity: 0.32;
+      border-color: rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--muted);
+      pointer-events: none;
+      cursor: default;
+    }
+  </style>
+</head>
+<body>
+  <main class="chassis">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="3" width="16" height="15" rx="3"/>
+            <path d="M4 11h16M8 15h.01M16 15h.01M7 18l-1.5 3M17 18l1.5 3"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-city">Івано-Франківськ</span>
+          <span class="brand-sub">Електроавтотранс</span>
+        </div>
+      </div>
+      <span class="protocol-tag">QR · Pass</span>
+    </header>
+
+    <section class="pass-screen" id="passScreen">
+      <div class="screen-label">Бортовий номер</div>
+      <div class="readout" id="readout" aria-live="polite">
+        <span class="placeholder">0000</span>
+      </div>
+      <div class="screen-meta" id="metaText">Введіть 3 або 4 цифри</div>
+
+      <div class="recent-strip" id="recentStrip">
+        <div class="recent-scroll" id="recentChips"></div>
+        <button type="button" class="clear-recent" onclick="clearRecent()" title="Очистити історію" aria-label="Очистити історію">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <section class="keypad" aria-label="Набір номера борту">
+      <button type="button" class="key" data-digit="1" onclick="pressDigit('1')">1</button>
+      <button type="button" class="key" data-digit="2" onclick="pressDigit('2')">2</button>
+      <button type="button" class="key" data-digit="3" onclick="pressDigit('3')">3</button>
+      <button type="button" class="key" data-digit="4" onclick="pressDigit('4')">4</button>
+      <button type="button" class="key" data-digit="5" onclick="pressDigit('5')">5</button>
+      <button type="button" class="key" data-digit="6" onclick="pressDigit('6')">6</button>
+      <button type="button" class="key" data-digit="7" onclick="pressDigit('7')">7</button>
+      <button type="button" class="key" data-digit="8" onclick="pressDigit('8')">8</button>
+      <button type="button" class="key" data-digit="9" onclick="pressDigit('9')">9</button>
+      <button type="button" class="key aux" id="auxBtn" onclick="handleAux()">Вст.</button>
+      <button type="button" class="key" data-digit="0" onclick="pressDigit('0')">0</button>
+      <button type="button" class="key aux" id="backBtn" onclick="pressBackspace()" aria-label="Стерти останню цифру">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/>
+          <path d="M18 9l-6 6M12 9l6 6"/>
+        </svg>
+      </button>
+    </section>
+
+    <div class="actions">
+      <a id="payBtn" class="cta disabled" target="_blank" rel="noopener noreferrer" aria-disabled="true">
+        <span class="cta-label">Очікування номера</span>
+      </a>
+
+      <a id="ticketBtn" class="ticket-btn disabled" target="_blank" rel="noopener" aria-disabled="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+          <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+        </svg>
+        <span id="ticketBtnLabel">Згенерувати QR-квиток</span>
+      </a>
+    </div>
+  </main>
+
+  <script>
+    const MERCHANT_ID = '140488';
+    const RECENT_KEY = 'if_portmone_recent_v2';
+    const MIN_LEN = 3;
+    const MAX_LEN = 4;
+
+    const ARROW_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg>`;
+
+    let digits = '';
+
+    function vibrate(ms = 8) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(ms); } catch {}
+      }
+    }
+
+    function normalizeBoard(raw) {
+      if (!raw) return '';
+      const clean = String(raw).replace(/\D+/g, '');
+      if (clean.length < MIN_LEN || clean.length > MAX_LEN || /^0+$/.test(clean)) {
+        return '';
+      }
+      return clean.length === 3 ? clean.padStart(4, '0') : clean;
+    }
+
+    function buildPayUrl(normalizedBoard) {
+      const payload = `id=${MERCHANT_ID}&n=${normalizedBoard}`;
+      const q = btoa(payload).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      return `https://www.portmone.com.ua/r3/uk/qr?q=${q}`;
+    }
+
+    function buildTicketUrl(normalizedBoard) {
+      return `./ticket.html?b=${encodeURIComponent(normalizedBoard)}&new=1`;
+    }
+
+    function saveRecent(normalizedBoard) {
+      try {
+        let list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+        list = [normalizedBoard, ...list.filter(x => x !== normalizedBoard)].slice(0, 8);
+        localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+      } catch {}
+    }
+
+    function clearRecent() {
+      vibrate(10);
+      localStorage.removeItem(RECENT_KEY);
+      renderRecent();
+    }
+
+    function pressDigit(d) {
+      if (digits.length >= MAX_LEN) return;
+      vibrate(8);
+      digits += d;
+      updateUI(true);
+    }
+
+    function pressBackspace() {
+      if (!digits.length) return;
+      vibrate(8);
+      digits = digits.slice(0, -1);
+      updateUI(false);
+    }
+
+    async function handleAux() {
+      vibrate(10);
+      if (digits.length > 0) {
+        digits = '';
+        updateUI(false);
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        try {
+          const clip = await navigator.clipboard.readText();
+          applyRawString(clip);
+        } catch {}
+      }
+    }
+
+    function applyRawString(str) {
+      const clean = String(str || '').replace(/\D+/g, '').slice(0, MAX_LEN);
+      if (!clean) return;
+      digits = clean;
+      updateUI(true);
+    }
+
+    function setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, payText) {
+      payBtn.classList.add('disabled');
+      payBtn.setAttribute('aria-disabled', 'true');
+      payBtn.removeAttribute('href');
+      payBtn.innerHTML = `<span class="cta-label">${payText}</span>`;
+
+      ticketBtn.classList.add('disabled');
+      ticketBtn.setAttribute('aria-disabled', 'true');
+      ticketBtn.removeAttribute('href');
+      ticketBtnLabel.textContent = 'Згенерувати QR-квиток';
+    }
+
+    function updateUI(animateLast) {
+      const passScreen = document.getElementById('passScreen');
+      const readout = document.getElementById('readout');
+      const metaText = document.getElementById('metaText');
+      const auxBtn = document.getElementById('auxBtn');
+      const payBtn = document.getElementById('payBtn');
+      const ticketBtn = document.getElementById('ticketBtn');
+      const ticketBtnLabel = document.getElementById('ticketBtnLabel');
+
+      const normalized = normalizeBoard(digits);
+      auxBtn.textContent = digits.length > 0 ? 'Скид.' : 'Вст.';
+
+      if (!digits.length) {
+        passScreen.classList.remove('ready');
+        readout.innerHTML = '<span class="placeholder">0000</span>';
+        metaText.textContent = 'Введіть 3 або 4 цифри';
+        setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Очікування номера');
+        return;
+      }
+
+      const chars = digits.split('').map((ch, idx) => {
+        const cls = (animateLast && idx === digits.length - 1) ? ' class="digit"' : '';
+        return `<span${cls}>${ch}</span>`;
+      }).join('');
+
+      if (digits.length === 3 && normalized) {
+        readout.innerHTML = `<span class="ghost-zero">0</span>${chars}`;
+      } else {
+        readout.innerHTML = chars;
+      }
+
+      if (digits.length < MIN_LEN) {
+        const rem = MIN_LEN - digits.length;
+        passScreen.classList.remove('ready');
+        metaText.textContent = rem === 1 ? 'Ще щонайменше 1 цифра' : `Ще щонайменше ${rem} цифри`;
+        setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Продовжуйте набір');
+        return;
+      }
+
+      if (!normalized) {
+        passScreen.classList.remove('ready');
+        metaText.textContent = 'Введіть дійсний номер борту';
+        setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Недійсний номер');
+        return;
+      }
+
+      passScreen.classList.add('ready');
+      metaText.textContent = digits.length === 3
+        ? `Автоформат · борт № ${normalized}`
+        : `Готово до оплати · борт № ${normalized}`;
+
+      payBtn.classList.remove('disabled');
+      payBtn.setAttribute('aria-disabled', 'false');
+      payBtn.href = buildPayUrl(normalized);
+      payBtn.innerHTML = `
+        <span class="cta-label">Оплатити проїзд</span>
+        <span class="cta-badge">${normalized}${ARROW_SVG}</span>
+      `;
+
+      ticketBtn.classList.remove('disabled');
+      ticketBtn.setAttribute('aria-disabled', 'false');
+      ticketBtn.href = buildTicketUrl(normalized);
+      ticketBtnLabel.textContent = `Відкрити QR-квиток · ${normalized}`;
+    }
+
+    function renderRecent() {
+      try {
+        const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+        const strip = document.getElementById('recentStrip');
+        const wrap = document.getElementById('recentChips');
+
+        if (!list.length) {
+          strip.classList.remove('visible');
+          wrap.innerHTML = '';
+          return;
+        }
+
+        strip.classList.add('visible');
+        wrap.innerHTML = '';
+
+        list.forEach(b => {
+          const chip = document.createElement('a');
+          chip.className = 'chip';
+          chip.href = buildPayUrl(b);
+          chip.target = '_blank';
+          chip.rel = 'noopener noreferrer';
+          chip.innerHTML = `${b}${ARROW_SVG}`;
+          chip.addEventListener('click', () => {
+            vibrate(10);
+            saveRecent(b);
+            setTimeout(renderRecent, 60);
+          });
+          wrap.appendChild(chip);
+        });
+      } catch {}
+    }
+
+    function flashKey(el) {
+      if (!el) return;
+      el.classList.add('pressed');
+      setTimeout(() => el.classList.remove('pressed'), 120);
+    }
+
+    document.getElementById('payBtn').addEventListener('click', e => {
+      const normalized = normalizeBoard(digits);
+      if (!normalized) {
+        e.preventDefault();
+        return;
+      }
+      vibrate(14);
+      saveRecent(normalized);
+      setTimeout(renderRecent, 60);
+    });
+
+    document.getElementById('ticketBtn').addEventListener('click', e => {
+      const normalized = normalizeBoard(digits);
+      if (!normalized) {
+        e.preventDefault();
+        return;
+      }
+      vibrate(12);
+      // Оновлюємо timestamp у посиланні, щоб кожен клік створював свіжу сесію
+      e.currentTarget.href = `./ticket.html?b=${encodeURIComponent(normalized)}&new=${Date.now()}`;
+      saveRecent(normalized);
+      setTimeout(renderRecent, 60);
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        flashKey(document.querySelector(`.key[data-digit="${e.key}"]`));
+        pressDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        flashKey(document.getElementById('backBtn'));
+        pressBackspace();
+      } else if (e.key === 'Escape' || e.key === 'Delete') {
+        e.preventDefault();
+        flashKey(document.getElementById('auxBtn'));
+        digits = '';
+        updateUI(false);
+      } else if (e.key === 'Enter') {
+        const normalized = normalizeBoard(digits);
+        if (!normalized) return;
+        e.preventDefault();
+        saveRecent(normalized);
+        renderRecent();
+        window.open(buildPayUrl(normalized), '_blank', 'noopener,noreferrer');
+      }
+    });
+
+    window.addEventListener('paste', e => {
+      const pasted = (e.clipboardData || window.clipboardData)?.getData('text');
+      if (pasted) {
+        e.preventDefault();
+        applyRawString(pasted);
+      }
+    });
+
+    (function init() {
+      const params = new URLSearchParams(window.location.search);
+      const paramVal = params.get('n') || params.get('b') || params.get('board');
+      if (paramVal) {
+        applyRawString(paramVal);
+        const normalized = normalizeBoard(digits);
+        if (normalized) {
+          saveRecent(normalized);
+          window.open(buildPayUrl(normalized), '_blank', 'noopener,noreferrer');
+        }
+      } else {
+        updateUI(false);
+      }
+      renderRecent();
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
