@@ -1,4 +1,4 @@
-const CACHE_NAME = 'if-pass-v2';
+const CACHE_NAME = 'if-pass-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -28,7 +28,6 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
 
-  // Кешуємо лише власні статичні файли; зовнішні запити (Overpass API) йдуть напряму в мережу
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(event.request, { ignoreSearch: true }).then(cached => {

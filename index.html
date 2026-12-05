@@ -72,7 +72,7 @@
 
     .chassis {
       width: 100%;
-      max-width: 390px;
+      max-width: 392px;
       border-radius: 32px;
       padding: clamp(15px, 2.2vh, 20px);
       background:
@@ -90,7 +90,6 @@
       z-index: 1;
     }
 
-    /* Верхня панель */
     .topbar {
       display: flex;
       align-items: center;
@@ -241,7 +240,6 @@
       100% { transform: scale(2.15); opacity: 0; }
     }
 
-    /* Жива капсула активного квитка */
     a.active-ticket-bar {
       display: none;
       align-items: center;
@@ -294,7 +292,6 @@
       flex-shrink: 0;
     }
 
-    /* Головне табло */
     .pass-screen {
       border-radius: 22px;
       padding: clamp(15px, 2.2vh, 20px) 16px 13px;
@@ -357,8 +354,8 @@
       gap: 6px;
       padding: 3px 10px;
       border-radius: 999px;
-      background: rgba(214, 199, 174, 0.1);
-      border: 1px solid rgba(214, 199, 174, 0.25);
+      background: rgba(214, 199, 174, 0.11);
+      border: 1px solid rgba(214, 199, 174, 0.28);
       font-size: 11px;
       font-weight: 500;
       color: var(--ivory);
@@ -433,28 +430,22 @@
       color: var(--champagne);
     }
 
-    /* Блок живих маршрутів зупинки + точних збігів бортів */
-    .smart-panel {
+    /* Живий список автобусів і тролейбусів DozoR поруч */
+    .live-panel {
       width: 100%;
       margin-top: 10px;
       padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.055);
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
       display: none;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
 
-    .smart-panel.visible {
+    .live-panel.visible {
       display: flex;
     }
 
-    .smart-group {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-
-    .smart-caption {
+    .live-caption {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -465,7 +456,14 @@
       color: var(--muted);
     }
 
-    .smart-scroll {
+    .live-caption .live-tag {
+      color: var(--emerald);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .live-scroll {
       display: flex;
       align-items: center;
       gap: 6px;
@@ -474,78 +472,59 @@
       padding-bottom: 1px;
     }
 
-    .smart-scroll::-webkit-scrollbar {
+    .live-scroll::-webkit-scrollbar {
       display: none;
     }
 
-    .route-pill {
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 5px 10px;
-      border-radius: 9px;
-      background: rgba(255, 255, 255, 0.032);
-      border: 1px solid rgba(255, 255, 255, 0.075);
-      color: var(--ivory);
-      font-size: 11.5px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-
-    .route-pill .r-type {
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--muted);
-      text-transform: uppercase;
-    }
-
-    .route-pill.trolley .r-type {
-      color: #7dd3fc;
-    }
-
-    .route-pill.bus .r-type {
-      color: var(--champagne);
-    }
-
-    .route-pill.active {
-      background: rgba(214, 199, 174, 0.15);
-      border-color: rgba(214, 199, 174, 0.48);
-    }
-
-    .board-suggest {
+    .vehicle-chip {
       flex-shrink: 0;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       padding: 6px 11px;
-      border-radius: 10px;
-      background: rgba(110, 231, 183, 0.07);
-      border: 1px solid rgba(110, 231, 183, 0.26);
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.032);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       color: var(--ivory);
-      font-family: 'Space Grotesk', sans-serif;
-      font-variant-numeric: tabular-nums;
-      font-size: 12.5px;
-      font-weight: 600;
+      font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
       transition: all 0.16s ease;
     }
 
-    .board-suggest .bs-tag {
-      font-family: 'Inter', sans-serif;
+    .vehicle-chip .v-route {
       font-size: 10.5px;
-      font-weight: 500;
+      font-weight: 600;
+      color: var(--champagne);
+    }
+
+    .vehicle-chip.trolley .v-route {
+      color: #7dd3fc;
+    }
+
+    .vehicle-chip .v-board {
+      font-family: 'Space Grotesk', sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--ivory);
+    }
+
+    .vehicle-chip .v-dist {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .vehicle-chip.selected {
+      background: rgba(110, 231, 183, 0.12);
+      border-color: rgba(110, 231, 183, 0.48);
+    }
+
+    .vehicle-chip.selected .v-dist {
       color: var(--emerald);
+      font-weight: 600;
     }
 
-    .board-suggest.selected {
-      background: rgba(110, 231, 183, 0.16);
-      border-color: rgba(110, 231, 183, 0.55);
-      box-shadow: 0 0 16px -6px rgba(110, 231, 183, 0.4);
-    }
-
-    /* Стрічка останніх поїздок */
     .recent-strip {
       width: 100%;
       margin-top: 10px;
@@ -592,13 +571,6 @@
       transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
     }
 
-    .chip .c-route {
-      font-family: 'Inter', sans-serif;
-      font-size: 10px;
-      color: var(--champagne);
-      opacity: 0.85;
-    }
-
     .chip:hover {
       background: rgba(214, 199, 174, 0.1);
       border-color: rgba(214, 199, 174, 0.3);
@@ -627,7 +599,6 @@
       background: rgba(255, 255, 255, 0.06);
     }
 
-    /* Клавіатура */
     .keypad {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -686,7 +657,6 @@
       transform: scale(0.94);
     }
 
-    /* Кнопки дій */
     .actions {
       display: flex;
       flex-direction: column;
@@ -808,8 +778,8 @@
       cursor: default;
     }
 
-    /* Модальне вікно вбудованого QR-сканера */
-    .scanner-modal {
+    /* Модальні вікна (сканер наліпки + прив'язка Worker URL) */
+    .modal-backdrop {
       position: fixed;
       inset: 0;
       z-index: 50;
@@ -822,13 +792,13 @@
       padding: 18px;
     }
 
-    .scanner-modal.open {
+    .modal-backdrop.open {
       display: flex;
     }
 
-    .scanner-box {
+    .modal-box {
       width: 100%;
-      max-width: 360px;
+      max-width: 364px;
       border-radius: 26px;
       padding: 18px;
       background: #121217;
@@ -839,19 +809,19 @@
       text-align: center;
     }
 
-    .scanner-head {
+    .modal-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
 
-    .scanner-title {
+    .modal-title {
       font-size: 14px;
       font-weight: 600;
       color: var(--ivory);
     }
 
-    .scanner-close {
+    .modal-close {
       width: 30px;
       height: 30px;
       border-radius: 50%;
@@ -891,10 +861,41 @@
       pointer-events: none;
     }
 
-    .scanner-hint {
+    .modal-hint {
       font-size: 12px;
       line-height: 1.45;
       color: var(--muted);
+      text-align: left;
+    }
+
+    .url-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #09090c;
+      color: var(--ivory);
+      font-family: 'Space Grotesk', monospace;
+      font-size: 12.5px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .url-input:focus {
+      border-color: var(--champagne);
+    }
+
+    .save-worker-btn {
+      height: 44px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(180deg, #faf8f4 0%, #dcd4c6 100%);
+      color: #09090b;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
     }
   </style>
 </head>
@@ -922,7 +923,7 @@
           </svg>
         </button>
 
-        <button type="button" class="gps-pill" id="gpsBtn" onclick="triggerGpsScan()">
+        <button type="button" class="gps-pill" id="gpsBtn" onclick="triggerGpsScan()" oncontextmenu="openWorkerModal(event)">
           <span class="gps-dot"></span>
           <span id="gpsBtnText">GPS · Авто</span>
         </button>
@@ -948,23 +949,13 @@
 
       <div class="screen-meta" id="metaText">Введіть 3–4 цифри або натисніть «GPS · Авто»</div>
 
-      <!-- Розумна панель: живі маршрути зупинки (OSM) + точні гео-борти -->
-      <div class="smart-panel" id="smartPanel">
-        <div class="smart-group" id="matchedBoardsGroup" style="display:none;">
-          <div class="smart-caption">
-            <span id="matchedCaption">Точні борти цієї локації</span>
-            <span style="color:var(--emerald);">Geo · Match</span>
-          </div>
-          <div class="smart-scroll" id="matchedBoardsList"></div>
+      <!-- Живий радар реальних бортів DozoR поруч -->
+      <div class="live-panel" id="livePanel">
+        <div class="live-caption">
+          <span id="liveCaptionTitle">Транспорт КП «ЕАТ» поруч</span>
+          <span class="live-tag">● DozoR Live</span>
         </div>
-
-        <div class="smart-group" id="liveRoutesGroup" style="display:none;">
-          <div class="smart-caption">
-            <span>Маршрути КП «ЕАТ» поруч</span>
-            <span>OpenStreetMap</span>
-          </div>
-          <div class="smart-scroll" id="liveRoutesList"></div>
-        </div>
+        <div class="live-scroll" id="liveVehiclesList"></div>
       </div>
 
       <div class="recent-strip" id="recentStrip">
@@ -1012,65 +1003,70 @@
     </div>
   </main>
 
-  <!-- Вбудований сканер наліпок у салоні -->
-  <div class="scanner-modal" id="scannerModal" role="dialog" aria-modal="true" aria-label="QR-сканер борту">
-    <div class="scanner-box">
-      <div class="scanner-head">
-        <span class="scanner-title">Сканер наліпки салону</span>
-        <button type="button" class="scanner-close" onclick="closeQrScanner()" aria-label="Закрити">✕</button>
+  <!-- Вбудований сканер наліпки салону -->
+  <div class="modal-backdrop" id="scannerModal" role="dialog" aria-modal="true" aria-label="QR-сканер борту">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span class="modal-title">Сканер наліпки салону</span>
+        <button type="button" class="modal-close" onclick="closeQrScanner()" aria-label="Закрити">✕</button>
       </div>
       <div class="video-frame">
         <video id="qrVideo" playsinline muted></video>
         <div class="reticle"></div>
       </div>
-      <div class="scanner-hint" id="scannerHint">
-        Наведіть камеру на QR-код Portmone або Monobank у салоні — борт визначиться й прив’яжеться до поточної зупинки.
+      <div class="modal-hint" id="scannerHint" style="text-align:center;">
+        Наведіть камеру на QR-код Portmone або Monobank у салоні.
       </div>
     </div>
   </div>
 
+  <!-- Одноразова прив'язка адреси вашого Cloudflare Worker -->
+  <div class="modal-backdrop" id="workerModal" role="dialog" aria-modal="true" aria-label="Налаштування DozoR GPS">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span class="modal-title">Підключення живого радара DozoR</span>
+        <button type="button" class="modal-close" onclick="closeWorkerModal()" aria-label="Закрити">✕</button>
+      </div>
+      <div class="modal-hint">
+        Вставте URL вашого безкоштовного Cloudflare Worker з файлу <code>cloudflare-worker.js</code> (або пропишіть його один раз у змінну <code>DEFAULT_DOZOR_WORKER_URL</code> в <code>index.html</code> для всіх пристроїв):
+      </div>
+      <input
+        type="url"
+        id="workerUrlInput"
+        class="url-input"
+        placeholder="https://if-dozor-gps.ВАШ-НІК.workers.dev"
+        autocomplete="off"
+      />
+      <button type="button" class="save-worker-btn" onclick="saveWorkerUrl()">Зберегти та знайти транспорт</button>
+    </div>
+  </div>
+
   <script>
+    // Впишіть сюди ваш URL після деплою cloudflare-worker.js, щоб GPS працював на всіх телефонах без налаштувань:
+    const DEFAULT_DOZOR_WORKER_URL = '';
+
     const MERCHANT_ID = '140488';
     const RECENT_KEY = 'if_portmone_recent_v2';
-    const GEO_FLEET_KEY = 'if_geo_fleet_v2';
-    const QR_MAP_KEY = 'if_qr_code_map_v1';
+    const WORKER_URL_KEY = 'if_dozor_worker_url_v1';
     const ACTIVE_TICKET_KEY = 'if_active_ticket_v2';
+    const QR_MAP_KEY = 'if_qr_code_map_v1';
     const MIN_LEN = 3;
     const MAX_LEN = 4;
 
-    // Підтверджені комунальні маршрути КП «Електроавтотранс» (Івано-Франківськ)
-    const MUNICIPAL_TROLLEY_REFS = new Set(['2', '3', '4', '5', '6', '7', '8', '9', '10']);
-    const MUNICIPAL_BUS_REFS = new Set([
-      '23', '26', '27', '29', '40', '41', '43',
-      '45', '46', '47', '49', '50', '51', '52',
-      '53', '54', '55', '56', '57', '58', '59', '60', '61'
-    ]);
-
-    // Базові відомі відповідності коротких QR-кодів салону до реальних бортів КП «ЕАТ»
     const SEED_QR_MAP = {
       'prt.mn/lgZdW01OHe': '0112',
       'pay.mbnk.biz/gyGCssAGdByX': '2871'
     };
 
-    const OVERPASS_ENDPOINTS = [
-      'https://overpass-api.de/api/interpreter',
-      'https://overpass.kumi.systems/api/interpreter'
-    ];
-
     const ARROW_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg>`;
 
     let digits = '';
-    let gpsState = {
+    let liveState = {
       scanning: false,
-      coords: null,       // { lat, lon, accuracy }
-      stopName: null,     // Назва найближчої зупинки або вулиці
-      stopDist: null,     // Відстань у метрах
-      routes: [],         // [{ key, type: 'trolleybus'|'bus', ref, label, to }]
-      selectedRouteKey: null,
-      matchedBoards: [],  // [{ board, score, reason, routeLabel }]
-      autoPickedBoard: null
+      stop: null,         // { name, dist }
+      vehicles: [],       // [{ board, plate, route, type, title, dist }]
+      selectedIdx: -1
     };
-    let lastOverpassCache = null; // { lat, lon, ts, data }
     let scannerStream = null;
     let scannerRaf = null;
 
@@ -1086,6 +1082,41 @@
       }[m]));
     }
 
+    function getWorkerUrl() {
+      if (DEFAULT_DOZOR_WORKER_URL && DEFAULT_DOZOR_WORKER_URL.startsWith('http')) {
+        return DEFAULT_DOZOR_WORKER_URL.replace(/\/+$/, '');
+      }
+      try {
+        const saved = (localStorage.getItem(WORKER_URL_KEY) || '').trim();
+        return saved.startsWith('http') ? saved.replace(/\/+$/, '') : '';
+      } catch {
+        return '';
+      }
+    }
+
+    function openWorkerModal(e) {
+      if (e) e.preventDefault();
+      const modal = document.getElementById('workerModal');
+      const input = document.getElementById('workerUrlInput');
+      input.value = getWorkerUrl();
+      modal.classList.add('open');
+      setTimeout(() => input.focus(), 60);
+    }
+
+    function closeWorkerModal() {
+      document.getElementById('workerModal').classList.remove('open');
+    }
+
+    function saveWorkerUrl() {
+      const raw = document.getElementById('workerUrlInput').value.trim().replace(/\/+$/, '');
+      if (!raw.startsWith('https://') && !raw.startsWith('http://')) return;
+      try {
+        localStorage.setItem(WORKER_URL_KEY, raw);
+      } catch {}
+      closeWorkerModal();
+      triggerGpsScan();
+    }
+
     function normalizeBoard(raw) {
       if (!raw) return '';
       const clean = String(raw).replace(/\D+/g, '');
@@ -1093,12 +1124,6 @@
         return '';
       }
       return clean.length === 3 ? clean.padStart(4, '0') : clean;
-    }
-
-    function inferVehicleType(normalizedBoard) {
-      const n = parseInt(normalizedBoard, 10);
-      if (normalizedBoard.startsWith('0') && n >= 100 && n <= 299) return 'trolleybus';
-      return 'bus';
     }
 
     function buildPayUrl(normalizedBoard) {
@@ -1111,66 +1136,11 @@
       return `./ticket.html?b=${encodeURIComponent(normalizedBoard)}&new=1`;
     }
 
-    function haversineMeters(lat1, lon1, lat2, lon2) {
-      const R = 6371000;
-      const toRad = d => (d * Math.PI) / 180;
-      const dLat = toRad(lat2 - lat1);
-      const dLon = toRad(lon2 - lon1);
-      const a =
-        Math.sin(dLat / 2) ** 2 +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-      return Math.round(2 * R * Math.asin(Math.sqrt(a)));
-    }
-
-    // Робота з локальною гео-базою бортів (без жодних вигаданих номерів)
-    function loadGeoFleet() {
-      try {
-        return JSON.parse(localStorage.getItem(GEO_FLEET_KEY) || '{}');
-      } catch {
-        return {};
-      }
-    }
-
-    function recordTripSighting(normalizedBoard) {
+    function saveRecent(normalizedBoard) {
       try {
         let list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
         list = [normalizedBoard, ...list.filter(x => x !== normalizedBoard)].slice(0, 8);
         localStorage.setItem(RECENT_KEY, JSON.stringify(list));
-
-        const fleet = loadGeoFleet();
-        const entry = fleet[normalizedBoard] || {
-          board: normalizedBoard,
-          type: inferVehicleType(normalizedBoard),
-          routes: [],
-          sightings: []
-        };
-
-        const activeRoute = gpsState.routes.find(r => r.key === gpsState.selectedRouteKey);
-        if (activeRoute) {
-          entry.type = activeRoute.type;
-          if (!entry.routes.includes(activeRoute.key)) {
-            entry.routes = [activeRoute.key, ...entry.routes].slice(0, 4);
-          }
-        }
-
-        const now = new Date();
-        entry.lastUsed = now.getTime();
-        if (gpsState.coords) {
-          entry.sightings = [
-            {
-              lat: Number(gpsState.coords.lat.toFixed(5)),
-              lon: Number(gpsState.coords.lon.toFixed(5)),
-              stopName: gpsState.stopName || '',
-              routeKey: activeRoute ? activeRoute.key : '',
-              hour: now.getHours(),
-              ts: now.getTime()
-            },
-            ...(entry.sightings || [])
-          ].slice(0, 15);
-        }
-
-        fleet[normalizedBoard] = entry;
-        localStorage.setItem(GEO_FLEET_KEY, JSON.stringify(fleet));
       } catch {}
     }
 
@@ -1180,214 +1150,23 @@
       renderRecent();
     }
 
-    // Точний підбір реальних бортів користувача під поточну GPS-зупинку та маршрути
-    function computeExactSuggestions() {
-      const fleet = loadGeoFleet();
-      const boards = Object.values(fleet);
-      if (!boards.length) return [];
-
-      const now = new Date();
-      const curHour = now.getHours();
-      const nearbyRouteKeys = new Set(gpsState.routes.map(r => r.key));
-      const selectedKey = gpsState.selectedRouteKey;
-      const selectedRouteObj = gpsState.routes.find(r => r.key === selectedKey);
-
-      const scored = [];
-
-      for (const item of boards) {
-        if (!item || !item.board) continue;
-
-        // Якщо користувач явно обрав маршрут, відсікаємо несумісний тип транспорту
-        if (selectedRouteObj && item.type && item.type !== selectedRouteObj.type && !(item.routes || []).includes(selectedKey)) {
-          continue;
-        }
-
-        let score = 0;
-        let reason = '';
-        let bestDist = Infinity;
-
-        for (const s of (item.sightings || [])) {
-          if (gpsState.coords && typeof s.lat === 'number' && typeof s.lon === 'number') {
-            const d = haversineMeters(gpsState.coords.lat, gpsState.coords.lon, s.lat, s.lon);
-            if (d < bestDist) bestDist = d;
-          }
-          // Щойно відсканований або використаний у межах останніх 35 хвилин поруч
-          if (now.getTime() - s.ts < 35 * 60 * 1000 && bestDist <= 300) {
-            score += 90;
-            reason = 'Нещодавно тут';
-          }
-          const hourDiff = Math.min(Math.abs(curHour - s.hour), 24 - Math.abs(curHour - s.hour));
-          if (hourDiff <= 2) score += 12;
-        }
-
-        if (bestDist <= 180) {
-          score += 65;
-          if (!reason) reason = `${bestDist} м від посадки`;
-        } else if (bestDist <= 400) {
-          score += 30;
-          if (!reason) reason = 'Поруч';
-        }
-
-        if (selectedKey && (item.routes || []).includes(selectedKey)) {
-          score += 75;
-          reason = selectedKey.replace('trolleybus:', 'Тр №').replace('bus:', 'Авт №');
-        } else {
-          const matchingRoute = (item.routes || []).find(rk => nearbyRouteKeys.has(rk));
-          if (matchingRoute) {
-            score += 48;
-            if (!reason) {
-              reason = matchingRoute.replace('trolleybus:', 'Тр №').replace('bus:', 'Авт №');
-            }
-          } else if (selectedRouteObj && item.type === selectedRouteObj.type) {
-            score += 20;
-            if (!reason) reason = selectedRouteObj.type === 'trolleybus' ? 'Тролейбус' : 'Автобус';
-          }
-        }
-
-        if (score >= 20) {
-          scored.push({
-            board: item.board,
-            score,
-            reason: reason || 'Збережений борт'
-          });
-        }
-      }
-
-      scored.sort((a, b) => b.score - a.score);
-      return scored.slice(0, 5);
-    }
-
-    // Живий запит до OpenStreetMap Overpass API (100% клієнтський, без бекенду та ключів)
-    async function fetchNearbyTransit(lat, lon) {
-      if (
-        lastOverpassCache &&
-        Date.now() - lastOverpassCache.ts < 90000 &&
-        haversineMeters(lat, lon, lastOverpassCache.lat, lastOverpassCache.lon) < 45
-      ) {
-        return lastOverpassCache.data;
-      }
-
-      const query = `
-[out:json][timeout:6];
-(
-  node(around:180,${lat.toFixed(6)},${lon.toFixed(6)})["highway"="bus_stop"];
-  node(around:180,${lat.toFixed(6)},${lon.toFixed(6)})["public_transport"~"platform|stop_position"];
-  way(around:180,${lat.toFixed(6)},${lon.toFixed(6)})["public_transport"="platform"];
-)->.stops;
-.stops out body center;
-rel(bn.stops)["type"="route"]["route"~"bus|trolleybus"];
-out tags;
-way(around:105,${lat.toFixed(6)},${lon.toFixed(6)})["highway"~"primary|secondary|tertiary|trunk|residential|unclassified|service"];
-out tags center;
-rel(bw)["type"="route"]["route"~"bus|trolleybus"];
-out tags;
-`.trim();
-
-      let lastErr = null;
-      for (const endpoint of OVERPASS_ENDPOINTS) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 5500);
-        try {
-          const resp = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-            body: 'data=' + encodeURIComponent(query),
-            signal: ctrl.signal
-          });
-          clearTimeout(timer);
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          const json = await resp.json();
-          const parsed = parseOverpassResponse(json, lat, lon);
-          lastOverpassCache = { lat, lon, ts: Date.now(), data: parsed };
-          return parsed;
-        } catch (err) {
-          clearTimeout(timer);
-          lastErr = err;
-        }
-      }
-      throw lastErr || new Error('Overpass unavailable');
-    }
-
-    function parseOverpassResponse(json, userLat, userLon) {
-      const elements = Array.isArray(json?.elements) ? json.elements : [];
-      const stops = [];
-      let nearestStreet = null;
-      let nearestStreetDist = Infinity;
-      const routeMap = new Map();
-
-      for (const el of elements) {
-        const tags = el.tags || {};
-        const elLat = el.lat ?? el.center?.lat;
-        const elLon = el.lon ?? el.center?.lon;
-
-        const isStop =
-          tags.highway === 'bus_stop' ||
-          tags.public_transport === 'platform' ||
-          tags.public_transport === 'stop_position';
-
-        if (isStop && typeof elLat === 'number' && typeof elLon === 'number') {
-          const dist = haversineMeters(userLat, userLon, elLat, elLon);
-          const name = tags['name:uk'] || tags.name || '';
-          stops.push({ name, dist });
-        } else if (el.type === 'way' && tags.highway && (tags['name:uk'] || tags.name) && typeof elLat === 'number') {
-          const dist = haversineMeters(userLat, userLon, elLat, elLon);
-          if (dist < nearestStreetDist) {
-            nearestStreetDist = dist;
-            nearestStreet = tags['name:uk'] || tags.name;
-          }
-        } else if (el.type === 'relation' && tags.type === 'route') {
-          const rType = tags.route;
-          const rawRef = String(tags.ref || '').trim();
-          if (!rawRef) continue;
-          const cleanRef = rawRef.replace(/[^\dА-Яа-яІіЇїЄєA-Za-z]/g, '');
-          const operator = String(tags.operator || '').toLowerCase();
-
-          const isEatOperator = operator.includes('електроавтотранс');
-          const isMunicipalTrolley = rType === 'trolleybus' && (isEatOperator || MUNICIPAL_TROLLEY_REFS.has(cleanRef));
-          const isMunicipalBus = rType === 'bus' && (isEatOperator || MUNICIPAL_BUS_REFS.has(cleanRef));
-
-          if (!isMunicipalTrolley && !isMunicipalBus) continue;
-
-          const normType = rType === 'trolleybus' ? 'trolleybus' : 'bus';
-          const key = `${normType}:${cleanRef}`;
-          if (!routeMap.has(key)) {
-            routeMap.set(key, {
-              key,
-              type: normType,
-              ref: cleanRef,
-              to: tags.to || ''
-            });
-          }
-        }
-      }
-
-      // Віддаємо перевагу іменованій зупинці з мінімальною дистанцією
-      const namedStops = stops.filter(s => s.name).sort((a, b) => a.dist - b.dist);
-      const anyStops = stops.sort((a, b) => a.dist - b.dist);
-      const bestStop = namedStops[0] || anyStops[0] || null;
-
-      const routes = Array.from(routeMap.values()).sort((a, b) => {
-        if (a.type !== b.type) return a.type === 'trolleybus' ? -1 : 1;
-        return parseInt(a.ref, 10) - parseInt(b.ref, 10);
-      });
-
-      return {
-        stopName: bestStop?.name || (nearestStreet ? nearestStreet : null),
-        stopDist: bestStop ? bestStop.dist : (nearestStreetDist < Infinity ? nearestStreetDist : null),
-        hasStopNode: Boolean(bestStop),
-        routes
-      };
-    }
-
+    // Живе сканування реальних автобусів і тролейбусів КП «ЕАТ» через DozoR Worker
     function triggerGpsScan() {
-      if (gpsState.scanning) return;
+      if (liveState.scanning) return;
+
+      const workerUrl = getWorkerUrl();
+      if (!workerUrl) {
+        openWorkerModal();
+        return;
+      }
+
       if (!navigator.geolocation) {
         document.getElementById('metaText').textContent = 'Геолокація не підтримується цим браузером';
         return;
       }
 
       vibrate(10);
-      gpsState.scanning = true;
+      liveState.scanning = true;
 
       const gpsBtn = document.getElementById('gpsBtn');
       const gpsBtnText = document.getElementById('gpsBtnText');
@@ -1395,156 +1174,112 @@ out tags;
       const metaText = document.getElementById('metaText');
 
       gpsBtn.className = 'gps-pill scanning';
-      gpsBtnText.textContent = 'Пошук…';
+      gpsBtnText.textContent = 'Радар…';
       passScreen.classList.add('scanning');
-      metaText.textContent = 'Визначаємо точні координати та маршрути поруч…';
+      metaText.textContent = 'Шукаємо живий транспорт КП «ЕАТ» поруч…';
 
       navigator.geolocation.getCurrentPosition(
         async pos => {
-          gpsState.coords = {
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-            accuracy: Math.round(pos.coords.accuracy || 0)
-          };
+          const { latitude: lat, longitude: lon, heading, speed } = pos.coords;
+          const qs = new URLSearchParams({
+            lat: lat.toFixed(6),
+            lon: lon.toFixed(6),
+            r: '550'
+          });
+          if (Number.isFinite(heading)) qs.set('hdg', Math.round(heading));
+          if (Number.isFinite(speed)) qs.set('spd', speed.toFixed(1));
 
           try {
-            const osm = await fetchNearbyTransit(gpsState.coords.lat, gpsState.coords.lon);
-            gpsState.stopName = osm.stopName;
-            gpsState.stopDist = osm.stopDist;
-            gpsState.routes = osm.routes;
-            gpsState.selectedRouteKey = osm.routes.length === 1 ? osm.routes[0].key : null;
+            const resp = await fetch(`${workerUrl}?${qs.toString()}`);
+            const data = await resp.json();
+            if (!resp.ok || !data.ok) throw new Error(data.error || 'DozoR error');
+
+            liveState.scanning = false;
+            passScreen.classList.remove('scanning');
+            liveState.stop = data.stop || null;
+            liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
+
+            if (liveState.vehicles.length > 0) {
+              gpsBtn.className = 'gps-pill locked';
+              gpsBtnText.textContent = `${liveState.vehicles[0].dist} м`;
+              selectLiveVehicle(0);
+              vibrate(16);
+            } else {
+              liveState.selectedIdx = -1;
+              gpsBtn.className = 'gps-pill';
+              gpsBtnText.textContent = 'GPS · 0';
+              renderLiveVehicles();
+              updateUI(false);
+              metaText.textContent = liveState.stop
+                ? `Зупинка «${liveState.stop.name}» — у радіусі 550 м зараз немає машин на лінії`
+                : 'У радіусі 550 м немає активних машин КП «ЕАТ»';
+            }
           } catch {
-            gpsState.stopName = 'Точка GPS';
-            gpsState.stopDist = gpsState.coords.accuracy;
-            gpsState.routes = [];
-            gpsState.selectedRouteKey = null;
+            liveState.scanning = false;
+            passScreen.classList.remove('scanning');
+            gpsBtn.className = 'gps-pill';
+            gpsBtnText.textContent = 'GPS · Авто';
+            metaText.textContent = 'Не вдалося з’єднатися з DozoR Worker (утримуйте GPS для перевірки URL)';
           }
-
-          gpsState.scanning = false;
-          passScreen.classList.remove('scanning');
-
-          const gpsBtnEl = document.getElementById('gpsBtn');
-          const gpsBtnTxt = document.getElementById('gpsBtnText');
-          gpsBtnEl.className = 'gps-pill locked';
-          gpsBtnTxt.textContent = gpsState.stopDist !== null && gpsState.stopDist <= 250
-            ? `${gpsState.stopDist} м`
-            : 'GPS · ОК';
-
-          applySmartSuggestionsAfterGps();
         },
         err => {
-          gpsState.scanning = false;
+          liveState.scanning = false;
           passScreen.classList.remove('scanning');
-          const gpsBtnEl = document.getElementById('gpsBtn');
-          const gpsBtnTxt = document.getElementById('gpsBtnText');
-          gpsBtnEl.className = 'gps-pill';
-          gpsBtnTxt.textContent = 'GPS · Авто';
-
-          if (err.code === 1) {
-            metaText.textContent = 'Надайте доступ до геолокації в налаштуваннях браузера';
-          } else {
-            metaText.textContent = 'Слабкий сигнал GPS — введіть 3–4 цифри борту';
-          }
+          gpsBtn.className = 'gps-pill';
+          gpsBtnText.textContent = 'GPS · Авто';
+          metaText.textContent = err.code === 1
+            ? 'Дозвольте геолокацію для браузера у налаштуваннях телефона'
+            : 'Слабкий сигнал GPS — введіть 3–4 цифри борту';
         },
-        { enableHighAccuracy: true, timeout: 8500, maximumAge: 15000 }
+        { enableHighAccuracy: true, timeout: 8500, maximumAge: 5000 }
       );
     }
 
-    function applySmartSuggestionsAfterGps() {
-      gpsState.matchedBoards = computeExactSuggestions();
-
-      // Автоматично підставляємо борт лише якщо є реальний високий гео/маршрутний збіг (score >= 60)
-      if (gpsState.matchedBoards.length > 0 && gpsState.matchedBoards[0].score >= 60) {
-        const top = gpsState.matchedBoards[0];
-        digits = top.board;
-        gpsState.autoPickedBoard = top.board;
-        vibrate(14);
-      } else {
-        gpsState.autoPickedBoard = null;
-      }
-
-      renderSmartPanel();
-      updateUI(Boolean(gpsState.autoPickedBoard));
-    }
-
-    function selectRouteFilter(routeKey) {
+    function selectLiveVehicle(idx) {
+      const v = liveState.vehicles[idx];
+      if (!v) return;
       vibrate(8);
-      gpsState.selectedRouteKey = gpsState.selectedRouteKey === routeKey ? null : routeKey;
-      gpsState.matchedBoards = computeExactSuggestions();
-
-      if (gpsState.matchedBoards.length > 0) {
-        digits = gpsState.matchedBoards[0].board;
-        gpsState.autoPickedBoard = digits;
-      } else if (gpsState.autoPickedBoard) {
-        digits = '';
-        gpsState.autoPickedBoard = null;
-      }
-
-      renderSmartPanel();
+      liveState.selectedIdx = idx;
+      digits = v.board;
+      document.getElementById('gpsBtnText').textContent = `${v.dist} м`;
+      renderLiveVehicles();
       updateUI(true);
     }
 
-    function selectSuggestedBoard(board) {
-      vibrate(10);
-      digits = board;
-      gpsState.autoPickedBoard = board;
-      renderSmartPanel();
-      updateUI(true);
-    }
+    function renderLiveVehicles() {
+      const panel = document.getElementById('livePanel');
+      const list = document.getElementById('liveVehiclesList');
+      const caption = document.getElementById('liveCaptionTitle');
 
-    function renderSmartPanel() {
-      const panel = document.getElementById('smartPanel');
-      const matchedGroup = document.getElementById('matchedBoardsGroup');
-      const matchedList = document.getElementById('matchedBoardsList');
-      const routesGroup = document.getElementById('liveRoutesGroup');
-      const routesList = document.getElementById('liveRoutesList');
-
-      const hasMatches = gpsState.matchedBoards.length > 0;
-      const hasRoutes = gpsState.routes.length > 0;
-
-      if (!hasMatches && !hasRoutes) {
+      if (!liveState.vehicles.length) {
         panel.classList.remove('visible');
+        list.innerHTML = '';
         return;
       }
 
       panel.classList.add('visible');
+      caption.textContent = liveState.stop
+        ? `${liveState.stop.name} · машини поруч`
+        : 'Транспорт КП «ЕАТ» поруч';
 
-      if (hasMatches) {
-        matchedGroup.style.display = 'flex';
-        matchedList.innerHTML = '';
-        const currentNorm = normalizeBoard(digits);
-        gpsState.matchedBoards.forEach(m => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'board-suggest' + (currentNorm === m.board ? ' selected' : '');
-          btn.innerHTML = `<span>${escapeHtml(m.board)}</span><span class="bs-tag">${escapeHtml(m.reason)}</span>`;
-          btn.onclick = () => selectSuggestedBoard(m.board);
-          matchedList.appendChild(btn);
-        });
-      } else {
-        matchedGroup.style.display = 'none';
-      }
-
-      if (hasRoutes) {
-        routesGroup.style.display = 'flex';
-        routesList.innerHTML = '';
-        gpsState.routes.forEach(r => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          const isTrolley = r.type === 'trolleybus';
-          const isActive = gpsState.selectedRouteKey === r.key;
-          btn.className = `route-pill ${isTrolley ? 'trolley' : 'bus'}${isActive ? ' active' : ''}`;
-          btn.innerHTML = `<span class="r-type">${isTrolley ? 'Тр' : 'Авт'}</span><span>№${escapeHtml(r.ref)}</span>`;
-          btn.title = r.to ? `Напрямок: ${r.to}` : '';
-          btn.onclick = () => selectRouteFilter(r.key);
-          routesList.appendChild(btn);
-        });
-      } else {
-        routesGroup.style.display = 'none';
-      }
+      list.innerHTML = '';
+      liveState.vehicles.forEach((v, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isTrolley = v.type === 'trolleybus';
+        const isSel = idx === liveState.selectedIdx;
+        btn.className = `vehicle-chip ${isTrolley ? 'trolley' : 'bus'}${isSel ? ' selected' : ''}`;
+        btn.innerHTML = `
+          <span class="v-route">${isTrolley ? 'Тр' : 'Авт'} №${escapeHtml(v.route)}</span>
+          <span class="v-board">${escapeHtml(v.board)}</span>
+          <span class="v-dist">${v.dist} м</span>
+        `;
+        btn.onclick = () => selectLiveVehicle(idx);
+        list.appendChild(btn);
+      });
     }
 
-    // Вбудований QR-сканер наліпок салону (розпізнає прямий Base64 Portmone або короткий код)
+    // Сканер QR-наліпки салону
     function loadQrMap() {
       try {
         return { ...SEED_QR_MAP, ...JSON.parse(localStorage.getItem(QR_MAP_KEY) || '{}') };
@@ -1556,31 +1291,22 @@ out tags;
     function extractBoardFromQrText(rawText) {
       const text = String(rawText || '').trim();
       if (!text) return null;
-
-      // 1. Пряме посилання Portmone з Base64-параметром ?q=aWQ9MTQwNDg4Jm49MDExMg
       try {
         const u = new URL(text);
         const q = u.searchParams.get('q');
         if (q) {
-          const b64 = q.replace(/-/g, '+').replace(/_/g, '/');
-          const decoded = atob(b64);
+          const decoded = atob(q.replace(/-/g, '+').replace(/_/g, '/'));
           const params = new URLSearchParams(decoded);
           const n = normalizeBoard(params.get('n'));
           if (n) return { board: n, directUrl: null };
         }
-
-        // 2. Короткі посилання prt.mn/... або pay.mbnk.biz/...
         const cleanKey = (u.host + u.pathname).replace(/^www\./, '');
         const map = loadQrMap();
-        if (map[cleanKey]) {
-          return { board: map[cleanKey], directUrl: text };
-        }
+        if (map[cleanKey]) return { board: map[cleanKey], directUrl: text };
         if (u.host.includes('prt.mn') || u.host.includes('mbnk.biz') || u.host.includes('portmone.com')) {
-          return { board: null, directUrl: text, shortKey: cleanKey };
+          return { board: null, directUrl: text };
         }
       } catch {}
-
-      // 3. Якщо QR містить просто 3–4 цифри борту
       if (/^\d{3,4}$/.test(text)) {
         const n = normalizeBoard(text);
         if (n) return { board: n, directUrl: null };
@@ -1609,24 +1335,24 @@ out tags;
         await video.play();
 
         if (!('BarcodeDetector' in window)) {
-          hint.textContent = 'Ваш браузер не підтримує вбудований BarcodeDetector — використовуйте «GPS · Авто» або набір цифр.';
+          hint.textContent = 'Браузер не підтримує вбудований BarcodeDetector — скористайтесь кнопкою «GPS · Авто».';
           return;
         }
 
         const detector = new BarcodeDetector({ formats: ['qr_code'] });
-        const scanLoop = async () => {
+        const loop = async () => {
           if (!scannerStream) return;
           try {
             if (video.readyState >= 2) {
               const codes = await detector.detect(video);
               if (codes && codes.length > 0) {
-                const rawVal = codes[0].rawValue;
-                const parsed = extractBoardFromQrText(rawVal);
+                const parsed = extractBoardFromQrText(codes[0].rawValue);
                 if (parsed?.board) {
                   closeQrScanner();
                   vibrate(18);
+                  liveState.selectedIdx = -1;
                   digits = parsed.board;
-                  recordTripSighting(parsed.board);
+                  saveRecent(parsed.board);
                   renderRecent();
                   updateUI(true);
                   return;
@@ -1639,47 +1365,39 @@ out tags;
               }
             }
           } catch {}
-          scannerRaf = requestAnimationFrame(scanLoop);
+          scannerRaf = requestAnimationFrame(loop);
         };
-        scannerRaf = requestAnimationFrame(scanLoop);
+        scannerRaf = requestAnimationFrame(loop);
       } catch {
-        hint.textContent = 'Надайте доступ до камери, щоб миттєво зчитувати наліпки в салоні.';
+        hint.textContent = 'Надайте доступ до камери для сканування наліпки.';
       }
     }
 
     function closeQrScanner() {
-      const modal = document.getElementById('scannerModal');
-      const video = document.getElementById('qrVideo');
-      modal.classList.remove('open');
-      if (scannerRaf) {
-        cancelAnimationFrame(scannerRaf);
-        scannerRaf = null;
-      }
-      if (scannerStream) {
-        scannerStream.getTracks().forEach(t => t.stop());
-        scannerStream = null;
-      }
-      video.srcObject = null;
+      document.getElementById('scannerModal').classList.remove('open');
+      if (scannerRaf) { cancelAnimationFrame(scannerRaf); scannerRaf = null; }
+      if (scannerStream) { scannerStream.getTracks().forEach(t => t.stop()); scannerStream = null; }
+      document.getElementById('qrVideo').srcObject = null;
     }
 
     function pressDigit(d) {
-      if (gpsState.autoPickedBoard) {
+      if (liveState.selectedIdx !== -1) {
+        liveState.selectedIdx = -1;
         digits = '';
-        gpsState.autoPickedBoard = null;
+        renderLiveVehicles();
       }
       if (digits.length >= MAX_LEN) return;
       vibrate(8);
       digits += d;
-      renderSmartPanel();
       updateUI(true);
     }
 
     function pressBackspace() {
       if (!digits.length) return;
       vibrate(8);
-      gpsState.autoPickedBoard = null;
+      liveState.selectedIdx = -1;
       digits = digits.slice(0, -1);
-      renderSmartPanel();
+      renderLiveVehicles();
       updateUI(false);
     }
 
@@ -1687,8 +1405,8 @@ out tags;
       vibrate(10);
       if (digits.length > 0) {
         digits = '';
-        gpsState.autoPickedBoard = null;
-        renderSmartPanel();
+        liveState.selectedIdx = -1;
+        renderLiveVehicles();
         updateUI(false);
         return;
       }
@@ -1725,29 +1443,9 @@ out tags;
       ticketBtnLabel.textContent = 'Згенерувати QR-квиток';
     }
 
-    function renderContextHeader() {
-      const header = document.getElementById('contextHeader');
-      const activeRoute = gpsState.routes.find(r => r.key === gpsState.selectedRouteKey);
-
-      if (gpsState.stopName || activeRoute) {
-        const parts = [];
-        if (activeRoute) {
-          parts.push(`${activeRoute.type === 'trolleybus' ? 'Тролейбус' : 'Автобус'} №${escapeHtml(activeRoute.ref)}`);
-        }
-        if (gpsState.stopName) {
-          parts.push(escapeHtml(gpsState.stopName));
-        }
-        const distHtml = gpsState.stopDist !== null && gpsState.stopDist <= 300
-          ? `<span class="loc-dist">${gpsState.stopDist} м</span>`
-          : '';
-        header.innerHTML = `<span class="loc-badge"><strong>${parts.join(' · ')}</strong>${distHtml}</span>`;
-      } else {
-        header.innerHTML = '<span class="screen-label">Бортовий номер</span>';
-      }
-    }
-
     function updateUI(animateLast) {
       const passScreen = document.getElementById('passScreen');
+      const contextHeader = document.getElementById('contextHeader');
       const readout = document.getElementById('readout');
       const metaText = document.getElementById('metaText');
       const auxBtn = document.getElementById('auxBtn');
@@ -1755,31 +1453,32 @@ out tags;
       const ticketBtn = document.getElementById('ticketBtn');
       const ticketBtnLabel = document.getElementById('ticketBtnLabel');
 
-      renderContextHeader();
+      const activeVehicle = liveState.selectedIdx >= 0 ? liveState.vehicles[liveState.selectedIdx] : null;
+      if (activeVehicle) {
+        const vType = activeVehicle.type === 'trolleybus' ? 'Тролейбус' : 'Автобус';
+        const titlePart = activeVehicle.title ? ` · ${escapeHtml(activeVehicle.title)}` : '';
+        contextHeader.innerHTML = `
+          <span class="loc-badge">
+            <strong>${vType} №${escapeHtml(activeVehicle.route)}${titlePart}</strong>
+            <span class="loc-dist">${activeVehicle.dist} м</span>
+          </span>`;
+      } else if (liveState.stop) {
+        contextHeader.innerHTML = `
+          <span class="loc-badge">
+            <strong>${escapeHtml(liveState.stop.name)}</strong>
+            <span class="loc-dist">${liveState.stop.dist} м</span>
+          </span>`;
+      } else {
+        contextHeader.innerHTML = '<span class="screen-label">Бортовий номер</span>';
+      }
 
       const normalized = normalizeBoard(digits);
       auxBtn.textContent = digits.length > 0 ? 'Скид.' : 'Вст.';
 
-      const activeRoute = gpsState.routes.find(r => r.key === gpsState.selectedRouteKey);
-
       if (!digits.length) {
         passScreen.classList.remove('ready');
-        readout.innerHTML = activeRoute?.type === 'trolleybus'
-          ? '<span class="ghost-zero">0</span><span class="placeholder">000</span>'
-          : '<span class="placeholder">0000</span>';
-
-        if (activeRoute) {
-          metaText.textContent = activeRoute.type === 'trolleybus'
-            ? `Тролейбус №${activeRoute.ref} — введіть 3 цифри борту`
-            : `Автобус №${activeRoute.ref} — введіть 4 цифри борту`;
-        } else if (gpsState.coords && gpsState.routes.length === 0) {
-          metaText.textContent = 'Поруч немає ліній КП «ЕАТ» — доступний ручний набір';
-        } else if (gpsState.coords && gpsState.routes.length > 0) {
-          metaText.textContent = 'Оберіть маршрут нижче або введіть 3–4 цифри борту';
-        } else {
-          metaText.textContent = 'Введіть 3–4 цифри або натисніть «GPS · Авто»';
-        }
-
+        readout.innerHTML = '<span class="placeholder">0000</span>';
+        metaText.textContent = 'Введіть 3–4 цифри або натисніть «GPS · Авто»';
         setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Очікування номера');
         return;
       }
@@ -1811,10 +1510,9 @@ out tags;
       }
 
       passScreen.classList.add('ready');
-      const vLabel = inferVehicleType(normalized) === 'trolleybus' ? 'Тролейбус' : 'Борт';
-      metaText.textContent = gpsState.autoPickedBoard === normalized
-        ? `Підібрано за геолокацією · ${vLabel} № ${normalized}`
-        : `${vLabel} № ${normalized} · готово до оплати`;
+      metaText.textContent = activeVehicle
+        ? `Знайдено поруч (${activeVehicle.plate}) · борт № ${normalized}`
+        : `Готово до оплати · борт № ${normalized}`;
 
       payBtn.classList.remove('disabled');
       payBtn.setAttribute('aria-disabled', 'false');
@@ -1833,7 +1531,6 @@ out tags;
     function renderRecent() {
       try {
         const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-        const fleet = loadGeoFleet();
         const strip = document.getElementById('recentStrip');
         const wrap = document.getElementById('recentChips');
 
@@ -1850,16 +1547,12 @@ out tags;
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'chip';
-          const lastRoute = fleet[b]?.routes?.[0];
-          const routeTag = lastRoute
-            ? `<span class="c-route">${escapeHtml(lastRoute.replace('trolleybus:', 'Тр ').replace('bus:', 'Авт '))}</span>`
-            : '';
-          btn.innerHTML = `${routeTag}<span>${escapeHtml(b)}</span>`;
+          btn.textContent = b;
           btn.addEventListener('click', () => {
             vibrate(10);
+            liveState.selectedIdx = -1;
             digits = b;
-            gpsState.autoPickedBoard = null;
-            renderSmartPanel();
+            renderLiveVehicles();
             updateUI(true);
           });
           wrap.appendChild(btn);
@@ -1867,7 +1560,6 @@ out tags;
       } catch {}
     }
 
-    // Синхронізація живого таймера активного квитка на головному екрані
     function updateActiveTicketBar() {
       const bar = document.getElementById('activeTicketBar');
       const label = document.getElementById('atLabel');
@@ -1912,7 +1604,7 @@ out tags;
         return;
       }
       vibrate(14);
-      recordTripSighting(normalized);
+      saveRecent(normalized);
       setTimeout(renderRecent, 60);
     });
 
@@ -1924,7 +1616,7 @@ out tags;
       }
       vibrate(12);
       e.currentTarget.href = `./ticket.html?b=${encodeURIComponent(normalized)}&new=${Date.now()}`;
-      recordTripSighting(normalized);
+      saveRecent(normalized);
       setTimeout(() => {
         renderRecent();
         updateActiveTicketBar();
@@ -1934,8 +1626,13 @@ out tags;
     window.addEventListener('storage', updateActiveTicketBar);
 
     window.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && document.getElementById('scannerModal').classList.contains('open')) {
-        closeQrScanner();
+      if (document.getElementById('workerModal').classList.contains('open')) {
+        if (e.key === 'Escape') closeWorkerModal();
+        if (e.key === 'Enter') saveWorkerUrl();
+        return;
+      }
+      if (document.getElementById('scannerModal').classList.contains('open')) {
+        if (e.key === 'Escape') closeQrScanner();
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1952,20 +1649,21 @@ out tags;
         e.preventDefault();
         flashKey(document.getElementById('auxBtn'));
         digits = '';
-        gpsState.autoPickedBoard = null;
-        renderSmartPanel();
+        liveState.selectedIdx = -1;
+        renderLiveVehicles();
         updateUI(false);
       } else if (e.key === 'Enter') {
         const normalized = normalizeBoard(digits);
         if (!normalized) return;
         e.preventDefault();
-        recordTripSighting(normalized);
+        saveRecent(normalized);
         renderRecent();
         window.open(buildPayUrl(normalized), '_blank', 'noopener,noreferrer');
       }
     });
 
     window.addEventListener('paste', e => {
+      if (document.getElementById('workerModal').classList.contains('open')) return;
       const pasted = (e.clipboardData || window.clipboardData)?.getData('text');
       if (pasted) {
         e.preventDefault();
@@ -1980,13 +1678,12 @@ out tags;
         applyRawString(paramVal);
         const normalized = normalizeBoard(digits);
         if (normalized) {
-          recordTripSighting(normalized);
+          saveRecent(normalized);
           window.open(buildPayUrl(normalized), '_blank', 'noopener,noreferrer');
         }
       } else {
         updateUI(false);
-        // Якщо дозвіл на геолокацію вже наданий раніше — тихо визначаємо зупинку й маршрути при відкритті
-        if (navigator.permissions && navigator.permissions.query) {
+        if (getWorkerUrl() && navigator.permissions && navigator.permissions.query) {
           navigator.permissions.query({ name: 'geolocation' }).then(res => {
             if (res.state === 'granted') triggerGpsScan();
           }).catch(() => {});
