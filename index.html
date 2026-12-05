@@ -661,7 +661,7 @@
       background: var(--bus-soft);
       color: var(--bus-color);
       font-family: 'Space Grotesk', sans-serif;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       display: inline-flex;
       align-items: center;
@@ -673,12 +673,22 @@
     .arr-badge.trolley { background: var(--trolley-soft); color: var(--trolley-color); }
     .arr-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .arr-dir { font-size: 12.5px; font-weight: 600; color: var(--pass-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .arr-meta { font-size: 11px; color: var(--pass-muted); font-family: 'Space Grotesk', sans-serif; }
+    .arr-meta { font-size: 11px; color: var(--pass-muted); font-family: 'Space Grotesk', sans-serif; display: flex; align-items: center; gap: 6px; }
     .arr-eta { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
     .eta-val { font-family: 'Space Grotesk', sans-serif; font-size: 15.5px; font-weight: 700; color: var(--pass-text); display: inline-flex; align-items: center; gap: 5px; }
     .eta-val.soon { color: var(--emerald); }
     .eta-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald); }
     .eta-hint { font-size: 10px; color: var(--pass-muted); }
+
+    .route-status-pill {
+      display: inline-flex;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 9.5px;
+      font-weight: 600;
+      background: var(--bus-soft);
+      color: var(--bus-color);
+    }
 
     .board-empty {
       padding: 20px 12px;
@@ -707,27 +717,37 @@
 
     .board-foot-note { font-size: 11px; color: var(--pass-muted); text-align: center; }
 
-    /* --- РОЗКЛАД (Погодинна матриця з if.rozklad.in.ua) --- */
+    /* --- РОЗКЛАД (Робочі дні / Вихідні + Зміна напрямку + Спецправила) --- */
     .filter-pills { display: flex; gap: 6px; }
 
     .f-pill {
       flex: 1;
-      height: 30px;
-      border-radius: 9px;
+      height: 32px;
+      border-radius: 10px;
       border: 1px solid var(--pass-pill-border);
       background: var(--pass-pill-bg);
       color: var(--pass-muted);
       font-family: 'Inter', sans-serif;
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
     }
 
     .f-pill.active {
       background: var(--cta-bg);
       color: var(--cta-text);
       border-color: transparent;
+    }
+
+    .f-pill .cnt {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 10px;
+      opacity: 0.75;
     }
 
     .route-detail-bar {
@@ -760,9 +780,72 @@
       text-decoration: none;
     }
 
+    .special-notice-box {
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: var(--bus-soft);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      color: var(--pass-text);
+      font-size: 11.5px;
+      line-height: 1.4;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .linked-route-btn {
+      align-self: flex-start;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--bus-color);
+      background: var(--pass-pill-bg);
+      color: var(--bus-color);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sched-controls-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sched-stop-select {
+      flex: 1;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--pass-pill-border);
+      background: var(--input-bg);
+      color: var(--pass-text);
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      outline: none;
+      min-width: 0;
+    }
+
+    .reverse-dir-btn {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--pass-pill-border);
+      background: var(--pass-pill-bg);
+      color: var(--pass-text);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
     .active-boards-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
 
-    /* Картка найближчого відправлення за графіком */
     .next-dep-banner {
       display: flex;
       align-items: center;
@@ -793,22 +876,6 @@
     .nd-eta.muted { background: var(--min-chip-bg); color: var(--pass-muted); }
     .nd-span { font-size: 10.5px; color: var(--pass-muted); font-family: 'Space Grotesk', sans-serif; }
 
-    /* Вибір зупинки для погодинного графіка */
-    .sched-stop-select {
-      width: 100%;
-      height: 36px;
-      padding: 0 10px;
-      border-radius: 10px;
-      border: 1px solid var(--pass-pill-border);
-      background: var(--input-bg);
-      color: var(--pass-text);
-      font-family: 'Inter', sans-serif;
-      font-size: 12px;
-      font-weight: 500;
-      outline: none;
-    }
-
-    /* Погодинна таблиця (Година : Хвилини) */
     .timetable-grid {
       display: flex;
       flex-direction: column;
@@ -848,11 +915,7 @@
       text-align: center;
     }
 
-    .tt-mins {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-    }
+    .tt-mins { display: flex; flex-wrap: wrap; gap: 5px; }
 
     .tt-min {
       font-family: 'Space Grotesk', sans-serif;
@@ -866,24 +929,10 @@
     }
 
     .tt-min.past { opacity: 0.45; }
+    .tt-min.next { background: var(--bus-color); color: #ffffff; font-weight: 700; }
+    .tt-row.trolley .tt-min.next { background: var(--trolley-color); color: #ffffff; }
 
-    .tt-min.next {
-      background: var(--bus-color);
-      color: #ffffff;
-      font-weight: 700;
-    }
-
-    .tt-row.trolley .tt-min.next {
-      background: var(--trolley-color);
-      color: #ffffff;
-    }
-
-    /* Розкривний блок зупинок під розкладом */
-    details.stops-collapsible {
-      border-top: 1px solid var(--pass-divider);
-      padding-top: 8px;
-    }
-
+    details.stops-collapsible { border-top: 1px solid var(--pass-divider); padding-top: 8px; }
     details.stops-collapsible summary {
       list-style: none;
       display: flex;
@@ -898,7 +947,6 @@
       color: var(--pass-text);
       cursor: pointer;
     }
-
     details.stops-collapsible summary::-webkit-details-marker { display: none; }
 
     .stop-timeline-row {
@@ -1220,7 +1268,7 @@
       </section>
     </div>
 
-    <!-- РЕЖИМ 3: РОЗКЛАД РУХУ (if.rozklad.in.ua + DozoR) -->
+    <!-- РЕЖИМ 3: РОЗКЛАД РУХУ (if.rozklad.in.ua + спецмаршрути 41(В), 55*) -->
     <div class="view-section hidden" id="viewSchedule">
       <section class="board-card">
         <div id="scheduleListWrap" style="display:flex;flex-direction:column;gap:10px;">
@@ -1234,7 +1282,7 @@
               type="search"
               id="routeFilterInput"
               class="stop-search-input"
-              placeholder="Пошук маршруту (№2, №6, Каскад, Вокзал…)"
+              placeholder="Пошук маршруту (41, 41(В), 55*, Каскад…)"
               autocomplete="off"
               oninput="renderRoutesCatalog()"
             />
@@ -1274,10 +1322,10 @@
             <div class="active-boards-wrap" id="rdBoardsList"></div>
           </div>
 
-          <!-- Блок погодинного розкладу з if.rozklad.in.ua -->
+          <!-- Блок погодинного розкладу (Робочі дні / Вихідні) -->
           <div id="rdTimetableWrap" style="display:flex;flex-direction:column;gap:9px;"></div>
 
-          <!-- Компактний згорнутий перелік зупинок із переходом на Табло -->
+          <!-- Компактний згорнутий перелік зупинок DozoR із переходом на Табло -->
           <details class="stops-collapsible" id="rdStopsDetails">
             <summary>
               <span id="rdStopsSummaryTitle">Зупинки маршруту (живе табло)</span>
@@ -1465,7 +1513,7 @@
     }
 
     /* =========================================================================
-       РОЗКЛАД РУХУ (if.rozklad.in.ua + DozoR)
+       РОЗКЛАД РУХУ (Робочі дні / Вихідні + 41(В), 55*, 10, 56, 57)
        ========================================================================= */
     async function loadRoutesCatalog() {
       const workerUrl = getWorkerUrl();
@@ -1482,7 +1530,7 @@
         routesCatalog = data.routes;
         renderRoutesCatalog();
       } catch {
-        list.innerHTML = '<div class="board-empty">Не вдалося завантажити каталог. Оновіть Cloudflare Worker до v7.</div>';
+        list.innerHTML = '<div class="board-empty">Не вдалося завантажити каталог. Оновіть Cloudflare Worker до v8.</div>';
       }
     }
 
@@ -1515,12 +1563,16 @@
         btn.type = 'button';
         btn.className = 'arrival-row';
         const tr = isTrolleyType(r.type);
+        const statusBadge = r.badgeNote ? `<span class="route-status-pill">${escapeHtml(r.badgeNote)}</span>` : '';
         btn.innerHTML = `
           <div class="arr-left">
             <span class="arr-badge ${tr ? 'trolley' : ''}">${typeIcon(r.type)}${escapeHtml(r.ref)}</span>
             <div class="arr-info">
               <span class="arr-dir">${escapeHtml(r.title || `Маршрут №${r.ref}`)}</span>
-              <span class="arr-meta">${tr ? 'Тролейбус' : 'Автобус'} · Графік та зупинки</span>
+              <span class="arr-meta">
+                <span>${tr ? 'Тролейбус' : 'Автобус'} · Будні / Вихідні</span>
+                ${statusBadge}
+              </span>
             </div>
           </div>
           <span class="eta-hint" style="font-size:12px;">→</span>
@@ -1532,18 +1584,38 @@
 
     function pickDefaultDayIndex(days) {
       if (!Array.isArray(days) || days.length <= 1) return 0;
-      const dow = new Date().getDay(); // 0 = Нд, 6 = Сб
-      if (dow === 0) {
-        const sunIdx = days.findIndex(d => d.id === 'sun' || d.id === 'weekend');
-        if (sunIdx >= 0) return sunIdx;
-      } else if (dow === 6) {
-        const satIdx = days.findIndex(d => d.id === 'sat' || d.id === 'weekend');
-        if (satIdx >= 0) return satIdx;
+      const dow = new Date().getDay(); // 0 = Неділя, 6 = Субота
+      const isWeekend = (dow === 0 || dow === 6);
+      if (isWeekend) {
+        const wkIdx = days.findIndex(d => d.id === 'weekend' || d.id === 'sat' || d.id === 'sun');
+        if (wkIdx >= 0) return wkIdx;
       } else {
-        const workIdx = days.findIndex(d => d.id === 'work');
-        if (workIdx >= 0) return workIdx;
+        const wkIdx = days.findIndex(d => d.id === 'work');
+        if (wkIdx >= 0) return wkIdx;
       }
       return 0;
+    }
+
+    function switchToLinkedRoute(linkedRef) {
+      if (!linkedRef) return;
+      const normTarget = linkedRef.toUpperCase().replace(/B/g, 'В');
+      const found = routesCatalog.find(r => r.ref.toUpperCase().replace(/B/g, 'В') === normTarget);
+      if (found) {
+        openRouteDetail(found);
+      } else {
+        openRouteDetail({
+          id: `roz:bus:${normTarget}`,
+          ref: normTarget,
+          type: 'bus',
+          title: `Спецмаршрут ${normTarget}`,
+          schedPath: ''
+        });
+      }
+    }
+
+    function countTrips(hoursArr) {
+      if (!Array.isArray(hoursArr)) return 0;
+      return hoursArr.reduce((acc, row) => acc + (row.mins ? row.mins.length : 0), 0);
     }
 
     function renderScheduleBlock() {
@@ -1555,36 +1627,93 @@
       const extLink = document.getElementById('rdExternalLink');
       extLink.href = sched.sourceUrl || 'https://if.rozklad.in.ua/';
 
-      const days = Array.isArray(sched.days) ? sched.days : [];
-      const tr = isTrolleyType(rt.type);
+      // Гарантуємо 2 вкладки: Робочі дні та Вихідні
+      const days = (Array.isArray(sched.days) && sched.days.length >= 2)
+        ? sched.days
+        : [
+            { id: 'work', label: 'Робочі дні', hours: sched.days?.[0]?.hours || [], note: '' },
+            { id: 'weekend', label: 'Вихідні', hours: [], note: 'Графік для вихідних днів відсутній.' }
+          ];
 
-      if (!days.length) {
+      const tr = isTrolleyType(rt.type);
+      if (selectedDayIdx >= days.length) selectedDayIdx = 0;
+      const activeDay = days[selectedDayIdx];
+      const hours = activeDay.hours || [];
+
+      // 1. Інформаційна плашка спецмаршрутів (41 ↔ 41(В), 55 ↔ 55*, №10, №56, №57)
+      let specialNoticeHtml = '';
+      if (sched.bannerNote || sched.linkedRef) {
+        const linkBtn = sched.linkedRef
+          ? `<button type="button" class="linked-route-btn" onclick="switchToLinkedRoute('${escapeHtml(sched.linkedRef)}')">Відкрити графік ${escapeHtml(sched.linkedRef)} →</button>`
+          : '';
+        specialNoticeHtml = `
+          <div class="special-notice-box">
+            ${sched.bannerNote ? `<span>${escapeHtml(sched.bannerNote)}</span>` : ''}
+            ${linkBtn}
+          </div>`;
+      }
+
+      // 2. Селектор зупинки відправлення + кнопка зміни напрямку (⇅)
+      let controlsRowHtml = '';
+      const hasStopSelect = Array.isArray(sched.rozkladStops) && sched.rozkladStops.length > 1;
+      const revBtnHtml = sched.reversePath
+        ? `<button type="button" class="reverse-dir-btn" onclick="loadStopScheduleOnRoute('${escapeHtml(sched.reversePath)}')" title="Змінити напрямок маршруту">⇅ Напрямок</button>`
+        : '';
+
+      if (hasStopSelect || revBtnHtml) {
+        const selectPart = hasStopSelect
+          ? `<select class="sched-stop-select" onchange="loadStopScheduleOnRoute(this.value)">${
+              sched.rozkladStops.map(s => `<option value="${escapeHtml(s.path)}"${s.active ? ' selected' : ''}>Зупинка: ${escapeHtml(s.name)}</option>`).join('')
+            }</select>`
+          : `<div style="flex:1;font-size:11.5px;color:var(--pass-muted);padding:0 2px;">${sched.stopName ? `Зупинка: <strong style="color:var(--pass-text);">${escapeHtml(sched.stopName)}</strong>` : ''}</div>`;
+        controlsRowHtml = `<div class="sched-controls-row">${selectPart}${revBtnHtml}</div>`;
+      } else if (sched.stopName) {
+        controlsRowHtml = `<div style="font-size:11.5px;color:var(--pass-muted);padding:0 2px;">Відправлення: <strong style="color:var(--pass-text);">${escapeHtml(sched.stopName)}</strong></div>`;
+      }
+
+      // 3. ЗАВЖДИ видимий перемикач [ Робочі дні | Вихідні ] із кількістю рейсів
+      const dayTabsHtml = `
+        <div class="filter-pills" role="tablist" aria-label="День тижня">
+          ${days.map((d, idx) => {
+            const cnt = countTrips(d.hours);
+            const cntLabel = cnt > 0 ? `<span class="cnt">(${cnt})</span>` : `<span class="cnt">(—)</span>`;
+            return `<button type="button" class="f-pill${idx === selectedDayIdx ? ' active' : ''}" onclick="selectScheduleDay(${idx})">${escapeHtml(d.label)} ${cntLabel}</button>`;
+          }).join('')}
+        </div>`;
+
+      // Якщо у вибраний день маршрут не працює (наприклад №10, №56 у вихідні, №57, або 41(В)/55* у робочі)
+      if (!hours.length) {
+        const emptyMsg = activeDay.note || 'У вибрані дні маршрут не курсує.';
+        const quickSwitchLinked = sched.linkedRef
+          ? `<button type="button" class="manual-prompt-btn" onclick="switchToLinkedRoute('${escapeHtml(sched.linkedRef)}')">Перейти до маршруту ${escapeHtml(sched.linkedRef)} →</button>`
+          : `<a href="${escapeHtml(sched.sourceUrl || 'https://if.rozklad.in.ua/')}" target="_blank" rel="noopener" class="manual-prompt-btn">Перевірити на if.rozklad.in.ua ↗</a>`;
+
         wrap.innerHTML = `
-          <div class="board-empty" style="padding:14px 10px;">
-            <span>Погодинний графік цього маршруту доступний на if.rozklad.in.ua (переконайтеся, що Cloudflare Worker оновлено до v7).</span>
-            <a href="${escapeHtml(sched.sourceUrl || 'https://if.rozklad.in.ua/')}" target="_blank" rel="noopener" class="manual-prompt-btn">Відкрити на if.rozklad.in.ua ↗</a>
+          ${specialNoticeHtml}
+          ${controlsRowHtml}
+          ${dayTabsHtml}
+          <div class="board-empty" style="padding:18px 12px;border-radius:14px;background:var(--pass-pill-bg);border:1px solid var(--pass-pill-border);">
+            <span>${escapeHtml(emptyMsg)}</span>
+            ${quickSwitchLinked}
           </div>
         `;
         return;
       }
 
-      if (selectedDayIdx >= days.length) selectedDayIdx = 0;
-      const activeDay = days[selectedDayIdx];
-      const hours = activeDay.hours || [];
-
-      // Обчислюємо перший, останній та наступний рейс відносно поточного часу
+      // 4. Обчислення найближчого рейсу
       const now = new Date();
       const nowTotalMins = now.getHours() * 60 + now.getMinutes();
 
       let firstDep = '';
       let lastDep = '';
-      let nextDep = null; // { hourStr, minRaw, totalMins }
+      let nextDep = null;
 
       for (const hRow of hours) {
         const hInt = parseInt(hRow.hour, 10);
         for (const mRaw of hRow.mins) {
           const mInt = parseInt(mRaw, 10);
-          const hhmm = `${hRow.hour}:${String(mInt).padStart(2, '0')}`;
+          const suffix = mRaw.replace(/^\d+/, '');
+          const hhmm = `${hRow.hour}:${String(mInt).padStart(2, '0')}${suffix}`;
           if (!firstDep) firstDep = hhmm;
           lastDep = hhmm;
           const total = hInt * 60 + mInt;
@@ -1594,27 +1723,6 @@
         }
       }
 
-      // Селектор зупинки відправлення з if.rozklad.in.ua (якщо є список зупинок)
-      let stopSelectHtml = '';
-      if (Array.isArray(sched.rozkladStops) && sched.rozkladStops.length > 1) {
-        const opts = sched.rozkladStops.map(s =>
-          `<option value="${escapeHtml(s.path)}"${s.active ? ' selected' : ''}>Зупинка: ${escapeHtml(s.name)}</option>`
-        ).join('');
-        stopSelectHtml = `<select class="sched-stop-select" onchange="loadStopScheduleOnRoute(this.value)">${opts}</select>`;
-      } else if (sched.stopName) {
-        stopSelectHtml = `<div style="font-size:11.5px;color:var(--pass-muted);padding:0 2px;">Відправлення: <strong style="color:var(--pass-text);">${escapeHtml(sched.stopName)}</strong></div>`;
-      }
-
-      // Перемикач Будні / Вихідні
-      let dayTabsHtml = '';
-      if (days.length > 1) {
-        const btns = days.map((d, idx) =>
-          `<button type="button" class="f-pill${idx === selectedDayIdx ? ' active' : ''}" onclick="selectScheduleDay(${idx})">${escapeHtml(d.label)}</button>`
-        ).join('');
-        dayTabsHtml = `<div class="filter-pills">${btns}</div>`;
-      }
-
-      // Банер найближчого рейсу
       let bannerHtml = '';
       if (nextDep) {
         const etaLabel = nextDep.diff === 0
@@ -1623,7 +1731,7 @@
         bannerHtml = `
           <div class="next-dep-banner">
             <div class="nd-left">
-              <span class="nd-kicker">Наступний рейс</span>
+              <span class="nd-kicker">Наступний рейс · ${escapeHtml(activeDay.label)}</span>
               <span class="nd-time">${escapeHtml(nextDep.hhmm)}</span>
             </div>
             <div class="nd-right">
@@ -1635,7 +1743,7 @@
         bannerHtml = `
           <div class="next-dep-banner">
             <div class="nd-left">
-              <span class="nd-kicker">Рейси на сьогодні завершено</span>
+              <span class="nd-kicker">Рейси завершено · ${escapeHtml(activeDay.label)}</span>
               <span class="nd-time">${escapeHtml(firstDep || '—')}</span>
             </div>
             <div class="nd-right">
@@ -1645,7 +1753,7 @@
           </div>`;
       }
 
-      // Погодинна сітка
+      // 5. Погодинна таблиця [Година | Хвилини]
       const curHour = now.getHours();
       let nextMarked = false;
       const rowsHtml = hours.map(hRow => {
@@ -1674,7 +1782,8 @@
       }).join('');
 
       wrap.innerHTML = `
-        ${stopSelectHtml}
+        ${specialNoticeHtml}
+        ${controlsRowHtml}
         ${dayTabsHtml}
         ${bannerHtml}
         <div class="timetable-grid">${rowsHtml}</div>
@@ -1703,7 +1812,6 @@
         const data = await res.json();
         if (res.ok && data.ok && data.schedule) {
           currentRouteDetail.schedule = data.schedule;
-          selectedDayIdx = pickDefaultDayIndex(data.schedule.days);
           renderScheduleBlock();
         }
       } catch {}
@@ -1722,16 +1830,21 @@
       document.getElementById('rdTitle').textContent = `${tr ? 'Тролейбус' : 'Автобус'} №${routeSummary.ref}`;
       document.getElementById('rdSub').textContent = routeSummary.title || 'Завантаження…';
       document.getElementById('rdBoardsSection').style.display = 'none';
-      document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Завантажуємо погодинний розклад з if.rozklad.in.ua…</div>';
+      document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Завантажуємо розклад Робочі / Вихідні з if.rozklad.in.ua…</div>';
       document.getElementById('rdStopsDetails').open = false;
       document.getElementById('rdStopsList').innerHTML = '';
 
       try {
-        const res = await fetch(`${getWorkerUrl()}?action=route&routeId=${encodeURIComponent(routeSummary.id)}`);
+        const qs = new URLSearchParams({ action: 'route', routeId: String(routeSummary.id) });
+        if (routeSummary.schedPath) qs.set('schedPath', routeSummary.schedPath);
+
+        const res = await fetch(`${getWorkerUrl()}?${qs.toString()}`);
         const data = await res.json();
         if (!res.ok || !data.ok || !data.route) throw new Error('Error');
         const rt = data.route;
         currentRouteDetail = rt;
+
+        document.getElementById('rdSub').textContent = rt.title || routeSummary.title || '';
 
         const vCount = (rt.vehicles || []).length;
         if (vCount > 0) {
@@ -1768,28 +1881,34 @@
         renderScheduleBlock();
 
         const stopsArr = rt.stops || [];
-        document.getElementById('rdStopsSummaryTitle').textContent = `Зупинки маршруту та живе табло (${stopsArr.length})`;
-        const stopsList = document.getElementById('rdStopsList');
-        stopsList.innerHTML = '';
-        stopsArr.forEach((st, idx) => {
-          const row = document.createElement('button');
-          row.type = 'button';
-          row.className = 'stop-timeline-row';
-          row.innerHTML = `
-            <span style="display:flex;align-items:center;gap:8px;min-width:0;">
-              <span class="st-num">${idx + 1}.</span>
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(st.name)}</span>
-            </span>
-            <span class="st-go">Табло →</span>
-          `;
-          row.onclick = () => {
-            selectManualStop({ id: st.id, name: st.name });
-            switchMode('board');
-          };
-          stopsList.appendChild(row);
-        });
+        const stopsDetailsEl = document.getElementById('rdStopsDetails');
+        if (stopsArr.length > 0) {
+          stopsDetailsEl.style.display = 'block';
+          document.getElementById('rdStopsSummaryTitle').textContent = `Зупинки маршруту та живе табло (${stopsArr.length})`;
+          const stopsList = document.getElementById('rdStopsList');
+          stopsList.innerHTML = '';
+          stopsArr.forEach((st, idx) => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'stop-timeline-row';
+            row.innerHTML = `
+              <span style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <span class="st-num">${idx + 1}.</span>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(st.name)}</span>
+              </span>
+              <span class="st-go">Табло →</span>
+            `;
+            row.onclick = () => {
+              selectManualStop({ id: st.id, name: st.name });
+              switchMode('board');
+            };
+            stopsList.appendChild(row);
+          });
+        } else {
+          stopsDetailsEl.style.display = 'none';
+        }
       } catch {
-        document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту. Оновіть Cloudflare Worker до v7.</div>';
+        document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту. Оновіть Cloudflare Worker до v8.</div>';
       }
     }
 
@@ -2074,7 +2193,7 @@
         const boardMeta = item.board ? `Борт ${escapeHtml(item.board)}` : (trolley ? 'Тролейбус КП «ЕАТ»' : 'Автобус КП «ЕАТ»');
         btn.innerHTML = `
           <div class="arr-left">
-            <span class="arr-badge ${trolley ? 'trolley' : ''}">${typeIcon(item.type)}${escapeHtml(item.route)}</span>
+            <span class="arr-badge ${trolley ? 'trolley' : ''}">${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span>
             <div class="arr-info">
               <span class="arr-dir">${escapeHtml(item.title || `Маршрут №${item.route}`)}</span>
               <span class="arr-meta">${boardMeta}</span>
