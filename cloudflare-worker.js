@@ -1,9 +1,12 @@
 /**
- * Cloudflare Worker v8:
+ * Cloudflare Worker v9:
  *  - Живий GPS-радар бортів + Табло прибуття на зупинку (city.dozor.tech, місто: iv-frankivsk)
  *  - Ручний пошук зупинок КП «ЕАТ»
- *  - Погодинний розклад з https://if.rozklad.in.ua/ із точним розділенням на «Робочі дні» та «Вихідні»,
- *    зміною напрямку (⇅), підтримкою спецмаршрутів 41(В), 55* та правил курсування №10, №56, №57, №41, №55.
+ *  - Погодинний розклад з https://if.rozklad.in.ua/:
+ *      * Декодування HEX/DEC сутностей ASP.NET (&#x410; -> А, &#x412; -> В) одразу при завантаженні HTML
+ *      * Суворе розділення колонок «Робочі дні» та «Вихідні» (жодного змішування рейсів!)
+ *      * Парсинг усіх рядків таблиці/сітки включно з останнім (21 год, 15 год тощо) і зірочками (14*)
+ *      * Підтримка спецправил №10, №56, №57, №41 / 41(В), №55 / 55*
  */
 
 const CITY_SLUG = 'iv-frankivsk';
@@ -28,7 +31,6 @@ let cachedRozkladIndex = null;
 let rozkladIndexExp = 0;
 const cachedRozkladPages = new Map();
 
-// Спеціальні правила курсування КП «ЕАТ»
 function getSpecialRouteRule(normRef) {
   switch (normRef) {
     case '10':
@@ -53,7 +55,7 @@ function getSpecialRouteRule(normRef) {
         noWork: false,
         noWeekend: false,
         linkedRef: '41(В)',
-        bannerNote: 'У вихідні та святкові дні курсує до Міського кладовища — з 08:00 до 16:56 див. також спецрейси 41(В).'
+        bannerNote: 'У вихідні та святкові дні курсує до Міського кладовища — денні рейси див. у спецграфіку 41(В).'
       };
     case '41(В)':
       return {
@@ -61,7 +63,7 @@ function getSpecialRouteRule(normRef) {
         noWeekend: false,
         linkedRef: '41',
         workNote: 'Спецмаршрут 41(В) курсує лише у вихідні та святкові дні до Міського кладовища. У робочі дні користуйтесь маршрутом №41.',
-        bannerNote: 'Вихідний спецграфік «Міське кладовище — м-н Каскад».'
+        bannerNote: 'Вихідний спецграфік «Міське кладовище — м-н "Каскад"».'
       };
     case '55':
       return {
@@ -128,12 +130,26 @@ function normText(s) {
     .trim();
 }
 
+// Повне декодування всіх HTML-сутностей (включно з hex &#x410; та dec &#1040;)
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&laquo;/gi, '«')
+    .replace(/&raquo;/gi, '»')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&amp;/gi, '&');
+}
+
 function normalizeRefKey(ref) {
-  return String(ref || '')
+  return decodeHtmlEntities(String(ref || ''))
     .trim()
     .toUpperCase()
     .replace(/^№\s*/, '')
-    // латинські літери у кириличні для уніфікації 41(B) -> 41(В), 40K -> 40К, 26A -> 26А
     .replace(/A/g, 'А')
     .replace(/B/g, 'В')
     .replace(/K/g, 'К')
@@ -141,29 +157,19 @@ function normalizeRefKey(ref) {
     .replace(/\s+/g, '');
 }
 
-function decodeHtmlEntities(str) {
-  return String(str || '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&ndash;|&#8211;/gi, '–')
-    .replace(/&mdash;|&#8212;/gi, '—')
-    .replace(/&laquo;/gi, '«')
-    .replace(/&raquo;/gi, '»')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0*39;|&apos;/gi, "'")
-    .replace(/&amp;/gi, '&')
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)));
-}
-
 function stripTagsToText(html) {
   const withStar = String(html || '')
-    .replace(/<sup[^>]*>\s*\*\s*<\/sup>/gi, '*')
-    .replace(/(\d{1,2})\s*<sup[^>]*>\s*(\d{2}[*а-яіїєґa-z]?)\s*<\/sup>/gi, ' $1:$2 ');
+    .replace(/(\b[0-5]\d)\s*(?:<[^>]+>\s*)*\*(?:\s*<\/[^>]+>)*/gi, '$1*')
+    .replace(/(\b\d{1,2})\s*<sup[^>]*>\s*([0-5]\d\*?)\s*<\/sup>/gi, ' $1:$2 ');
   return decodeHtmlEntities(
     withStar
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')
       .replace(/<[^>]+>/g, ' ')
-  ).replace(/\s+/g, ' ').trim();
+  )
+    .replace(/(\b[0-5]\d)\s+\*/g, '$1*')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /* =========================================================================
@@ -193,8 +199,10 @@ async function fetchRozkladHtml(pathOrUrl) {
     throw new Error(`if.rozklad.in.ua HTTP ${res.status}`);
   }
 
-  const html = await res.text();
+  // Декодуємо hex/dec сутності ОДРАЗУ, щоб уся кирилиця («Робочі дні», «Вихідні», «41(В)», назви) була чистою
+  const html = decodeHtmlEntities(await res.text());
   const finalUrl = res.url || targetUrl;
+
   if (cachedRozkladPages.size > 140) cachedRozkladPages.clear();
   cachedRozkladPages.set(targetUrl, { html, finalUrl, exp: Date.now() + 20 * 60 * 1000 });
   return { html, url: finalUrl };
@@ -212,7 +220,7 @@ async function getRozkladRouteIndex() {
 
   const byTypeAndRef = new Map();
   const byRefOnly = new Map();
-  const extraRoutes = []; // для 41(В), 55* та інших спецсутностей з головної сторінки if.rozklad.in.ua
+  const extraRoutes = [];
 
   const sectionMarkers = [];
   const secRe = /(тролейбус[иів]*|автобус[иів]*|маршрутк[иа])/gi;
@@ -234,14 +242,13 @@ async function getRozkladRouteIndex() {
     return sec;
   }
 
-  // Підтримуємо номери маршрутів включно з 41(В), 55*, 40К, 26А тощо
-  const REF_PATTERN = /^(\d{1,3}(?:\([А-ЯІЇЄҐA-Z0-9]+\)|\*|[А-ЯІЇЄҐA-Z])?)(?:\s+([\s\S]*))?$/i;
+  const REF_PATTERN = /^(\d{1,3}\s*(?:\([А-ЯІЇЄҐA-Z0-9]+\)|\*|[А-ЯІЇЄҐA-Z])?)(?:\s+([\s\S]*))?$/i;
 
   const linkRe = /<a\b([^>]*?)href=["']([^"'#]+)["']([^>]*)>([\s\S]*?)<\/a>/gi;
   let m;
   while ((m = linkRe.exec(cleanHtml)) !== null) {
     const attrs = `${m[1]} ${m[3]}`;
-    const rawHref = decodeHtmlEntities(m[2]).trim();
+    const rawHref = m[2].trim();
     if (!rawHref || rawHref.startsWith('javascript:') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:')) continue;
 
     let u;
@@ -264,7 +271,7 @@ async function getRozkladRouteIndex() {
       refRaw = directMatch[1];
       titleRaw = (directMatch[2] || '').replace(/^[-–—.:\s]+/, '').trim();
     } else {
-      const firstBadge = m[4].match(/<(?:span|b|strong|div)[^>]*>\s*№?\s*(\d{1,3}(?:\([^)]+\)|\*|[А-ЯІЇЄҐA-Z])?)\s*<\/(?:span|b|strong|div)>/i);
+      const firstBadge = m[4].match(/<(?:span|b|strong|div)[^>]*>\s*№?\s*(\d{1,3}\s*(?:\([^)]+\)|\*|[А-ЯІЇЄҐA-Z])?)\s*<\/(?:span|b|strong|div)>/i);
       if (firstBadge) {
         refRaw = firstBadge[1];
         titleRaw = text.replace(firstBadge[1], '').replace(/^[-–—.:\s]+/, '').trim();
@@ -330,40 +337,36 @@ function extractHoursFromChunk(htmlChunk) {
   const prepped = String(htmlChunk || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/(\d{2})\s*<sup[^>]*>\s*\*\s*<\/sup>/gi, '$1*')
+    .replace(/(\b[0-5]\d)\s*(?:<[^>]+>\s*)*\*(?:\s*<\/[^>]+>)*/gi, '$1*')
     .replace(/(\b\d{1,2})\s*<sup[^>]*>\s*([0-5]\d\*?)\s*<\/sup>/gi, ' $1:$2 ');
 
-  // 1) Таблиці <table> (формат рядків [Година | хв хв хв], як на if.rozklad.in.ua)
+  // 1) Таблиці <table>: сплітимо по <tr ...> та <td|th ...>, щоб жоден останній рядок без </tr> не губився
   const tableMap = new Map();
-  const tables = prepped.match(/<table[\s\S]*?<\/table>/gi) || [];
+  const tableParts = prepped.split(/<table\b[^>]*>/i).slice(1);
 
-  for (const tbl of tables) {
-    const rows = tbl.match(/<tr[\s\S]*?<\/tr>/gi) || [];
-    const matrix = rows.map(r => {
-      const cells = [];
-      const cRe = /<(?:td|th)\b([^>]*)>([\s\S]*?)<\/(?:td|th)>/gi;
-      let cm;
-      while ((cm = cRe.exec(r)) !== null) {
-        cells.push({
-          attrs: cm[1],
-          raw: cm[2],
-          text: stripTagsToText(cm[2])
-        });
-      }
-      return cells;
-    }).filter(r => r.length > 0);
+  for (const rawTbl of tableParts) {
+    const tblEnd = rawTbl.search(/<\/table>/i);
+    const tblBody = tblEnd >= 0 ? rawTbl.slice(0, tblEnd) : rawTbl;
+    const trParts = tblBody.split(/<tr\b[^>]*>/i).slice(1);
 
-    if (!matrix.length) continue;
+    for (const rawTr of trParts) {
+      const trEnd = rawTr.search(/<\/tr>/i);
+      const trBody = trEnd >= 0 ? rawTr.slice(0, trEnd) : rawTr;
+      const cellParts = trBody.split(/<(?:td|th)\b[^>]*>/i).slice(1);
+      const cells = cellParts.map(c => {
+        const cEnd = c.search(/<\/(?:td|th)>/i);
+        return stripTagsToText(cEnd >= 0 ? c.slice(0, cEnd) : c);
+      }).filter(Boolean);
 
-    for (const row of matrix) {
-      if (row.length < 2) continue;
-      const hMatch = row[0].text.match(/^(\d{1,2})(?::00|\s*год\.?)?$/i);
+      if (cells.length < 2) continue;
+
+      const hMatch = cells[0].match(/^(\d{1,2})(?::00|\s*год\.?)?$/i);
       if (!hMatch) continue;
       const h = parseInt(hMatch[1], 10);
       if (h < 4 || h > 23) continue;
 
-      for (let cIdx = 1; cIdx < row.length; cIdx++) {
-        const tokens = row[cIdx].text.split(/[\s,;]+/).filter(Boolean);
+      for (let cIdx = 1; cIdx < cells.length; cIdx++) {
+        const tokens = cells[cIdx].split(/[\s,;]+/).filter(Boolean);
         for (const tk of tokens) {
           const hm = tk.match(/^(\d{1,2}):([0-5]\d\*?)$/i);
           if (hm) addMinuteToMap(tableMap, parseInt(hm[1], 10), hm[2]);
@@ -376,27 +379,61 @@ function extractHoursFromChunk(htmlChunk) {
   const fromTables = finalizeHoursMap(tableMap);
   if (fromTables.length >= 1) return fromTables;
 
-  // 2) Розбір flex/grid рядків без <table> (де перша колонка — година 6..23, а поруч хвилини 09 24 45)
-  const rowMap = new Map();
-  const blockRows = prepped.split(/<\/(?:tr|li|div|p)>/i);
-  for (const rawLine of blockRows) {
-    // Шукаємо ізольований спан/блок години на початку рядка
-    const lineText = stripTagsToText(rawLine);
-    if (!lineText) continue;
-    // Формат типу: "6 31 44 59" або "9 14* 37"
-    const mLine = lineText.match(/^(\d{1,2})\s+((?:[0-5]\d\*?(?:\s+|$)){1,14})$/);
-    if (mLine) {
-      const h = parseInt(mLine[1], 10);
+  // 2) Блокова / div-верстка: перетворюємо блочні теги на переноси рядків і читаємо построково
+  const lineMap = new Map();
+  const linesRaw = prepped
+    .replace(/<\/?(?:tr|li|div|p|br|section|article|table|tbody|thead|tfoot)\b[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .split('\n')
+    .map(l => l.replace(/(\b[0-5]\d)\s+\*/g, '$1*').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+  let pendingHour = null;
+  for (const line of linesRaw) {
+    // Варіант А: рядок містить і годину, і хвилини ("15 19 36" або "9 14* 37")
+    const bothMatch = line.match(/^(\d{1,2})\s+((?:[0-5]\d\*?(?:\s+|$)){1,20})/);
+    if (bothMatch) {
+      const h = parseInt(bothMatch[1], 10);
       if (h >= 4 && h <= 23) {
-        for (const tk of mLine[2].trim().split(/\s+/)) {
-          addMinuteToMap(rowMap, h, tk);
+        pendingHour = null;
+        for (const tk of bothMatch[2].trim().split(/\s+/)) {
+          addMinuteToMap(lineMap, h, tk);
         }
+        continue;
       }
+    }
+
+    // Варіант Б: окремий рядок години ("15"), а наступний рядок — хвилини ("19 36")
+    const hourOnly = line.match(/^(\d{1,2})(?::00)?$/);
+    if (hourOnly) {
+      const h = parseInt(hourOnly[1], 10);
+      if (h >= 4 && h <= 23) {
+        // Якщо вже є pendingHour і це 2-значне число 00..59, це може бути одинока хвилина (напр. "19" о 10-й год!)
+        if (pendingHour !== null && line.length === 2 && h <= 59 && !lineMap.has(pendingHour)) {
+          addMinuteToMap(lineMap, pendingHour, line);
+          pendingHour = null;
+          continue;
+        }
+        pendingHour = h;
+        continue;
+      }
+    }
+
+    // Якщо є pendingHour і поточний рядок складається з хвилин
+    if (pendingHour !== null) {
+      const minsTokens = line.split(/[\s,;]+/).filter(Boolean);
+      const validMins = minsTokens.filter(tk => /^[0-5]\d\*?$/i.test(tk));
+      if (validMins.length > 0 && validMins.length >= Math.ceil(minsTokens.length * 0.7)) {
+        for (const tk of validMins) addMinuteToMap(lineMap, pendingHour, tk);
+        pendingHour = null;
+        continue;
+      }
+      pendingHour = null;
     }
   }
 
-  const fromRows = finalizeHoursMap(rowMap);
-  if (fromRows.length >= 1) return fromRows;
+  const fromLines = finalizeHoursMap(lineMap);
+  if (fromLines.length >= 1) return fromLines;
 
   // 3) Fallback: часи формату HH:MM
   const hhmmMap = new Map();
@@ -421,7 +458,6 @@ function extractNoteFromChunk(htmlChunk) {
     .replace(/^(?:робочі\s*дні|будні(?:\s*дні)?|вихідні(?:\s*(?:та\s*святкові)?\s*дні)?)\s*/i, '')
     .trim();
   if (!clean) return '';
-  // Шукаємо важливі текстові примітки (наприклад, про №10, №56, №57, кладовище тощо)
   if (/(маршрут|не\s*працює|не\s*курсує|тимчасово|кладовищ|святков|окремо|увага)/i.test(clean)) {
     return clean.slice(0, 320);
   }
@@ -429,9 +465,17 @@ function extractNoteFromChunk(htmlChunk) {
 }
 
 function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
-  // Знаходимо дві колонки/секції: «Робочі дні» та «Вихідні» (як на скрінах if.rozklad.in.ua)
-  const workIdxMatch = /<[^>]*>\s*(?:Робочі\s*дні|Будні(?:\s*дні)?)\s*<\/[^>]*>/i.exec(html);
-  const wkndIdxMatch = /<[^>]*>\s*(?:Вихідні(?:\s*(?:та\s*святкові)?\s*дні)?)\s*<\/[^>]*>/i.exec(html);
+  // Обмежуємося тілом сторінки (без <head> і <footer>)
+  const bodyStart = html.search(/<body\b/i);
+  const footerStart = html.search(/<footer\b/i);
+  const bodyHtml = html.slice(
+    bodyStart >= 0 ? bodyStart : 0,
+    footerStart > (bodyStart >= 0 ? bodyStart : 0) ? footerStart : html.length
+  );
+
+  // Гнучкий пошук заголовків «Робочі дні» та «Вихідні» (незалежно від тега h2/h3/div/span)
+  const workIdxMatch = />\s*(?:Робочі\s*дні|Будні(?:\s*дні)?)\s*</i.exec(bodyHtml);
+  const wkndIdxMatch = />\s*(?:Вихідні(?:\s*(?:та\s*святкові)?\s*дні)?)\s*</i.exec(bodyHtml);
 
   let workHours = [];
   let wkndHours = [];
@@ -440,29 +484,34 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
 
   if (workIdxMatch && wkndIdxMatch) {
     if (workIdxMatch.index < wkndIdxMatch.index) {
-      const workSlice = html.slice(workIdxMatch.index, wkndIdxMatch.index);
-      // Обмежуємо кінець блоку Вихідні футером або кінцем контейнера
-      const tailSlice = html.slice(wkndIdxMatch.index, Math.min(html.length, wkndIdxMatch.index + 45000));
+      const workSlice = bodyHtml.slice(workIdxMatch.index + workIdxMatch[0].length, wkndIdxMatch.index);
+      const wkndSlice = bodyHtml.slice(wkndIdxMatch.index + wkndIdxMatch[0].length);
       workHours = extractHoursFromChunk(workSlice);
-      wkndHours = extractHoursFromChunk(tailSlice);
+      wkndHours = extractHoursFromChunk(wkndSlice);
       if (!workHours.length) workNote = extractNoteFromChunk(workSlice);
-      if (!wkndHours.length) wkndNote = extractNoteFromChunk(tailSlice);
+      if (!wkndHours.length) wkndNote = extractNoteFromChunk(wkndSlice);
     } else {
-      const wkndSlice = html.slice(wkndIdxMatch.index, workIdxMatch.index);
-      const workSlice = html.slice(workIdxMatch.index, Math.min(html.length, workIdxMatch.index + 45000));
+      const wkndSlice = bodyHtml.slice(wkndIdxMatch.index + wkndIdxMatch[0].length, workIdxMatch.index);
+      const workSlice = bodyHtml.slice(workIdxMatch.index + workIdxMatch[0].length);
       wkndHours = extractHoursFromChunk(wkndSlice);
       workHours = extractHoursFromChunk(workSlice);
       if (!workHours.length) workNote = extractNoteFromChunk(workSlice);
       if (!wkndHours.length) wkndNote = extractNoteFromChunk(wkndSlice);
     }
+  } else if (workIdxMatch) {
+    const workSlice = bodyHtml.slice(workIdxMatch.index + workIdxMatch[0].length);
+    workHours = extractHoursFromChunk(workSlice);
+    if (!workHours.length) workNote = extractNoteFromChunk(workSlice);
+  } else if (wkndIdxMatch) {
+    const wkndSlice = bodyHtml.slice(wkndIdxMatch.index + wkndIdxMatch[0].length);
+    wkndHours = extractHoursFromChunk(wkndSlice);
+    if (!wkndHours.length) wkndNote = extractNoteFromChunk(wkndSlice);
   } else {
-    // Перевіряємо Bootstrap-вкладки або єдиний графік
-    const singleHours = extractHoursFromChunk(html);
+    const singleHours = extractHoursFromChunk(bodyHtml);
     workHours = singleHours;
     wkndHours = singleHours;
   }
 
-  // Накладаємо спеціальні правила КП «ЕАТ» (№10, №56, №57, 41, 41(В), 55, 55*)
   const rule = getSpecialRouteRule(normRef);
   if (rule) {
     if (rule.noWork) {
@@ -475,7 +524,6 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     }
   }
 
-  // ЗАВЖДИ повертаємо обидві вкладки: «Робочі дні» та «Вихідні»!
   const days = [
     {
       id: 'work',
@@ -491,14 +539,6 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     }
   ];
 
-  // Витягуємо назву маршруту на сторінці та кнопку зміни напрямку (⇅)
-  let pageRouteTitle = '';
-  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  if (titleMatch) {
-    pageRouteTitle = stripTagsToText(titleMatch[1]).replace(/\s*\|\s*.*$/, '').trim();
-  }
-
-  // Шукаємо посилання розвороту напрямку (кнопка ⇅ біля назви маршруту) та зупинки лівої колонки
   let reversePath = '';
   const rozkladStops = [];
   const seenPaths = new Set();
@@ -515,10 +555,10 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
 
   const aRe = /<a\b([^>]*?)href=["']([^"'#]+)["']([^>]*)>([\s\S]*?)<\/a>/gi;
   let am;
-  while ((am = aRe.exec(html)) !== null) {
+  while ((am = aRe.exec(bodyHtml)) !== null) {
     const attrs = `${am[1]} ${am[3]}`;
     const innerRaw = am[4];
-    const rawHref = decodeHtmlEntities(am[2]).trim();
+    const rawHref = am[2].trim();
     if (!rawHref || rawHref.startsWith('javascript:')) continue;
 
     let u;
@@ -529,10 +569,8 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     }
     if (u.hostname !== 'if.rozklad.in.ua') continue;
     const fullPath = u.pathname + u.search;
-
     const label = stripTagsToText(innerRaw);
 
-    // Визначаємо кнопку зміни напрямку (⇅ / reverse / direction / іконка стрілок)
     if (
       !reversePath &&
       fullPath !== curPathname &&
@@ -547,7 +585,6 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     if (!label || label.length < 2 || label.length > 85) continue;
     if (/^(назад|головна|робочі|будні|вихідні)/i.test(label)) continue;
 
-    // Прибираємо префікс часу доїзду зліва від зупинки, якщо він всередині <a> (напр. "5' вул. Галицька")
     const cleanStopLabel = label.replace(/^\d{1,2}\s*['′’]\s*/, '').trim();
 
     const isSubStop =
@@ -568,14 +605,12 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     });
   }
 
-  // Якщо активна перша зупинка не була посиланням <a>, а виділена жирним текстом над списком (як "м-н Каскад" на скріні)
   if (!activeStopName && rozkladStops.length > 0) {
     activeStopName = rozkladStops[0].name;
   }
 
   return {
     sourceUrl: pageUrl,
-    pageRouteTitle,
     stopName: activeStopName,
     reversePath,
     bannerNote: rule?.bannerNote || '',
@@ -606,7 +641,6 @@ async function getRouteScheduleFromRozklad(type, ref, customPath = '') {
     }
 
     if (!targetPath) {
-      // Навіть якщо сторінку на сайті не знайдено (наприклад, тимчасово знятий №57), повертаємо обидві вкладки з поясненням
       return {
         found: !!rule,
         sourceUrl: `${ROZKLAD_BASE}/`,
@@ -797,32 +831,30 @@ async function getMunicipalCatalog() {
   return cachedCatalog;
 }
 
-// Доповнює каталог маршрутами з if.rozklad.in.ua, яких немає в DozoR (41(В), 55*, №57 тощо)
 async function buildMergedRoutesList(catalog) {
   const merged = new Map();
 
   for (const r of catalog.routes.values()) {
-    const key = `${r.type}:${normalizeRefKey(r.ref)}`;
-    const rule = getSpecialRouteRule(normalizeRefKey(r.ref));
+    const nRef = normalizeRefKey(r.ref);
+    const key = `${r.type}:${nRef}`;
+    const rule = getSpecialRouteRule(nRef);
     merged.set(key, {
       id: String(r.id),
-      ref: normalizeRefKey(r.ref) === '41(В)' ? '41(В)' : r.ref,
+      ref: nRef,
       type: r.type,
-      title: r.title,
+      title: decodeHtmlEntities(r.title),
       stopsCount: r.stops.length,
       schedPath: r.schedPath || '',
       badgeNote: rule?.noWeekend && rule?.noWork ? 'Тимчасово не курсує' : (rule?.noWeekend ? 'Тільки будні' : '')
     });
   }
 
-  // Підтягуємо спецрейси з головної if.rozklad.in.ua (41(В), 55* тощо)
   try {
     const rIdx = await getRozkladRouteIndex();
     for (const ex of rIdx.extraRoutes) {
       const nRef = normalizeRefKey(ex.ref);
       const key = `${ex.type}:${nRef}`;
       if (!merged.has(key)) {
-        // Залишаємо лише комунальні маршрути КП «ЕАТ» (тролейбуси або відомі автобуси ЕАТ / їх спецверсії 41(В), 55*, 57)
         const baseNum = String(parseInt(nRef, 10));
         const hasBaseEat =
           ex.type === 'trolleybus' ||
@@ -835,7 +867,7 @@ async function buildMergedRoutesList(catalog) {
             id: `roz:${ex.type}:${nRef}`,
             ref: nRef,
             type: ex.type,
-            title: ex.title || (nRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : nRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище' : `Маршрут №${nRef}`),
+            title: decodeHtmlEntities(ex.title || (nRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : nRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище' : `Маршрут №${nRef}`)),
             stopsCount: 0,
             schedPath: ex.path,
             badgeNote: rule?.noWork && !rule?.noWeekend ? 'Тільки вихідні' : (rule?.noWork && rule?.noWeekend ? 'Не працює' : '')
@@ -844,37 +876,15 @@ async function buildMergedRoutesList(catalog) {
       } else {
         const existing = merged.get(key);
         if (!existing.schedPath) existing.schedPath = ex.path;
-        if (!existing.title && ex.title) existing.title = ex.title;
+        if (!existing.title && ex.title) existing.title = decodeHtmlEntities(ex.title);
       }
     }
   } catch {}
 
-  // Гарантуємо присутність 41(В), 55* та 57 навіть якщо сайт тимчасово не віддав індекс
   const guaranteedSpecials = [
-    {
-      key: 'bus:41(В)',
-      id: 'roz:bus:41(В)',
-      ref: '41(В)',
-      type: 'bus',
-      title: 'Міське кладовище — м-н "Каскад"',
-      badgeNote: 'Вихідні дні'
-    },
-    {
-      key: 'bus:55*',
-      id: 'roz:bus:55*',
-      ref: '55*',
-      type: 'bus',
-      title: 'АС-2 — с. Драгомирчани — Міське кладовище',
-      badgeNote: 'Вихідні дні'
-    },
-    {
-      key: 'bus:57',
-      id: 'roz:bus:57',
-      ref: '57',
-      type: 'bus',
-      title: 'Маршрут №57 (тимчасово не курсує)',
-      badgeNote: 'Не працює'
-    }
+    { key: 'bus:41(В)', id: 'roz:bus:41(В)', ref: '41(В)', type: 'bus', title: 'Міське кладовище — м-н "Каскад"', badgeNote: 'Тільки вихідні' },
+    { key: 'bus:55*', id: 'roz:bus:55*', ref: '55*', type: 'bus', title: 'АС-2 — с. Драгомирчани — Міське кладовище', badgeNote: 'Тільки вихідні' },
+    { key: 'bus:57', id: 'roz:bus:57', ref: '57', type: 'bus', title: 'Маршрут №57 (тимчасово не курсує)', badgeNote: 'Не працює' }
   ];
 
   for (const sp of guaranteedSpecials) {
@@ -959,7 +969,6 @@ export default {
       const latParam = parseFloat(url.searchParams.get('lat'));
       const lonParam = parseFloat(url.searchParams.get('lon'));
 
-      // Прямий запит погодинного розкладу по зупинці або зворотному напрямку на if.rozklad.in.ua
       if (action === 'schedule') {
         const rType = url.searchParams.get('type') || 'trolleybus';
         const rRef = url.searchParams.get('ref') || '';
@@ -970,23 +979,19 @@ export default {
 
       const catalog = await getMunicipalCatalog();
 
-      // РЕЖИМ 1: Повний каталог маршрутів КП «ЕАТ» включно з 41(В), 55*, 57 (?action=routes)
       if (action === 'routes') {
         const list = await buildMergedRoutesList(catalog);
         return new Response(JSON.stringify({ ok: true, routes: list }), { headers: CORS_HEADERS });
       }
 
-      // РЕЖИМ 2: Деталі маршруту + живі борти + Погодинний розклад Робочі/Вихідні (?action=route&routeId=...)
       if (action === 'route' && routeIdParam) {
         const schedPath = url.searchParams.get('schedPath') || '';
 
-        // Віртуальні спецмаршрути з if.rozklad.in.ua (напр. roz:bus:41(В), roz:bus:55*, roz:bus:57)
         if (routeIdParam.startsWith('roz:')) {
           const parts = routeIdParam.split(':');
           const vType = parts[1] || 'bus';
-          const vRef = parts.slice(2).join(':');
+          const vRef = normalizeRefKey(parts.slice(2).join(':'));
 
-          // Перевіряємо також живі борти базового маршруту в DozoR (наприклад, для 41(В) -> маршрут 41 у вихідні)
           const baseNum = String(parseInt(vRef, 10));
           let baseDozorRoute = null;
           for (const r of catalog.routes.values()) {
@@ -1024,8 +1029,8 @@ export default {
 
           try {
             const idx = await getRozkladRouteIndex();
-            const hit = idx.byTypeAndRef.get(`${vType}:${normalizeRefKey(vRef)}`) || idx.byRefOnly.get(normalizeRefKey(vRef));
-            if (hit?.title) title = hit.title;
+            const hit = idx.byTypeAndRef.get(`${vType}:${vRef}`) || idx.byRefOnly.get(vRef);
+            if (hit?.title) title = decodeHtmlEntities(hit.title);
           } catch {}
 
           return new Response(JSON.stringify({
@@ -1042,7 +1047,6 @@ export default {
           }), { headers: CORS_HEADERS });
         }
 
-        // Стандартний маршрут DozoR + розклад з if.rozklad.in.ua
         const rt = catalog.routes.get(String(routeIdParam));
         if (!rt) {
           return new Response(JSON.stringify({ ok: false, error: 'Маршрут не знайдено' }), {
@@ -1094,7 +1098,6 @@ export default {
         }), { headers: CORS_HEADERS });
       }
 
-      // РЕЖИМ 3: Пошук зупинок вручну (?action=stops&q=...)
       if (action === 'stops') {
         const q = normText(url.searchParams.get('q') || '');
         const hasCoords = Number.isFinite(latParam) && Number.isFinite(lonParam);
@@ -1131,7 +1134,6 @@ export default {
         return new Response(JSON.stringify({ ok: true, stops: out }), { headers: CORS_HEADERS });
       }
 
-      // РЕЖИМ 4: Ручний вибір зупинки (?stopId=...) або GPS (?lat=...&lon=...)
       let lat = latParam;
       let lon = lonParam;
       let manualStop = null;

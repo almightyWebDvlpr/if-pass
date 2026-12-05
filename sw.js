@@ -1,4 +1,4 @@
-const CACHE_NAME = 'if-pass-v8';
+const CACHE_NAME = 'if-pass-v9';
 const ASSETS = [
   './',
   './index.html',

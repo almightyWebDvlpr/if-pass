@@ -15,22 +15,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-    }
+    :root { --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
 
-    /* =========================================================
-       СВІТЛА: NORDIC (Синхронізована з Obsidian)
-       ========================================================= */
     :root[data-theme="light"] {
       --bg-void: #e8ecf5;
       --bg-glow-top: rgba(37, 99, 235, 0.08);
       --bg-glow-btm: rgba(255, 255, 255, 0.92);
-
       --chassis-bg: #ffffff;
       --chassis-border: rgba(15, 23, 42, 0.08);
       --chassis-shadow: 0 30px 64px -18px rgba(15, 23, 42, 0.15), 0 2px 8px rgba(15, 23, 42, 0.04);
-
       --pass-bg: linear-gradient(180deg, #f3f5fb 0%, #edf0f8 100%);
       --pass-border: rgba(15, 23, 42, 0.08);
       --pass-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.045);
@@ -41,11 +34,9 @@
       --pass-pill-bg: #ffffff;
       --pass-pill-border: rgba(15, 23, 42, 0.09);
       --pass-pill-shadow: 0 2px 5px rgba(15, 23, 42, 0.05);
-
       --text-main: #0b0c0f;
       --text-muted: #636b7f;
       --text-subtle: #9ca3af;
-
       --bus-color: #c2410c;
       --bus-soft: rgba(194, 65, 12, 0.10);
       --trolley-color: #2563eb;
@@ -53,31 +44,25 @@
       --emerald: #059669;
       --emerald-soft: rgba(5, 150, 105, 0.11);
       --emerald-border: rgba(5, 150, 105, 0.34);
-
       --switch-bg: #eef1f8;
       --switch-active-bg: #ffffff;
       --switch-active-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
-
       --key-bg: #ffffff;
       --key-border: rgba(15, 23, 42, 0.09);
       --key-shadow: 0 2px 0 rgba(15, 23, 42, 0.06), 0 3px 6px rgba(15, 23, 42, 0.03);
       --key-active-bg: #eef1f8;
-
       --cta-bg: linear-gradient(180deg, #181a20 0%, #0b0c0f 100%);
       --cta-text: #ffffff;
       --cta-shadow: 0 14px 28px -8px rgba(11, 12, 15, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16);
       --cta-badge-bg: rgba(255, 255, 255, 0.14);
       --cta-badge-text: #ffffff;
       --cta-disabled-bg: #eef1f8;
-
       --ticket-btn-bg: #f6f7fc;
       --ticket-btn-border: rgba(15, 23, 42, 0.12);
       --ticket-btn-shadow: none;
-
       --icon-btn-bg: #f3f5fb;
       --icon-btn-border: rgba(15, 23, 42, 0.08);
       --icon-btn-color: #0b0c0f;
-
       --input-bg: #ffffff;
       --dropdown-bg: #ffffff;
       --divider: rgba(15, 23, 42, 0.07);
@@ -87,18 +72,13 @@
       --min-chip-bg: #eef1f8;
     }
 
-    /* =========================================================
-       ТЕМНА: OBSIDIAN PRO (Синхронізована з Nordic)
-       ========================================================= */
     :root[data-theme="dark"] {
       --bg-void: #050507;
       --bg-glow-top: rgba(56, 189, 248, 0.09);
       --bg-glow-btm: rgba(255, 255, 255, 0.02);
-
       --chassis-bg: linear-gradient(180deg, #111216 0%, #0b0c0f 100%);
       --chassis-border: rgba(255, 255, 255, 0.11);
       --chassis-shadow: 0 40px 90px -20px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.10);
-
       --pass-bg: #07080a;
       --pass-border: rgba(255, 255, 255, 0.09);
       --pass-shadow: inset 0 6px 16px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -109,11 +89,9 @@
       --pass-pill-bg: #14151a;
       --pass-pill-border: rgba(255, 255, 255, 0.12);
       --pass-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-
       --text-main: #ffffff;
       --text-muted: #a1a1aa;
       --text-subtle: #52525b;
-
       --bus-color: #f59e0b;
       --bus-soft: rgba(245, 158, 11, 0.15);
       --trolley-color: #38bdf8;
@@ -121,31 +99,25 @@
       --emerald: #34d399;
       --emerald-soft: rgba(52, 211, 153, 0.14);
       --emerald-border: rgba(52, 211, 153, 0.36);
-
       --switch-bg: #07080a;
       --switch-active-bg: #1a1c22;
       --switch-active-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.11);
-
       --key-bg: linear-gradient(180deg, #18191f 0%, #131419 100%);
       --key-border: rgba(255, 255, 255, 0.09);
       --key-shadow: 0 2px 0 rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       --key-active-bg: #22242c;
-
       --cta-bg: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
       --cta-text: #09090b;
       --cta-shadow: 0 14px 28px -8px rgba(255, 255, 255, 0.18), inset 0 1px 0 #ffffff;
       --cta-badge-bg: #09090b;
       --cta-badge-text: #ffffff;
       --cta-disabled-bg: rgba(255, 255, 255, 0.03);
-
       --ticket-btn-bg: rgba(255, 255, 255, 0.045);
       --ticket-btn-border: rgba(255, 255, 255, 0.14);
       --ticket-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-
       --icon-btn-bg: rgba(255, 255, 255, 0.05);
       --icon-btn-border: rgba(255, 255, 255, 0.11);
       --icon-btn-color: #ffffff;
-
       --input-bg: #121318;
       --dropdown-bg: #111216;
       --divider: rgba(255, 255, 255, 0.08);
@@ -155,14 +127,7 @@
       --min-chip-bg: rgba(255, 255, 255, 0.06);
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-      -webkit-user-select: none;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 
     body {
       min-height: 100dvh;
@@ -173,12 +138,12 @@
       color: var(--text-main);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
       padding:
-        max(10px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-top))
         14px
-        max(12px, env(safe-area-inset-bottom));
+        max(20px, env(safe-area-inset-bottom));
       overflow-x: hidden;
       transition: background-color 0.25s var(--ease-out), color 0.25s var(--ease-out);
     }
@@ -186,6 +151,7 @@
     .chassis {
       width: 100%;
       max-width: 392px;
+      margin: auto 0;
       border-radius: 32px;
       padding: clamp(14px, 2vh, 18px);
       background: var(--chassis-bg);
@@ -205,267 +171,67 @@
     .brand-sub { font-size: 13px; font-weight: 600; color: var(--text-main); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .top-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-    .icon-pill {
-      width: 32px;
-      height: 32px;
-      border-radius: 999px;
-      background: var(--icon-btn-bg);
-      border: 1px solid var(--icon-btn-border);
-      color: var(--icon-btn-color);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      transition: transform 0.12s ease, background 0.2s ease;
-    }
-
+    .icon-pill { width: 32px; height: 32px; border-radius: 999px; background: var(--icon-btn-bg); border: 1px solid var(--icon-btn-border); color: var(--icon-btn-color); display: grid; place-items: center; cursor: pointer; transition: transform 0.12s ease, background 0.2s ease; }
     .icon-pill:active { transform: scale(0.92); }
 
-    .gps-pill {
-      height: 32px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--text-main);
-      padding: 0 10px;
-      border-radius: 999px;
-      background: var(--icon-btn-bg);
-      border: 1px solid var(--icon-btn-border);
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
+    .gps-pill { height: 32px; display: inline-flex; align-items: center; gap: 6px; font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-main); padding: 0 10px; border-radius: 999px; background: var(--icon-btn-bg); border: 1px solid var(--icon-btn-border); cursor: pointer; transition: all 0.2s ease; }
     .gps-pill:active { transform: scale(0.95); }
-
-    .gps-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--trolley-color);
-      position: relative;
-      flex-shrink: 0;
-    }
-
-    .gps-pill.scanning .gps-dot::after,
-    .gps-pill.locked .gps-dot::after {
-      content: "";
-      position: absolute;
-      inset: -4px;
-      border-radius: 50%;
-      border: 1.5px solid currentColor;
-      animation: radarPulse 1.15s ease-out infinite;
-    }
-
+    .gps-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--trolley-color); position: relative; flex-shrink: 0; }
+    .gps-pill.scanning .gps-dot::after, .gps-pill.locked .gps-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid currentColor; animation: radarPulse 1.15s ease-out infinite; }
     .gps-pill.locked { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald); }
     .gps-pill.locked .gps-dot { background: var(--emerald); color: var(--emerald); }
     .gps-pill.locked .gps-dot::after { animation-duration: 2.4s; }
 
-    @keyframes radarPulse {
-      0% { transform: scale(0.6); opacity: 0.9; }
-      100% { transform: scale(2.15); opacity: 0; }
-    }
+    @keyframes radarPulse { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(2.15); opacity: 0; } }
 
-    .mode-switch {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 4px;
-      padding: 4px;
-      border-radius: 14px;
-      background: var(--switch-bg);
-    }
-
-    .mode-btn {
-      height: 33px;
-      border: none;
-      border-radius: 10px;
-      background: transparent;
-      color: var(--text-muted);
-      font-family: 'Inter', sans-serif;
-      font-size: 12px;
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      cursor: pointer;
-      transition: all 0.2s var(--ease-out);
-    }
-
-    .mode-btn.active {
-      background: var(--switch-active-bg);
-      color: var(--text-main);
-      font-weight: 600;
-      box-shadow: var(--switch-active-shadow);
-    }
-
+    .mode-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--switch-bg); }
+    .mode-btn { height: 33px; border: none; border-radius: 10px; background: transparent; color: var(--text-muted); font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; transition: all 0.2s var(--ease-out); }
+    .mode-btn.active { background: var(--switch-active-bg); color: var(--text-main); font-weight: 600; box-shadow: var(--switch-active-shadow); }
     .mode-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--emerald); }
 
     .view-section { display: flex; flex-direction: column; gap: clamp(10px, 1.4vh, 13px); }
     .view-section.hidden { display: none; }
 
-    a.active-ticket-bar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 9px 13px;
-      border-radius: 14px;
-      background: var(--emerald-soft);
-      border: 1px solid var(--emerald-border);
-      text-decoration: none;
-      color: var(--text-main);
-      font-size: 12px;
-      font-weight: 600;
-    }
-
+    a.active-ticket-bar { display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 13px; border-radius: 14px; background: var(--emerald-soft); border: 1px solid var(--emerald-border); text-decoration: none; color: var(--text-main); font-size: 12px; font-weight: 600; }
     a.active-ticket-bar.visible { display: flex; }
     .at-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .at-pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); flex-shrink: 0; }
     .at-timer { font-family: 'Space Grotesk', monospace; font-size: 12.5px; font-weight: 700; color: var(--emerald); flex-shrink: 0; }
 
-    /* Головне табло оплати */
-    .pass-screen {
-      border-radius: 22px;
-      padding: clamp(14px, 2vh, 18px) 16px 13px;
-      background: var(--pass-bg);
-      border: 1px solid var(--pass-border);
-      box-shadow: var(--pass-shadow);
-      color: var(--pass-text);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      position: relative;
-      overflow: hidden;
-      transition: border-color 0.25s var(--ease-out);
-    }
-
-    .pass-screen.scanning::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(110deg, transparent 25%, rgba(56, 189, 248, 0.12) 50%, transparent 75%);
-      animation: scanSweep 1.05s linear infinite;
-      pointer-events: none;
-    }
-
-    @keyframes scanSweep {
-      from { transform: translateX(-100%); }
-      to { transform: translateX(100%); }
-    }
+    .pass-screen { border-radius: 22px; padding: clamp(14px, 2vh, 18px) 16px 13px; background: var(--pass-bg); border: 1px solid var(--pass-border); box-shadow: var(--pass-shadow); color: var(--pass-text); display: flex; flex-direction: column; align-items: center; position: relative; overflow: hidden; transition: border-color 0.25s var(--ease-out); }
+    .pass-screen.scanning::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 25%, rgba(56, 189, 248, 0.12) 50%, transparent 75%); animation: scanSweep 1.05s linear infinite; pointer-events: none; }
+    @keyframes scanSweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
     .context-header { min-height: 24px; max-width: 100%; display: flex; align-items: center; justify-content: center; margin-bottom: 2px; }
     .screen-label { font-size: 10px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--pass-muted); }
 
-    .route-pill-top {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px 4px 8px;
-      border-radius: 999px;
-      background: var(--pass-pill-bg);
-      border: 1px solid var(--pass-pill-border);
-      box-shadow: var(--pass-pill-shadow);
-      color: var(--pass-text);
-      font-size: 11.5px;
-      font-weight: 500;
-      max-width: 100%;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
+    .route-pill-top { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 999px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); box-shadow: var(--pass-pill-shadow); color: var(--pass-text); font-size: 11.5px; font-weight: 500; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .route-pill-top .r-num { display: inline-flex; align-items: center; gap: 4px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; color: var(--bus-color); flex-shrink: 0; }
     .route-pill-top.trolley .r-num { color: var(--trolley-color); }
     .route-pill-top .r-sep { opacity: 0.35; flex-shrink: 0; }
     .route-pill-top .r-stop { color: var(--pass-muted); overflow: hidden; text-overflow: ellipsis; }
     .route-pill-top .r-dist { color: var(--emerald); font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 11px; flex-shrink: 0; }
 
-    .readout {
-      font-family: 'Space Grotesk', -apple-system, sans-serif;
-      font-variant-numeric: tabular-nums;
-      font-size: clamp(46px, 11.2vw, 56px);
-      font-weight: 600;
-      line-height: 1.05;
-      letter-spacing: 0.10em;
-      padding-left: 0.10em;
-      height: 58px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--pass-text);
-    }
-
+    .readout { font-family: 'Space Grotesk', -apple-system, sans-serif; font-variant-numeric: tabular-nums; font-size: clamp(46px, 11.2vw, 56px); font-weight: 600; line-height: 1.05; letter-spacing: 0.10em; padding-left: 0.10em; height: 58px; display: flex; align-items: center; justify-content: center; color: var(--pass-text); }
     .readout .placeholder { color: var(--pass-placeholder); font-weight: 500; }
     .readout .ghost-zero { color: var(--pass-muted); opacity: 0.45; }
     .readout .digit { display: inline-block; animation: digitIn 0.2s var(--ease-out); }
-
-    @keyframes digitIn {
-      from { opacity: 0.25; transform: translateY(5px) scale(0.94); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
+    @keyframes digitIn { from { opacity: 0.25; transform: translateY(5px) scale(0.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
     .screen-meta { margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--pass-muted); min-height: 17px; text-align: center; }
 
-    .live-panel {
-      width: 100%;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--pass-divider);
-      display: none;
-      flex-direction: column;
-      gap: 7px;
-    }
-
+    .live-panel { width: 100%; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--pass-divider); display: none; flex-direction: column; gap: 7px; }
     .live-panel.visible { display: flex; }
     .live-caption { display: flex; align-items: center; justify-content: space-between; font-size: 9.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--pass-muted); }
     .live-caption .live-tag { color: var(--emerald); }
-
     .live-scroll { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 1px; }
     .live-scroll::-webkit-scrollbar { display: none; }
 
-    .vehicle-chip {
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 9px 5px 6px;
-      border-radius: 11px;
-      background: var(--pass-pill-bg);
-      border: 1.5px solid var(--pass-pill-border);
-      box-shadow: var(--pass-pill-shadow);
-      color: var(--pass-text);
-      font-size: 12px;
-      cursor: pointer;
-      transition: border-color 0.16s ease, transform 0.1s ease;
-    }
-
+    .vehicle-chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px 5px 6px; border-radius: 11px; background: var(--pass-pill-bg); border: 1.5px solid var(--pass-pill-border); box-shadow: var(--pass-pill-shadow); color: var(--pass-text); font-size: 12px; cursor: pointer; transition: border-color 0.16s ease, transform 0.1s ease; }
     .vehicle-chip:active { transform: scale(0.96); }
-
-    .vehicle-chip.selected {
-      background: var(--pass-pill-bg);
-      border-color: var(--bus-color);
-      box-shadow: var(--pass-pill-shadow);
-    }
-
+    .vehicle-chip.selected { background: var(--pass-pill-bg); border-color: var(--bus-color); box-shadow: var(--pass-pill-shadow); }
     .vehicle-chip.trolley.selected { border-color: var(--trolley-color); }
 
-    .v-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      padding: 2px 6px;
-      border-radius: 7px;
-      background: var(--bus-soft);
-      color: var(--bus-color);
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 11px;
-      font-weight: 700;
-    }
-
+    .v-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 7px; background: var(--bus-soft); color: var(--bus-color); font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 700; }
     .v-tag.trolley, .vehicle-chip.trolley .v-tag { background: var(--trolley-soft); color: var(--trolley-color); }
     .vehicle-chip .v-board { font-family: 'Space Grotesk', sans-serif; font-weight: 600; }
     .vehicle-chip .v-dist { font-family: 'Space Grotesk', sans-serif; font-size: 10.5px; color: var(--pass-muted); }
@@ -476,200 +242,44 @@
     .recent-scroll { flex: 1; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
     .recent-scroll::-webkit-scrollbar { display: none; }
 
-    .chip {
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px 4px 6px;
-      border-radius: 999px;
-      background: var(--pass-pill-bg);
-      border: 1px solid var(--pass-pill-border);
-      color: var(--pass-text);
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-
+    .chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); color: var(--pass-text); font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 500; cursor: pointer; }
     .chip .c-time { font-family: 'Inter', sans-serif; font-size: 10px; color: var(--pass-muted); }
     .clear-recent { flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--pass-pill-border); background: transparent; color: var(--pass-muted); display: grid; place-items: center; cursor: pointer; }
 
-    /* --- ЕКРАНИ ТАБЛО І РОЗКЛАД --- */
-    .board-card {
-      border-radius: 22px;
-      padding: 15px;
-      background: var(--pass-bg);
-      border: 1px solid var(--pass-border);
-      box-shadow: var(--pass-shadow);
-      color: var(--pass-text);
-      display: flex;
-      flex-direction: column;
-      gap: 11px;
-    }
-
+    .board-card { border-radius: 22px; padding: 15px; background: var(--pass-bg); border: 1px solid var(--pass-border); box-shadow: var(--pass-shadow); color: var(--pass-text); display: flex; flex-direction: column; gap: 11px; }
     .stop-search-wrap { position: relative; display: flex; align-items: center; gap: 6px; }
     .stop-search-box { flex: 1; position: relative; display: flex; align-items: center; }
     .stop-search-icon { position: absolute; left: 11px; color: var(--pass-muted); pointer-events: none; display: grid; place-items: center; }
-
-    .stop-search-input {
-      width: 100%;
-      height: 38px;
-      padding: 0 32px 0 33px;
-      border-radius: 12px;
-      border: 1px solid var(--pass-pill-border);
-      background: var(--input-bg);
-      box-shadow: var(--pass-pill-shadow);
-      color: var(--pass-text);
-      font-family: 'Inter', sans-serif;
-      font-size: 12.5px;
-      outline: none;
-      user-select: text;
-      -webkit-user-select: text;
-    }
-
+    .stop-search-input { width: 100%; height: 38px; padding: 0 32px 0 33px; border-radius: 12px; border: 1px solid var(--pass-pill-border); background: var(--input-bg); box-shadow: var(--pass-pill-shadow); color: var(--pass-text); font-family: 'Inter', sans-serif; font-size: 12.5px; outline: none; user-select: text; -webkit-user-select: text; }
     .stop-search-input::placeholder { color: var(--pass-muted); }
-
-    .stop-search-clear {
-      position: absolute;
-      right: 7px;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      border: none;
-      background: var(--switch-bg);
-      color: var(--text-main);
-      font-size: 11px;
-      display: none;
-      place-items: center;
-      cursor: pointer;
-    }
-
+    .stop-search-clear { position: absolute; right: 7px; width: 22px; height: 22px; border-radius: 50%; border: none; background: var(--switch-bg); color: var(--text-main); font-size: 11px; display: none; place-items: center; cursor: pointer; }
     .stop-search-clear.visible { display: grid; }
 
-    .stop-results {
-      display: none;
-      flex-direction: column;
-      gap: 5px;
-      max-height: 215px;
-      overflow-y: auto;
-      padding: 5px;
-      border-radius: 14px;
-      background: var(--dropdown-bg);
-      border: 1px solid var(--pass-pill-border);
-      scrollbar-width: none;
-    }
-
+    .stop-results { display: none; flex-direction: column; gap: 5px; max-height: 215px; overflow-y: auto; padding: 5px; border-radius: 14px; background: var(--dropdown-bg); border: 1px solid var(--pass-pill-border); scrollbar-width: none; }
     .stop-results.open { display: flex; }
     .stop-results::-webkit-scrollbar { display: none; }
-
-    .stop-option {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      padding: 9px 10px;
-      border-radius: 10px;
-      border: 1px solid var(--pass-pill-border);
-      background: var(--pass-pill-bg);
-      color: var(--pass-text);
-      text-align: left;
-      cursor: pointer;
-    }
-
+    .stop-option { width: 100%; display: flex; flex-direction: column; gap: 5px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--pass-pill-border); background: var(--pass-pill-bg); color: var(--pass-text); text-align: left; cursor: pointer; }
     .stop-opt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 600; }
     .stop-opt-dist { font-family: 'Space Grotesk', sans-serif; font-size: 10.5px; color: var(--emerald); flex-shrink: 0; }
     .stop-opt-routes { display: flex; flex-wrap: wrap; gap: 4px; }
-
-    .mini-rt {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      padding: 1px 5px;
-      border-radius: 5px;
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 10px;
-      font-weight: 700;
-      background: var(--bus-soft);
-      color: var(--bus-color);
-    }
-
+    .mini-rt { display: inline-flex; align-items: center; gap: 2px; padding: 1px 5px; border-radius: 5px; font-family: 'Space Grotesk', sans-serif; font-size: 10px; font-weight: 700; background: var(--bus-soft); color: var(--bus-color); }
     .mini-rt.trolley { background: var(--trolley-soft); color: var(--trolley-color); }
 
-    .stop-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--pass-divider);
-    }
-
+    .stop-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--pass-divider); }
     .stop-kicker { font-size: 9.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--emerald); }
     .stop-kicker.manual { color: var(--bus-color); }
     .stop-kicker.offline { color: var(--pass-muted); }
     .stop-title { margin-top: 3px; font-size: 15.5px; font-weight: 600; color: var(--pass-text); }
     .stop-sub { margin-top: 2px; font-size: 11px; color: var(--pass-muted); }
 
-    .refresh-btn {
-      width: 32px;
-      height: 32px;
-      border-radius: 10px;
-      border: 1px solid var(--pass-pill-border);
-      background: var(--pass-pill-bg);
-      color: var(--pass-text);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
+    .refresh-btn { width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--pass-pill-border); background: var(--pass-pill-bg); color: var(--pass-text); display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
 
-    .arrivals-list {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      max-height: 315px;
-      overflow-y: auto;
-      scrollbar-width: none;
-    }
-
+    .arrivals-list { display: flex; flex-direction: column; gap: 7px; max-height: 360px; overflow-y: auto; scrollbar-width: none; }
     .arrivals-list::-webkit-scrollbar { display: none; }
 
-    .arrival-row {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 14px;
-      background: var(--pass-pill-bg);
-      border: 1px solid var(--pass-pill-border);
-      box-shadow: var(--pass-pill-shadow);
-      color: var(--pass-text);
-      text-align: left;
-      cursor: pointer;
-    }
-
+    .arrival-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); box-shadow: var(--pass-pill-shadow); color: var(--pass-text); text-align: left; cursor: pointer; }
     .arr-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-
-    .arr-badge {
-      min-width: 48px;
-      height: 32px;
-      padding: 0 8px;
-      border-radius: 9px;
-      background: var(--bus-soft);
-      color: var(--bus-color);
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 12.5px;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      flex-shrink: 0;
-    }
-
+    .arr-badge { min-width: 48px; height: 32px; padding: 0 8px; border-radius: 9px; background: var(--bus-soft); color: var(--bus-color); font-family: 'Space Grotesk', sans-serif; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex-shrink: 0; }
     .arr-badge.trolley { background: var(--trolley-soft); color: var(--trolley-color); }
     .arr-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .arr-dir { font-size: 12.5px; font-weight: 600; color: var(--pass-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -680,423 +290,89 @@
     .eta-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald); }
     .eta-hint { font-size: 10px; color: var(--pass-muted); }
 
-    .route-status-pill {
-      display: inline-flex;
-      padding: 1px 6px;
-      border-radius: 5px;
-      font-size: 9.5px;
-      font-weight: 600;
-      background: var(--bus-soft);
-      color: var(--bus-color);
-    }
+    .route-status-pill { display: inline-flex; padding: 1px 6px; border-radius: 5px; font-size: 9.5px; font-weight: 600; background: var(--bus-soft); color: var(--bus-color); }
 
-    .board-empty {
-      padding: 20px 12px;
-      text-align: center;
-      font-size: 12.5px;
-      line-height: 1.5;
-      color: var(--pass-muted);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .manual-prompt-btn {
-      padding: 8px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--pass-pill-border);
-      background: var(--pass-pill-bg);
-      color: var(--pass-text);
-      font-family: 'Inter', sans-serif;
-      font-size: 12px;
-      font-weight: 600;
-      text-decoration: none;
-      cursor: pointer;
-    }
-
+    .board-empty { padding: 20px 12px; text-align: center; font-size: 12.5px; line-height: 1.5; color: var(--pass-muted); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .manual-prompt-btn { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--pass-pill-border); background: var(--pass-pill-bg); color: var(--pass-text); font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer; }
     .board-foot-note { font-size: 11px; color: var(--pass-muted); text-align: center; }
 
-    /* --- РОЗКЛАД (Робочі дні / Вихідні + Зміна напрямку + Спецправила) --- */
     .filter-pills { display: flex; gap: 6px; }
+    .f-pill { flex: 1; height: 32px; border-radius: 10px; border: 1px solid var(--pass-pill-border); background: var(--pass-pill-bg); color: var(--pass-muted); font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+    .f-pill.active { background: var(--cta-bg); color: var(--cta-text); border-color: transparent; }
+    .f-pill .cnt { font-family: 'Space Grotesk', sans-serif; font-size: 10px; opacity: 0.75; }
 
-    .f-pill {
-      flex: 1;
-      height: 32px;
-      border-radius: 10px;
-      border: 1px solid var(--pass-pill-border);
-      background: var(--pass-pill-bg);
-      color: var(--pass-muted);
-      font-family: 'Inter', sans-serif;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-    }
+    .route-detail-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--pass-divider); }
+    .back-link-btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 9px; border: 1px solid var(--pass-pill-border); background: var(--pass-pill-bg); color: var(--pass-text); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .official-sched-link { font-size: 11px; font-weight: 600; color: var(--trolley-color); text-decoration: none; }
 
-    .f-pill.active {
-      background: var(--cta-bg);
-      color: var(--cta-text);
-      border-color: transparent;
-    }
+    .special-notice-box { padding: 9px 11px; border-radius: 12px; background: var(--bus-soft); border: 1px solid rgba(245, 158, 11, 0.28); color: var(--pass-text); font-size: 11.5px; line-height: 1.4; display: flex; flex-direction: column; gap: 7px; }
+    .linked-route-btn { align-self: flex-start; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--bus-color); background: var(--pass-pill-bg); color: var(--bus-color); font-family: 'Space Grotesk', sans-serif; font-size: 11.5px; font-weight: 700; cursor: pointer; }
 
-    .f-pill .cnt {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 10px;
-      opacity: 0.75;
-    }
-
-    .route-detail-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--pass-divider);
-    }
-
-    .back-link-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 5px 10px;
-      border-radius: 9px;
-      border: 1px solid var(--pass-pill-border);
-      background: var(--pass-pill-bg);
-      color: var(--pass-text);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .official-sched-link {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--trolley-color);
-      text-decoration: none;
-    }
-
-    .special-notice-box {
-      padding: 9px 11px;
-      border-radius: 12px;
-      background: var(--bus-soft);
-      border: 1px solid rgba(245, 158, 11, 0.28);
-      color: var(--pass-text);
-      font-size: 11.5px;
-      line-height: 1.4;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-
-    .linked-route-btn {
-      align-self: flex-start;
-      padding: 5px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--bus-color);
-      background: var(--pass-pill-bg);
-      color: var(--bus-color);
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 11.5px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .sched-controls-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .sched-stop-select {
-      flex: 1;
-      height: 36px;
-      padding: 0 10px;
-      border-radius: 10px;
-      border: 1px solid var(--pass-pill-border);
-      background: var(--input-bg);
-      color: var(--pass-text);
-      font-family: 'Inter', sans-serif;
-      font-size: 12px;
-      font-weight: 500;
-      outline: none;
-      min-width: 0;
-    }
-
-    .reverse-dir-btn {
-      height: 36px;
-      padding: 0 10px;
-      border-radius: 10px;
-      border: 1px solid var(--pass-pill-border);
-      background: var(--pass-pill-bg);
-      color: var(--pass-text);
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
+    .sched-controls-row { display: flex; align-items: center; gap: 6px; }
+    .sched-stop-select { flex: 1; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--pass-pill-border); background: var(--input-bg); color: var(--pass-text); font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 500; outline: none; min-width: 0; }
+    .reverse-dir-btn { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--pass-pill-border); background: var(--pass-pill-bg); color: var(--pass-text); font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; }
 
     .active-boards-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
 
-    .next-dep-banner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 11px 13px;
-      border-radius: 14px;
-      background: var(--pass-pill-bg);
-      border: 1px solid var(--pass-pill-border);
-      box-shadow: var(--pass-pill-shadow);
-    }
-
+    .next-dep-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; border-radius: 14px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); box-shadow: var(--pass-pill-shadow); }
     .nd-left { display: flex; flex-direction: column; gap: 2px; }
     .nd-kicker { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pass-muted); }
     .nd-time { font-family: 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; color: var(--pass-text); line-height: 1.1; }
     .nd-right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; text-align: right; }
-    .nd-eta {
-      display: inline-flex;
-      align-items: center;
-      padding: 3px 8px;
-      border-radius: 999px;
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 11px;
-      font-weight: 700;
-      background: var(--emerald-soft);
-      color: var(--emerald);
-    }
+    .nd-eta { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 700; background: var(--emerald-soft); color: var(--emerald); }
     .nd-eta.muted { background: var(--min-chip-bg); color: var(--pass-muted); }
     .nd-span { font-size: 10.5px; color: var(--pass-muted); font-family: 'Space Grotesk', sans-serif; }
 
-    .timetable-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      max-height: 270px;
-      overflow-y: auto;
-      scrollbar-width: none;
-      padding-right: 1px;
-    }
+    /* Повна таблиця годин БЕЗ обрізання max-height */
+    .timetable-grid { display: flex; flex-direction: column; gap: 5px; }
 
-    .timetable-grid::-webkit-scrollbar { display: none; }
-
-    .tt-row {
-      display: grid;
-      grid-template-columns: 40px 1fr;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 10px;
-      border-radius: 11px;
-      background: var(--pass-pill-bg);
-      border: 1px solid var(--pass-pill-border);
-      transition: opacity 0.15s ease, border-color 0.15s ease;
-    }
-
-    .tt-row.past { opacity: 0.48; }
+    .tt-row { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 11px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); transition: opacity 0.15s ease, border-color 0.15s ease; }
+    .tt-row.past { opacity: 0.52; }
     .tt-row.current-hour { border-color: var(--bus-color); }
     .tt-row.current-hour.trolley { border-color: var(--trolley-color); }
 
-    .tt-hour {
-      font-family: 'Space Grotesk', sans-serif;
-      font-variant-numeric: tabular-nums;
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--pass-text);
-      border-right: 1px solid var(--pass-divider);
-      padding-right: 6px;
-      text-align: center;
-    }
-
+    .tt-hour { font-family: 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; color: var(--pass-text); border-right: 1px solid var(--pass-divider); padding-right: 6px; text-align: center; }
     .tt-mins { display: flex; flex-wrap: wrap; gap: 5px; }
-
-    .tt-min {
-      font-family: 'Space Grotesk', sans-serif;
-      font-variant-numeric: tabular-nums;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 6px;
-      background: var(--min-chip-bg);
-      color: var(--pass-text);
-    }
-
+    .tt-min { font-family: 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: var(--min-chip-bg); color: var(--pass-text); }
     .tt-min.past { opacity: 0.45; }
     .tt-min.next { background: var(--bus-color); color: #ffffff; font-weight: 700; }
     .tt-row.trolley .tt-min.next { background: var(--trolley-color); color: #ffffff; }
 
     details.stops-collapsible { border-top: 1px solid var(--pass-divider); padding-top: 8px; }
-    details.stops-collapsible summary {
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 7px 10px;
-      border-radius: 10px;
-      background: var(--pass-pill-bg);
-      border: 1px solid var(--pass-pill-border);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--pass-text);
-      cursor: pointer;
-    }
+    details.stops-collapsible summary { list-style: none; display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border-radius: 10px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); font-size: 12px; font-weight: 600; color: var(--pass-text); cursor: pointer; }
     details.stops-collapsible summary::-webkit-details-marker { display: none; }
 
-    .stop-timeline-row {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 9px 11px;
-      border-radius: 12px;
-      background: var(--pass-pill-bg);
-      border: 1px solid var(--pass-pill-border);
-      color: var(--pass-text);
-      font-size: 12.5px;
-      font-weight: 500;
-      text-align: left;
-      cursor: pointer;
-    }
-
+    .stop-timeline-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: 12px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); color: var(--pass-text); font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; }
     .stop-timeline-row .st-num { font-family: 'Space Grotesk', sans-serif; font-size: 11px; color: var(--pass-muted); min-width: 20px; }
     .stop-timeline-row .st-go { font-size: 11px; color: var(--emerald); font-weight: 600; flex-shrink: 0; }
 
-    /* Клавіатура */
     .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-
-    .key {
-      height: clamp(42px, 5.5vh, 48px);
-      border-radius: 14px;
-      border: 1px solid var(--key-border);
-      background: var(--key-bg);
-      box-shadow: var(--key-shadow);
-      color: var(--text-main);
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 20px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.1s ease;
-    }
-
+    .key { height: clamp(42px, 5.5vh, 48px); border-radius: 14px; border: 1px solid var(--key-border); background: var(--key-bg); box-shadow: var(--key-shadow); color: var(--text-main); font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.1s ease; }
     .key:active, .key.pressed { transform: translateY(1.5px); box-shadow: none; background: var(--key-active-bg); }
     .key.aux { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-muted); font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 
     .actions { display: flex; flex-direction: column; gap: 8px; }
-
-    a.cta {
-      height: 52px;
-      border-radius: 16px;
-      padding: 0 10px 0 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      text-decoration: none;
-      background: var(--cta-bg);
-      color: var(--cta-text);
-      box-shadow: var(--cta-shadow);
-      cursor: pointer;
-      transition: transform 0.14s var(--ease-out);
-    }
-
+    a.cta { height: 52px; border-radius: 16px; padding: 0 10px 0 18px; display: flex; align-items: center; justify-content: space-between; text-decoration: none; background: var(--cta-bg); color: var(--cta-text); box-shadow: var(--cta-shadow); cursor: pointer; transition: transform 0.14s var(--ease-out); }
     a.cta:active { transform: scale(0.985); }
-
-    a.cta.disabled {
-      background: var(--cta-disabled-bg);
-      border: 1px solid var(--divider);
-      color: var(--text-subtle);
-      box-shadow: none;
-      pointer-events: none;
-      justify-content: center;
-      padding: 0 20px;
-    }
-
+    a.cta.disabled { background: var(--cta-disabled-bg); border: 1px solid var(--divider); color: var(--text-subtle); box-shadow: none; pointer-events: none; justify-content: center; padding: 0 20px; }
     .cta-label { font-size: 14.5px; font-weight: 600; }
-
-    .cta-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      height: 32px;
-      padding: 0 12px;
-      border-radius: 10px;
-      background: var(--cta-badge-bg);
-      color: var(--cta-badge-text);
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
-    }
-
+    .cta-badge { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 10px; background: var(--cta-badge-bg); color: var(--cta-badge-text); font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 600; }
     .cta-badge .b-route { display: inline-flex; align-items: center; gap: 3px; color: var(--bus-color); }
     .cta-badge .b-route.trolley { color: var(--trolley-color); }
     .cta-badge svg.arr { width: 13px; height: 13px; }
 
-    a.ticket-btn {
-      height: 44px;
-      border-radius: 14px;
-      border: 1px solid var(--ticket-btn-border);
-      background: var(--ticket-btn-bg);
-      box-shadow: var(--ticket-btn-shadow);
-      color: var(--text-main);
-      font-family: 'Inter', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
-      text-decoration: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      cursor: pointer;
-    }
-
+    a.ticket-btn { height: 44px; border-radius: 14px; border: 1px solid var(--ticket-btn-border); background: var(--ticket-btn-bg); box-shadow: var(--ticket-btn-shadow); color: var(--text-main); font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
     a.ticket-btn.disabled { opacity: 0.35; pointer-events: none; }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      background: rgba(5, 5, 7, 0.84);
-      backdrop-filter: blur(16px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-    }
-
+    .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(5, 5, 7, 0.84); backdrop-filter: blur(16px); display: none; align-items: center; justify-content: center; padding: 18px; }
     .modal-backdrop.open { display: flex; }
-
-    .modal-box {
-      width: 100%;
-      max-width: 364px;
-      border-radius: 26px;
-      padding: 18px;
-      background: var(--modal-bg);
-      border: 1px solid var(--chassis-border);
-      color: var(--text-main);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      text-align: center;
-    }
-
+    .modal-box { width: 100%; max-width: 364px; border-radius: 26px; padding: 18px; background: var(--modal-bg); border: 1px solid var(--chassis-border); color: var(--text-main); display: flex; flex-direction: column; gap: 12px; text-align: center; }
     .modal-head { display: flex; align-items: center; justify-content: space-between; }
     .modal-title { font-size: 14px; font-weight: 600; }
     .modal-close { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--divider); background: transparent; color: var(--text-main); cursor: pointer; display: grid; place-items: center; }
-
     .video-frame { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px; overflow: hidden; background: #08080b; display: grid; place-items: center; }
     .video-frame video { width: 100%; height: 100%; object-fit: cover; }
     .reticle { position: absolute; width: 62%; height: 62%; border-radius: 18px; border: 2px solid var(--trolley-color); box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.38); pointer-events: none; }
-
     .modal-hint { font-size: 12px; line-height: 1.45; color: var(--text-muted); text-align: left; }
     .url-input { width: 100%; height: 44px; padding: 0 13px; border-radius: 12px; border: 1px solid var(--divider); background: var(--input-bg); color: var(--text-main); font-family: 'Space Grotesk', monospace; font-size: 12.5px; outline: none; user-select: text; }
     .save-worker-btn { height: 44px; border-radius: 12px; border: none; background: var(--cta-bg); color: var(--cta-text); font-size: 13.5px; font-weight: 600; cursor: pointer; }
@@ -1120,14 +396,12 @@
 
       <div class="top-controls">
         <button type="button" class="icon-pill" id="themeBtn" onclick="toggleTheme()" title="Змінити тему (Nordic / Obsidian)" aria-label="Змінити тему"></button>
-
         <button type="button" class="icon-pill" onclick="openQrScanner()" title="Сканувати QR наліпку в салоні" aria-label="Сканувати QR наліпку">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
             <rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/>
           </svg>
         </button>
-
         <button type="button" class="gps-pill" id="gpsBtn" onclick="triggerGpsScan()" oncontextmenu="openWorkerModal(event)">
           <span class="gps-dot"></span>
           <span id="gpsBtnText">GPS</span>
@@ -1158,11 +432,7 @@
         <div class="context-header" id="contextHeader">
           <span class="screen-label">Бортовий номер</span>
         </div>
-
-        <div class="readout" id="readout" aria-live="polite">
-          <span class="placeholder">0000</span>
-        </div>
-
+        <div class="readout" id="readout" aria-live="polite"><span class="placeholder">0000</span></div>
         <div class="screen-meta" id="metaText">Введіть 3–4 цифри або натисніть «GPS»</div>
 
         <div class="live-panel" id="livePanel">
@@ -1176,9 +446,7 @@
         <div class="recent-strip" id="recentStrip">
           <div class="recent-scroll" id="recentChips"></div>
           <button type="button" class="clear-recent" onclick="clearRecent()" title="Очистити історію" aria-label="Очистити історію">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path d="M18 6L6 18M6 6l12 12"/>
-            </svg>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
       </section>
@@ -1196,10 +464,7 @@
         <button type="button" class="key aux" id="auxBtn" onclick="handleAux()">Вст.</button>
         <button type="button" class="key" data-digit="0" onclick="pressDigit('0')">0</button>
         <button type="button" class="key aux" id="backBtn" onclick="pressBackspace()" aria-label="Стерти останню цифру">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/>
-            <path d="M18 9l-6 6M12 9l6 6"/>
-          </svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M18 9l-6 6M12 9l6 6"/></svg>
         </button>
       </section>
 
@@ -1207,12 +472,8 @@
         <a id="payBtn" class="cta disabled" target="_blank" rel="noopener noreferrer" aria-disabled="true">
           <span class="cta-label">Очікування номера</span>
         </a>
-
         <a id="ticketBtn" class="ticket-btn disabled" target="_blank" rel="noopener" aria-disabled="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
-            <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
-          </svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
           <span id="ticketBtnLabel">Згенерувати QR-квиток</span>
         </a>
       </div>
@@ -1224,23 +485,12 @@
         <div class="stop-search-wrap">
           <div class="stop-search-box">
             <span class="stop-search-icon" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>
-              </svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
             </span>
-            <input
-              type="search"
-              id="stopSearchInput"
-              class="stop-search-input"
-              placeholder="Введіть зупинку (ЦУМ, Вокзал, Каскад…)"
-              autocomplete="off"
-              oninput="onStopSearchInput()"
-              onfocus="onStopSearchFocus()"
-            />
+            <input type="search" id="stopSearchInput" class="stop-search-input" placeholder="Введіть зупинку (ЦУМ, Вокзал, Каскад…)" autocomplete="off" oninput="onStopSearchInput()" onfocus="onStopSearchFocus()" />
             <button type="button" id="stopSearchClear" class="stop-search-clear" onclick="clearStopSearch()" aria-label="Очистити пошук">✕</button>
           </div>
         </div>
-
         <div class="stop-results" id="stopResults"></div>
 
         <div class="stop-header">
@@ -1250,10 +500,7 @@
             <div class="stop-sub" id="boardUpdated">Пошук за назвою працює без GPS</div>
           </div>
           <button type="button" class="refresh-btn" onclick="refreshCurrentBoard()" title="Оновити табло" aria-label="Оновити табло">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-              <path d="M21 3v6h-6"/>
-            </svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
           </button>
         </div>
 
@@ -1263,29 +510,19 @@
             <button type="button" class="manual-prompt-btn" onclick="focusStopSearch()">Обрати зупинку зі списку</button>
           </div>
         </div>
-
         <div class="board-foot-note">Натисніть на рейс із бортом, щоб одразу перейти до оплати</div>
       </section>
     </div>
 
-    <!-- РЕЖИМ 3: РОЗКЛАД РУХУ (if.rozklad.in.ua + спецмаршрути 41(В), 55*) -->
+    <!-- РЕЖИМ 3: РОЗКЛАД РУХУ (if.rozklad.in.ua + спецмаршрути) -->
     <div class="view-section hidden" id="viewSchedule">
       <section class="board-card">
         <div id="scheduleListWrap" style="display:flex;flex-direction:column;gap:10px;">
           <div class="stop-search-box">
             <span class="stop-search-icon" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>
-              </svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
             </span>
-            <input
-              type="search"
-              id="routeFilterInput"
-              class="stop-search-input"
-              placeholder="Пошук маршруту (41, 41(В), 55*, Каскад…)"
-              autocomplete="off"
-              oninput="renderRoutesCatalog()"
-            />
+            <input type="search" id="routeFilterInput" class="stop-search-input" placeholder="Пошук маршруту (41, 41(В), 55*, Каскад…)" autocomplete="off" oninput="renderRoutesCatalog()" />
           </div>
 
           <div class="filter-pills">
@@ -1322,10 +559,8 @@
             <div class="active-boards-wrap" id="rdBoardsList"></div>
           </div>
 
-          <!-- Блок погодинного розкладу (Робочі дні / Вихідні) -->
           <div id="rdTimetableWrap" style="display:flex;flex-direction:column;gap:9px;"></div>
 
-          <!-- Компактний згорнутий перелік зупинок DozoR із переходом на Табло -->
           <details class="stops-collapsible" id="rdStopsDetails">
             <summary>
               <span id="rdStopsSummaryTitle">Зупинки маршруту (живе табло)</span>
@@ -1344,13 +579,8 @@
         <span class="modal-title">Сканер наліпки салону</span>
         <button type="button" class="modal-close" onclick="closeQrScanner()" aria-label="Закрити">✕</button>
       </div>
-      <div class="video-frame">
-        <video id="qrVideo" playsinline muted></video>
-        <div class="reticle"></div>
-      </div>
-      <div class="modal-hint" id="scannerHint" style="text-align:center;">
-        Наведіть камеру на QR-код Portmone або Monobank у салоні.
-      </div>
+      <div class="video-frame"><video id="qrVideo" playsinline muted></video><div class="reticle"></div></div>
+      <div class="modal-hint" id="scannerHint" style="text-align:center;">Наведіть камеру на QR-код Portmone або Monobank у салоні.</div>
     </div>
   </div>
 
@@ -1360,23 +590,14 @@
         <span class="modal-title">Підключення живого радара DozoR</span>
         <button type="button" class="modal-close" onclick="closeWorkerModal()" aria-label="Закрити">✕</button>
       </div>
-      <div class="modal-hint">
-        Адреса вашого Cloudflare Worker (<code>cloudflare-worker.js</code>):
-      </div>
-      <input
-        type="url"
-        id="workerUrlInput"
-        class="url-input"
-        placeholder="https://if-dozor-gps.my-services-sk.workers.dev"
-        autocomplete="off"
-      />
+      <div class="modal-hint">Адреса вашого Cloudflare Worker (<code>cloudflare-worker.js</code>):</div>
+      <input type="url" id="workerUrlInput" class="url-input" placeholder="https://if-dozor-gps.my-services-sk.workers.dev" autocomplete="off" />
       <button type="button" class="save-worker-btn" onclick="saveWorkerUrl()">Зберегти та оновити</button>
     </div>
   </div>
 
   <script>
     const DEFAULT_DOZOR_WORKER_URL = 'https://if-dozor-gps.my-services-sk.workers.dev';
-
     const MERCHANT_ID = '140488';
     const THEME_KEY = 'if_app_theme_v6';
     const RECENT_KEY = 'if_portmone_recent_v4';
@@ -1387,11 +608,7 @@
     const MIN_LEN = 3;
     const MAX_LEN = 4;
 
-    const SEED_QR_MAP = {
-      'prt.mn/lgZdW01OHe': '0112',
-      'pay.mbnk.biz/gyGCssAGdByX': '2871'
-    };
-
+    const SEED_QR_MAP = { 'prt.mn/lgZdW01OHe': '0112', 'pay.mbnk.biz/gyGCssAGdByX': '2871' };
     const ICON_SUN = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
     const ICON_MOON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
     const ICON_TROLLEY = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3l2 4M16 3l-2 4"/><rect x="5" y="7" width="14" height="12" rx="2.5"/><path d="M5 13h14M8.5 16h.01M15.5 16h.01"/></svg>`;
@@ -1407,15 +624,7 @@
     let currentRouteDetail = null;
     let selectedDayIdx = 0;
 
-    let liveState = {
-      scanning: false,
-      stop: null,
-      manualStopId: null,
-      vehicles: [],
-      arrivals: [],
-      selectedVehicle: null,
-      updatedAt: null
-    };
+    let liveState = { scanning: false, stop: null, manualStopId: null, vehicles: [], arrivals: [], selectedVehicle: null, updatedAt: null };
     let scannerStream = null;
     let scannerRaf = null;
 
@@ -1430,67 +639,39 @@
       try { localStorage.setItem(THEME_KEY, theme); } catch {}
     }
 
-    function toggleTheme() {
-      vibrate(6);
-      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-      applyTheme(cur === 'dark' ? 'light' : 'dark');
-    }
-
-    function vibrate(ms = 8) {
-      if (navigator.vibrate) { try { navigator.vibrate(ms); } catch {} }
-    }
+    function toggleTheme() { vibrate(6); applyTheme((document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark'); }
+    function vibrate(ms = 8) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch {} } }
 
     function clickTone() {
       try {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         if (!Ctx) return;
-        const ctx = new Ctx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const ctx = new Ctx(), osc = ctx.createOscillator(), gain = ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(520, ctx.currentTime);
         osc.frequency.exponentialRampToValueAtTime(210, ctx.currentTime + 0.024);
         gain.gain.setValueAtTime(0.02, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.024);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.028);
+        osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.028);
       } catch {}
     }
 
     function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, m => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
     function getWorkerUrl() {
-      if (DEFAULT_DOZOR_WORKER_URL && DEFAULT_DOZOR_WORKER_URL.startsWith('http')) {
-        return DEFAULT_DOZOR_WORKER_URL.replace(/\/+$/, '');
-      }
-      try {
-        const saved = (localStorage.getItem(WORKER_URL_KEY) || '').trim();
-        return saved.startsWith('http') ? saved.replace(/\/+$/, '') : '';
-      } catch {
-        return '';
-      }
+      if (DEFAULT_DOZOR_WORKER_URL && DEFAULT_DOZOR_WORKER_URL.startsWith('http')) return DEFAULT_DOZOR_WORKER_URL.replace(/\/+$/, '');
+      try { const saved = (localStorage.getItem(WORKER_URL_KEY) || '').trim(); return saved.startsWith('http') ? saved.replace(/\/+$/, '') : ''; } catch { return ''; }
     }
 
-    function openWorkerModal(e) {
-      if (e) e.preventDefault();
-      document.getElementById('workerUrlInput').value = getWorkerUrl();
-      document.getElementById('workerModal').classList.add('open');
-    }
-
+    function openWorkerModal(e) { if (e) e.preventDefault(); document.getElementById('workerUrlInput').value = getWorkerUrl(); document.getElementById('workerModal').classList.add('open'); }
     function closeWorkerModal() { document.getElementById('workerModal').classList.remove('open'); }
-
     function saveWorkerUrl() {
       const raw = document.getElementById('workerUrlInput').value.trim().replace(/\/+$/, '');
       if (!raw.startsWith('https://') && !raw.startsWith('http://')) return;
       try { localStorage.setItem(WORKER_URL_KEY, raw); } catch {}
-      closeWorkerModal();
-      triggerGpsScan();
+      closeWorkerModal(); triggerGpsScan();
     }
 
     function switchMode(mode) {
@@ -1512,16 +693,10 @@
       }
     }
 
-    /* =========================================================================
-       РОЗКЛАД РУХУ (Робочі дні / Вихідні + 41(В), 55*, 10, 56, 57)
-       ========================================================================= */
     async function loadRoutesCatalog() {
       const workerUrl = getWorkerUrl();
       const list = document.getElementById('routesCatalogList');
-      if (!workerUrl) {
-        list.innerHTML = '<div class="board-empty">Налаштуйте URL воркера для завантаження маршрутів.</div>';
-        return;
-      }
+      if (!workerUrl) { list.innerHTML = '<div class="board-empty">Налаштуйте URL воркера.</div>'; return; }
       list.innerHTML = '<div class="board-empty">Завантаження маршрутів КП «ЕАТ»…</div>';
       try {
         const res = await fetch(`${workerUrl}?action=routes`);
@@ -1530,7 +705,7 @@
         routesCatalog = data.routes;
         renderRoutesCatalog();
       } catch {
-        list.innerHTML = '<div class="board-empty">Не вдалося завантажити каталог. Оновіть Cloudflare Worker до v8.</div>';
+        list.innerHTML = '<div class="board-empty">Не вдалося завантажити каталог. Оновіть Cloudflare Worker до v9.</div>';
       }
     }
 
@@ -1545,17 +720,12 @@
     function renderRoutesCatalog() {
       const list = document.getElementById('routesCatalogList');
       const q = (document.getElementById('routeFilterInput')?.value || '').trim().toLowerCase();
-
       const filtered = routesCatalog.filter(r => {
         if (routeTypeFilter !== 'all' && r.type !== routeTypeFilter) return false;
         if (!q) return true;
         return r.ref.toLowerCase().includes(q) || (r.title || '').toLowerCase().includes(q);
       });
-
-      if (!filtered.length) {
-        list.innerHTML = '<div class="board-empty">Маршрутів за таким фільтром не знайдено.</div>';
-        return;
-      }
+      if (!filtered.length) { list.innerHTML = '<div class="board-empty">Маршрутів за таким фільтром не знайдено.</div>'; return; }
 
       list.innerHTML = '';
       filtered.forEach(r => {
@@ -1569,14 +739,10 @@
             <span class="arr-badge ${tr ? 'trolley' : ''}">${typeIcon(r.type)}${escapeHtml(r.ref)}</span>
             <div class="arr-info">
               <span class="arr-dir">${escapeHtml(r.title || `Маршрут №${r.ref}`)}</span>
-              <span class="arr-meta">
-                <span>${tr ? 'Тролейбус' : 'Автобус'} · Будні / Вихідні</span>
-                ${statusBadge}
-              </span>
+              <span class="arr-meta"><span>${tr ? 'Тролейбус' : 'Автобус'} · Будні / Вихідні</span>${statusBadge}</span>
             </div>
           </div>
-          <span class="eta-hint" style="font-size:12px;">→</span>
-        `;
+          <span class="eta-hint" style="font-size:12px;">→</span>`;
         btn.onclick = () => openRouteDetail(r);
         list.appendChild(btn);
       });
@@ -1584,7 +750,7 @@
 
     function pickDefaultDayIndex(days) {
       if (!Array.isArray(days) || days.length <= 1) return 0;
-      const dow = new Date().getDay(); // 0 = Неділя, 6 = Субота
+      const dow = new Date().getDay();
       const isWeekend = (dow === 0 || dow === 6);
       if (isWeekend) {
         const wkIdx = days.findIndex(d => d.id === 'weekend' || d.id === 'sat' || d.id === 'sun');
@@ -1600,17 +766,8 @@
       if (!linkedRef) return;
       const normTarget = linkedRef.toUpperCase().replace(/B/g, 'В');
       const found = routesCatalog.find(r => r.ref.toUpperCase().replace(/B/g, 'В') === normTarget);
-      if (found) {
-        openRouteDetail(found);
-      } else {
-        openRouteDetail({
-          id: `roz:bus:${normTarget}`,
-          ref: normTarget,
-          type: 'bus',
-          title: `Спецмаршрут ${normTarget}`,
-          schedPath: ''
-        });
-      }
+      if (found) openRouteDetail(found);
+      else openRouteDetail({ id: `roz:bus:${normTarget}`, ref: normTarget, type: 'bus', title: `Спецмаршрут ${normTarget}`, schedPath: '' });
     }
 
     function countTrips(hoursArr) {
@@ -1624,10 +781,8 @@
 
       const rt = currentRouteDetail;
       const sched = rt.schedule || {};
-      const extLink = document.getElementById('rdExternalLink');
-      extLink.href = sched.sourceUrl || 'https://if.rozklad.in.ua/';
+      document.getElementById('rdExternalLink').href = sched.sourceUrl || 'https://if.rozklad.in.ua/';
 
-      // Гарантуємо 2 вкладки: Робочі дні та Вихідні
       const days = (Array.isArray(sched.days) && sched.days.length >= 2)
         ? sched.days
         : [
@@ -1640,20 +795,14 @@
       const activeDay = days[selectedDayIdx];
       const hours = activeDay.hours || [];
 
-      // 1. Інформаційна плашка спецмаршрутів (41 ↔ 41(В), 55 ↔ 55*, №10, №56, №57)
       let specialNoticeHtml = '';
       if (sched.bannerNote || sched.linkedRef) {
         const linkBtn = sched.linkedRef
           ? `<button type="button" class="linked-route-btn" onclick="switchToLinkedRoute('${escapeHtml(sched.linkedRef)}')">Відкрити графік ${escapeHtml(sched.linkedRef)} →</button>`
           : '';
-        specialNoticeHtml = `
-          <div class="special-notice-box">
-            ${sched.bannerNote ? `<span>${escapeHtml(sched.bannerNote)}</span>` : ''}
-            ${linkBtn}
-          </div>`;
+        specialNoticeHtml = `<div class="special-notice-box">${sched.bannerNote ? `<span>${escapeHtml(sched.bannerNote)}</span>` : ''}${linkBtn}</div>`;
       }
 
-      // 2. Селектор зупинки відправлення + кнопка зміни напрямку (⇅)
       let controlsRowHtml = '';
       const hasStopSelect = Array.isArray(sched.rozkladStops) && sched.rozkladStops.length > 1;
       const revBtnHtml = sched.reversePath
@@ -1662,16 +811,13 @@
 
       if (hasStopSelect || revBtnHtml) {
         const selectPart = hasStopSelect
-          ? `<select class="sched-stop-select" onchange="loadStopScheduleOnRoute(this.value)">${
-              sched.rozkladStops.map(s => `<option value="${escapeHtml(s.path)}"${s.active ? ' selected' : ''}>Зупинка: ${escapeHtml(s.name)}</option>`).join('')
-            }</select>`
+          ? `<select class="sched-stop-select" onchange="loadStopScheduleOnRoute(this.value)">${sched.rozkladStops.map(s => `<option value="${escapeHtml(s.path)}"${s.active ? ' selected' : ''}>Зупинка: ${escapeHtml(s.name)}</option>`).join('')}</select>`
           : `<div style="flex:1;font-size:11.5px;color:var(--pass-muted);padding:0 2px;">${sched.stopName ? `Зупинка: <strong style="color:var(--pass-text);">${escapeHtml(sched.stopName)}</strong>` : ''}</div>`;
         controlsRowHtml = `<div class="sched-controls-row">${selectPart}${revBtnHtml}</div>`;
       } else if (sched.stopName) {
         controlsRowHtml = `<div style="font-size:11.5px;color:var(--pass-muted);padding:0 2px;">Відправлення: <strong style="color:var(--pass-text);">${escapeHtml(sched.stopName)}</strong></div>`;
       }
 
-      // 3. ЗАВЖДИ видимий перемикач [ Робочі дні | Вихідні ] із кількістю рейсів
       const dayTabsHtml = `
         <div class="filter-pills" role="tablist" aria-label="День тижня">
           ${days.map((d, idx) => {
@@ -1681,33 +827,20 @@
           }).join('')}
         </div>`;
 
-      // Якщо у вибраний день маршрут не працює (наприклад №10, №56 у вихідні, №57, або 41(В)/55* у робочі)
       if (!hours.length) {
         const emptyMsg = activeDay.note || 'У вибрані дні маршрут не курсує.';
         const quickSwitchLinked = sched.linkedRef
           ? `<button type="button" class="manual-prompt-btn" onclick="switchToLinkedRoute('${escapeHtml(sched.linkedRef)}')">Перейти до маршруту ${escapeHtml(sched.linkedRef)} →</button>`
           : `<a href="${escapeHtml(sched.sourceUrl || 'https://if.rozklad.in.ua/')}" target="_blank" rel="noopener" class="manual-prompt-btn">Перевірити на if.rozklad.in.ua ↗</a>`;
 
-        wrap.innerHTML = `
-          ${specialNoticeHtml}
-          ${controlsRowHtml}
-          ${dayTabsHtml}
-          <div class="board-empty" style="padding:18px 12px;border-radius:14px;background:var(--pass-pill-bg);border:1px solid var(--pass-pill-border);">
-            <span>${escapeHtml(emptyMsg)}</span>
-            ${quickSwitchLinked}
-          </div>
-        `;
+        wrap.innerHTML = `${specialNoticeHtml}${controlsRowHtml}${dayTabsHtml}<div class="board-empty" style="padding:18px 12px;border-radius:14px;background:var(--pass-pill-bg);border:1px solid var(--pass-pill-border);"><span>${escapeHtml(emptyMsg)}</span>${quickSwitchLinked}</div>`;
         return;
       }
 
-      // 4. Обчислення найближчого рейсу
       const now = new Date();
       const nowTotalMins = now.getHours() * 60 + now.getMinutes();
 
-      let firstDep = '';
-      let lastDep = '';
-      let nextDep = null;
-
+      let firstDep = '', lastDep = '', nextDep = null;
       for (const hRow of hours) {
         const hInt = parseInt(hRow.hour, 10);
         for (const mRaw of hRow.mins) {
@@ -1725,76 +858,33 @@
 
       let bannerHtml = '';
       if (nextDep) {
-        const etaLabel = nextDep.diff === 0
-          ? 'відправляється зараз'
-          : (nextDep.diff < 60 ? `через ${nextDep.diff} хв` : `через ${Math.floor(nextDep.diff / 60)} год ${nextDep.diff % 60} хв`);
-        bannerHtml = `
-          <div class="next-dep-banner">
-            <div class="nd-left">
-              <span class="nd-kicker">Наступний рейс · ${escapeHtml(activeDay.label)}</span>
-              <span class="nd-time">${escapeHtml(nextDep.hhmm)}</span>
-            </div>
-            <div class="nd-right">
-              <span class="nd-eta">${etaLabel}</span>
-              <span class="nd-span">${escapeHtml(firstDep)} — ${escapeHtml(lastDep)}</span>
-            </div>
-          </div>`;
+        const etaLabel = nextDep.diff === 0 ? 'відправляється зараз' : (nextDep.diff < 60 ? `через ${nextDep.diff} хв` : `через ${Math.floor(nextDep.diff / 60)} год ${nextDep.diff % 60} хв`);
+        bannerHtml = `<div class="next-dep-banner"><div class="nd-left"><span class="nd-kicker">Наступний рейс · ${escapeHtml(activeDay.label)}</span><span class="nd-time">${escapeHtml(nextDep.hhmm)}</span></div><div class="nd-right"><span class="nd-eta">${etaLabel}</span><span class="nd-span">${escapeHtml(firstDep)} — ${escapeHtml(lastDep)}</span></div></div>`;
       } else {
-        bannerHtml = `
-          <div class="next-dep-banner">
-            <div class="nd-left">
-              <span class="nd-kicker">Рейси завершено · ${escapeHtml(activeDay.label)}</span>
-              <span class="nd-time">${escapeHtml(firstDep || '—')}</span>
-            </div>
-            <div class="nd-right">
-              <span class="nd-eta muted">перший вранці</span>
-              <span class="nd-span">${escapeHtml(firstDep)} — ${escapeHtml(lastDep)}</span>
-            </div>
-          </div>`;
+        bannerHtml = `<div class="next-dep-banner"><div class="nd-left"><span class="nd-kicker">Рейси завершено · ${escapeHtml(activeDay.label)}</span><span class="nd-time">${escapeHtml(firstDep || '—')}</span></div><div class="nd-right"><span class="nd-eta muted">перший вранці</span><span class="nd-span">${escapeHtml(firstDep)} — ${escapeHtml(lastDep)}</span></div></div>`;
       }
 
-      // 5. Погодинна таблиця [Година | Хвилини]
       const curHour = now.getHours();
       let nextMarked = false;
       const rowsHtml = hours.map(hRow => {
         const hInt = parseInt(hRow.hour, 10);
         const isPastHour = hInt < curHour;
         const isCurHour = hInt === curHour || (nextDep && nextDep.hourStr === hRow.hour);
-
         const minsHtml = hRow.mins.map(mRaw => {
           const mInt = parseInt(mRaw, 10);
           const total = hInt * 60 + mInt;
           let cls = 'tt-min';
-          if (!nextMarked && nextDep && hRow.hour === nextDep.hourStr && mRaw === nextDep.minRaw) {
-            cls += ' next';
-            nextMarked = true;
-          } else if (total < nowTotalMins) {
-            cls += ' past';
-          }
+          if (!nextMarked && nextDep && hRow.hour === nextDep.hourStr && mRaw === nextDep.minRaw) { cls += ' next'; nextMarked = true; }
+          else if (total < nowTotalMins) { cls += ' past'; }
           return `<span class="${cls}">${escapeHtml(mRaw)}</span>`;
         }).join('');
-
-        return `
-          <div class="tt-row${tr ? ' trolley' : ''}${isPastHour ? ' past' : ''}${isCurHour ? ' current-hour' : ''}">
-            <span class="tt-hour">${escapeHtml(hRow.hour)}</span>
-            <div class="tt-mins">${minsHtml}</div>
-          </div>`;
+        return `<div class="tt-row${tr ? ' trolley' : ''}${isPastHour ? ' past' : ''}${isCurHour ? ' current-hour' : ''}"><span class="tt-hour">${escapeHtml(hRow.hour)}</span><div class="tt-mins">${minsHtml}</div></div>`;
       }).join('');
 
-      wrap.innerHTML = `
-        ${specialNoticeHtml}
-        ${controlsRowHtml}
-        ${dayTabsHtml}
-        ${bannerHtml}
-        <div class="timetable-grid">${rowsHtml}</div>
-      `;
+      wrap.innerHTML = `${specialNoticeHtml}${controlsRowHtml}${dayTabsHtml}${bannerHtml}<div class="timetable-grid">${rowsHtml}</div>`;
     }
 
-    function selectScheduleDay(idx) {
-      vibrate(6);
-      selectedDayIdx = idx;
-      renderScheduleBlock();
-    }
+    function selectScheduleDay(idx) { vibrate(6); selectedDayIdx = idx; renderScheduleBlock(); }
 
     async function loadStopScheduleOnRoute(schedPath) {
       if (!currentRouteDetail || !schedPath) return;
@@ -1802,18 +892,10 @@
       const wrap = document.getElementById('rdTimetableWrap');
       wrap.style.opacity = '0.55';
       try {
-        const qs = new URLSearchParams({
-          action: 'schedule',
-          type: currentRouteDetail.type,
-          ref: currentRouteDetail.ref,
-          path: schedPath
-        });
+        const qs = new URLSearchParams({ action: 'schedule', type: currentRouteDetail.type, ref: currentRouteDetail.ref, path: schedPath });
         const res = await fetch(`${getWorkerUrl()}?${qs.toString()}`);
         const data = await res.json();
-        if (res.ok && data.ok && data.schedule) {
-          currentRouteDetail.schedule = data.schedule;
-          renderScheduleBlock();
-        }
+        if (res.ok && data.ok && data.schedule) { currentRouteDetail.schedule = data.schedule; renderScheduleBlock(); }
       } catch {}
       wrap.style.opacity = '1';
     }
@@ -1837,26 +919,18 @@
       try {
         const qs = new URLSearchParams({ action: 'route', routeId: String(routeSummary.id) });
         if (routeSummary.schedPath) qs.set('schedPath', routeSummary.schedPath);
-
         const res = await fetch(`${getWorkerUrl()}?${qs.toString()}`);
         const data = await res.json();
         if (!res.ok || !data.ok || !data.route) throw new Error('Error');
         const rt = data.route;
         currentRouteDetail = rt;
-
         document.getElementById('rdSub').textContent = rt.title || routeSummary.title || '';
 
         const vCount = (rt.vehicles || []).length;
-        if (vCount > 0) {
-          kickerEl.className = 'stop-kicker';
-          kickerEl.textContent = `● На лінії зараз: ${vCount} борт.`;
-        } else {
-          kickerEl.className = 'stop-kicker offline';
-          kickerEl.textContent = '○ Наразі немає бортів на лінії';
-        }
+        if (vCount > 0) { kickerEl.className = 'stop-kicker'; kickerEl.textContent = `● На лінії зараз: ${vCount} борт.`; }
+        else { kickerEl.className = 'stop-kicker offline'; kickerEl.textContent = '○ Наразі немає бортів на лінії'; }
 
-        const boardsSec = document.getElementById('rdBoardsSection');
-        const boardsList = document.getElementById('rdBoardsList');
+        const boardsSec = document.getElementById('rdBoardsSection'), boardsList = document.getElementById('rdBoardsList');
         if (vCount > 0) {
           boardsSec.style.display = 'flex';
           boardsList.innerHTML = '';
@@ -1864,15 +938,8 @@
             const b = document.createElement('button');
             b.type = 'button';
             b.className = `vehicle-chip ${tr ? 'trolley' : 'bus'}`;
-            b.innerHTML = `
-              <span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span>
-              <span class="v-board">${escapeHtml(v.board)}</span>
-              <span class="v-dist">${v.spd > 0 ? v.spd + ' км/год' : 'стоїть'}</span>
-            `;
-            b.onclick = () => {
-              selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dist: null });
-              switchMode('pay');
-            };
+            b.innerHTML = `<span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span><span class="v-board">${escapeHtml(v.board)}</span><span class="v-dist">${v.spd > 0 ? v.spd + ' км/год' : 'стоїть'}</span>`;
+            b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dist: null }); switchMode('pay'); };
             boardsList.appendChild(b);
           });
         }
@@ -1880,8 +947,7 @@
         selectedDayIdx = pickDefaultDayIndex(rt.schedule?.days || []);
         renderScheduleBlock();
 
-        const stopsArr = rt.stops || [];
-        const stopsDetailsEl = document.getElementById('rdStopsDetails');
+        const stopsArr = rt.stops || [], stopsDetailsEl = document.getElementById('rdStopsDetails');
         if (stopsArr.length > 0) {
           stopsDetailsEl.style.display = 'block';
           document.getElementById('rdStopsSummaryTitle').textContent = `Зупинки маршруту та живе табло (${stopsArr.length})`;
@@ -1891,32 +957,19 @@
             const row = document.createElement('button');
             row.type = 'button';
             row.className = 'stop-timeline-row';
-            row.innerHTML = `
-              <span style="display:flex;align-items:center;gap:8px;min-width:0;">
-                <span class="st-num">${idx + 1}.</span>
-                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(st.name)}</span>
-              </span>
-              <span class="st-go">Табло →</span>
-            `;
-            row.onclick = () => {
-              selectManualStop({ id: st.id, name: st.name });
-              switchMode('board');
-            };
+            row.innerHTML = `<span style="display:flex;align-items:center;gap:8px;min-width:0;"><span class="st-num">${idx + 1}.</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(st.name)}</span></span><span class="st-go">Табло →</span>`;
+            row.onclick = () => { selectManualStop({ id: st.id, name: st.name }); switchMode('board'); };
             stopsList.appendChild(row);
           });
         } else {
           stopsDetailsEl.style.display = 'none';
         }
       } catch {
-        document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту. Оновіть Cloudflare Worker до v8.</div>';
+        document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту. Оновіть Cloudflare Worker до v9.</div>';
       }
     }
 
-    function closeRouteDetail() {
-      currentRouteDetail = null;
-      document.getElementById('scheduleDetailWrap').style.display = 'none';
-      document.getElementById('scheduleListWrap').style.display = 'flex';
-    }
+    function closeRouteDetail() { currentRouteDetail = null; document.getElementById('scheduleDetailWrap').style.display = 'none'; document.getElementById('scheduleListWrap').style.display = 'flex'; }
 
     function normalizeBoard(raw) {
       if (!raw) return '';
@@ -1926,51 +979,32 @@
     }
 
     function buildPayUrl(normalizedBoard) {
-      const payload = `id=${MERCHANT_ID}&n=${normalizedBoard}`;
-      const q = btoa(payload).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const q = btoa(`id=${MERCHANT_ID}&n=${normalizedBoard}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       return `https://www.portmone.com.ua/r3/uk/qr?q=${q}`;
     }
 
     function buildTicketUrl(normalizedBoard) { return `./ticket.html?b=${encodeURIComponent(normalizedBoard)}&new=1`; }
-
-    function formatShortTime(ts) {
-      if (!ts) return '';
-      const d = new Date(ts);
-      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    }
+    function formatShortTime(ts) { if (!ts) return ''; const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
 
     function saveRecent(normalizedBoard, meta = null) {
       try {
         let list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-        const entry = { board: normalizedBoard, route: meta?.route || '', type: meta?.type || '', ts: Date.now() };
-        list = [entry, ...list.filter(x => (typeof x === 'string' ? x : x.board) !== normalizedBoard)].slice(0, 8);
+        list = [{ board: normalizedBoard, route: meta?.route || '', type: meta?.type || '', ts: Date.now() }, ...list.filter(x => (typeof x === 'string' ? x : x.board) !== normalizedBoard)].slice(0, 8);
         localStorage.setItem(RECENT_KEY, JSON.stringify(list));
       } catch {}
     }
 
     function clearRecent() { vibrate(10); localStorage.removeItem(RECENT_KEY); renderRecent(); }
 
-    /* --- РУЧНИЙ ПОШУК ЗУПИНКИ --- */
-    function focusStopSearch() {
-      const inp = document.getElementById('stopSearchInput');
-      inp.focus();
-      fetchStopSuggestions(inp.value.trim());
-    }
-
+    function focusStopSearch() { const inp = document.getElementById('stopSearchInput'); inp.focus(); fetchStopSuggestions(inp.value.trim()); }
     function onStopSearchFocus() { fetchStopSuggestions(document.getElementById('stopSearchInput').value.trim()); }
-
     function onStopSearchInput() {
       const val = document.getElementById('stopSearchInput').value.trim();
       document.getElementById('stopSearchClear').classList.toggle('visible', val.length > 0);
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => fetchStopSuggestions(val), 220);
     }
-
-    function clearStopSearch() {
-      document.getElementById('stopSearchInput').value = '';
-      document.getElementById('stopSearchClear').classList.remove('visible');
-      document.getElementById('stopResults').classList.remove('open');
-    }
+    function clearStopSearch() { document.getElementById('stopSearchInput').value = ''; document.getElementById('stopSearchClear').classList.remove('visible'); document.getElementById('stopResults').classList.remove('open'); }
 
     async function fetchStopSuggestions(query) {
       const workerUrl = getWorkerUrl();
@@ -1983,23 +1017,13 @@
         const res = await fetch(`${workerUrl}?${qs.toString()}`);
         const data = await res.json();
         if (!res.ok || !data.ok || !Array.isArray(data.stops)) return;
-        if (!data.stops.length) {
-          box.innerHTML = '<div style="padding:10px;text-align:center;font-size:12px;color:var(--pass-muted);">Зупинок не знайдено</div>';
-          box.classList.add('open');
-          return;
-        }
+        if (!data.stops.length) { box.innerHTML = '<div style="padding:10px;text-align:center;font-size:12px;color:var(--pass-muted);">Зупинок не знайдено</div>'; box.classList.add('open'); return; }
         box.innerHTML = '';
         data.stops.forEach(st => {
           const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'stop-option';
-          const distHtml = st.dist != null && st.dist < 15000
-            ? `<span class="stop-opt-dist">${st.dist < 1000 ? st.dist + ' м' : (st.dist / 1000).toFixed(1) + ' км'}</span>`
-            : '';
-          const routesHtml = (st.routes || []).slice(0, 10).map(r => {
-            const tr = isTrolleyType(r.type);
-            return `<span class="mini-rt ${tr ? 'trolley' : ''}">${tr ? 'Тр' : 'А'} ${escapeHtml(r.ref)}</span>`;
-          }).join('');
+          btn.type = 'button'; btn.className = 'stop-option';
+          const distHtml = st.dist != null && st.dist < 15000 ? `<span class="stop-opt-dist">${st.dist < 1000 ? st.dist + ' м' : (st.dist / 1000).toFixed(1) + ' км'}</span>` : '';
+          const routesHtml = (st.routes || []).slice(0, 10).map(r => `<span class="mini-rt ${isTrolleyType(r.type) ? 'trolley' : ''}">${isTrolleyType(r.type) ? 'Тр' : 'А'} ${escapeHtml(r.ref)}</span>`).join('');
           btn.innerHTML = `<div class="stop-opt-top"><span>${escapeHtml(st.name)}</span>${distHtml}</div><div class="stop-opt-routes">${routesHtml}</div>`;
           btn.onclick = () => selectManualStop(st);
           box.appendChild(btn);
@@ -2027,47 +1051,32 @@
         if (lastCoords) { qs.set('lat', lastCoords.lat.toFixed(6)); qs.set('lon', lastCoords.lon.toFixed(6)); }
         const resp = await fetch(`${workerUrl}?${qs.toString()}`);
         const data = await resp.json();
-        if (!resp.ok || !data.ok) throw new Error(data.error || 'Error');
+        if (!resp.ok || !data.ok) throw new Error('Error');
         liveState.updatedAt = Date.now();
         liveState.stop = data.stop || null;
         liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
         liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
-        renderStopBoard();
-        renderLiveVehicles();
+        renderStopBoard(); renderLiveVehicles();
       } catch {
         document.getElementById('arrivalsList').innerHTML = '<div class="board-empty">Не вдалося завантажити дані зупинки.</div>';
       }
     }
 
-    function refreshCurrentBoard() {
-      vibrate(8);
-      if (liveState.manualStopId) loadBoardByStopId(liveState.manualStopId);
-      else triggerGpsScan();
-    }
+    function refreshCurrentBoard() { vibrate(8); if (liveState.manualStopId) loadBoardByStopId(liveState.manualStopId); else triggerGpsScan(); }
 
     function triggerGpsScan() {
       if (liveState.scanning) return;
       const workerUrl = getWorkerUrl();
       if (!workerUrl) { openWorkerModal(); return; }
-      if (!navigator.geolocation) {
-        document.getElementById('metaText').textContent = 'Геолокація не підтримується браузером';
-        return;
-      }
+      if (!navigator.geolocation) { document.getElementById('metaText').textContent = 'Геолокація не підтримується'; return; }
 
       vibrate(10);
       liveState.scanning = true;
       liveState.manualStopId = null;
       document.getElementById('stopResults').classList.remove('open');
 
-      const gpsBtn = document.getElementById('gpsBtn');
-      const gpsBtnText = document.getElementById('gpsBtnText');
-      const passScreen = document.getElementById('passScreen');
-      const metaText = document.getElementById('metaText');
-
-      gpsBtn.className = 'gps-pill scanning';
-      gpsBtnText.textContent = '…';
-      passScreen.classList.add('scanning');
-      metaText.textContent = 'Шукаємо транспорт КП «ЕАТ» поруч…';
+      const gpsBtn = document.getElementById('gpsBtn'), gpsBtnText = document.getElementById('gpsBtnText'), passScreen = document.getElementById('passScreen'), metaText = document.getElementById('metaText');
+      gpsBtn.className = 'gps-pill scanning'; gpsBtnText.textContent = '…'; passScreen.classList.add('scanning'); metaText.textContent = 'Шукаємо транспорт КП «ЕАТ» поруч…';
 
       navigator.geolocation.getCurrentPosition(
         async pos => {
@@ -2076,82 +1085,41 @@
           const qs = new URLSearchParams({ lat: lat.toFixed(6), lon: lon.toFixed(6), r: '550' });
           if (Number.isFinite(heading)) qs.set('hdg', Math.round(heading));
           if (Number.isFinite(speed)) qs.set('spd', speed.toFixed(1));
-
           try {
             const resp = await fetch(`${workerUrl}?${qs.toString()}`);
             const data = await resp.json();
-            if (!resp.ok || !data.ok) throw new Error(data.error || 'DozoR error');
-
-            liveState.scanning = false;
-            liveState.updatedAt = Date.now();
-            passScreen.classList.remove('scanning');
-            liveState.stop = data.stop || null;
-            liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
-            liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
-
+            if (!resp.ok || !data.ok) throw new Error('DozoR error');
+            liveState.scanning = false; liveState.updatedAt = Date.now(); passScreen.classList.remove('scanning');
+            liveState.stop = data.stop || null; liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : []; liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
             renderStopBoard();
-
-            if (liveState.vehicles.length > 0) {
-              gpsBtn.className = 'gps-pill locked';
-              gpsBtnText.textContent = `${liveState.vehicles[0].dist} м`;
-              selectLiveVehicle(liveState.vehicles[0]);
-              vibrate(16);
-            } else {
-              liveState.selectedVehicle = null;
-              gpsBtn.className = 'gps-pill';
-              gpsBtnText.textContent = liveState.stop ? `${liveState.stop.dist} м` : 'GPS';
-              renderLiveVehicles();
-              updateUI(false);
-              metaText.textContent = 'Поруч машин не знайдено · Введіть номер вручну';
-            }
+            if (liveState.vehicles.length > 0) { gpsBtn.className = 'gps-pill locked'; gpsBtnText.textContent = `${liveState.vehicles[0].dist} м`; selectLiveVehicle(liveState.vehicles[0]); vibrate(16); }
+            else { liveState.selectedVehicle = null; gpsBtn.className = 'gps-pill'; gpsBtnText.textContent = liveState.stop ? `${liveState.stop.dist} м` : 'GPS'; renderLiveVehicles(); updateUI(false); metaText.textContent = 'Поруч машин не знайдено · Введіть номер вручну'; }
           } catch {
-            liveState.scanning = false;
-            passScreen.classList.remove('scanning');
-            gpsBtn.className = 'gps-pill';
-            gpsBtnText.textContent = 'GPS';
-            metaText.textContent = 'Не вдалося з’єднатися з DozoR Worker';
+            liveState.scanning = false; passScreen.classList.remove('scanning'); gpsBtn.className = 'gps-pill'; gpsBtnText.textContent = 'GPS'; metaText.textContent = 'Не вдалося з’єднатися з DozoR Worker';
           }
         },
-        () => {
-          liveState.scanning = false;
-          passScreen.classList.remove('scanning');
-          gpsBtn.className = 'gps-pill';
-          gpsBtnText.textContent = 'GPS';
-          metaText.textContent = 'Слабкий сигнал GPS · Введіть борт або зупинку вручну';
-        },
+        () => { liveState.scanning = false; passScreen.classList.remove('scanning'); gpsBtn.className = 'gps-pill'; gpsBtnText.textContent = 'GPS'; metaText.textContent = 'Слабкий сигнал GPS · Введіть борт або зупинку вручну'; },
         { enableHighAccuracy: true, timeout: 8500, maximumAge: 5000 }
       );
     }
 
     function selectLiveVehicle(v) {
       if (!v) return;
-      vibrate(8);
-      liveState.selectedVehicle = v;
-      digits = v.board;
+      vibrate(8); liveState.selectedVehicle = v; digits = v.board;
       if (v.dist != null) document.getElementById('gpsBtnText').textContent = `${v.dist} м`;
-      renderLiveVehicles();
-      updateUI(true);
+      renderLiveVehicles(); updateUI(true);
     }
 
     function renderLiveVehicles() {
-      const panel = document.getElementById('livePanel');
-      const list = document.getElementById('liveVehiclesList');
-      const caption = document.getElementById('liveCaptionTitle');
-
-      if (!liveState.vehicles.length) {
-        panel.classList.remove('visible');
-        list.innerHTML = '';
-        return;
-      }
-
+      const panel = document.getElementById('livePanel'), list = document.getElementById('liveVehiclesList'), caption = document.getElementById('liveCaptionTitle');
+      if (!liveState.vehicles.length) { panel.classList.remove('visible'); list.innerHTML = ''; return; }
       panel.classList.add('visible');
       caption.textContent = liveState.stop ? `${liveState.stop.name} · поруч` : 'Транспорт КП «ЕАТ» поруч';
       list.innerHTML = '';
       liveState.vehicles.forEach(v => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        const trolley = isTrolleyType(v.type);
-        const isSel = liveState.selectedVehicle && liveState.selectedVehicle.board === v.board;
+        const trolley = isTrolleyType(v.type), isSel = liveState.selectedVehicle && liveState.selectedVehicle.board === v.board;
         btn.className = `vehicle-chip ${trolley ? 'trolley' : 'bus'}${isSel ? ' selected' : ''}`;
         btn.innerHTML = `<span class="v-tag">${typeIcon(v.type)}${escapeHtml(v.route)}</span><span class="v-board">${escapeHtml(v.board)}</span><span class="v-dist">${v.dist} м</span>`;
         btn.onclick = () => selectLiveVehicle(v);
@@ -2160,24 +1128,15 @@
     }
 
     function renderStopBoard() {
-      const kicker = document.getElementById('boardKicker');
-      const title = document.getElementById('boardStopName');
-      const updated = document.getElementById('boardUpdated');
-      const list = document.getElementById('arrivalsList');
-
+      const kicker = document.getElementById('boardKicker'), title = document.getElementById('boardStopName'), updated = document.getElementById('boardUpdated'), list = document.getElementById('arrivalsList');
       if (liveState.stop) {
         const isManual = !!liveState.stop.manual;
         kicker.className = `stop-kicker${isManual ? ' manual' : ''}`;
         kicker.textContent = isManual ? '● Обрано вручну' : (liveState.stop.dist != null ? `● DozoR Live · ${liveState.stop.dist} м` : '● DozoR Live');
         title.textContent = liveState.stop.name;
-      } else {
-        kicker.className = 'stop-kicker offline';
-        kicker.textContent = '○ Зупинку не визначено';
-        title.textContent = 'Оберіть зупинку вручну';
-      }
+      } else { kicker.className = 'stop-kicker offline'; kicker.textContent = '○ Зупинку не визначено'; title.textContent = 'Оберіть зупинку вручну'; }
 
       if (liveState.updatedAt) updated.textContent = `Оновлено о ${formatShortTime(liveState.updatedAt)} · КП «ЕАТ»`;
-
       if (!liveState.arrivals.length) {
         list.innerHTML = `<div class="board-empty"><span>${liveState.stop ? 'Наразі немає активного транспорту в дорозі до цієї зупинки.' : 'Поблизу немає зупинок КП «ЕАТ» — скористайтеся пошуком.'}</span><button type="button" class="manual-prompt-btn" onclick="focusStopSearch()">Обрати іншу зупинку</button></div>`;
         return;
@@ -2186,50 +1145,24 @@
       list.innerHTML = '';
       liveState.arrivals.forEach(item => {
         const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'arrival-row';
-        const trolley = isTrolleyType(item.type);
-        const isSoon = item.eta <= 3;
+        btn.type = 'button'; btn.className = 'arrival-row';
+        const trolley = isTrolleyType(item.type), isSoon = item.eta <= 3;
         const boardMeta = item.board ? `Борт ${escapeHtml(item.board)}` : (trolley ? 'Тролейбус КП «ЕАТ»' : 'Автобус КП «ЕАТ»');
-        btn.innerHTML = `
-          <div class="arr-left">
-            <span class="arr-badge ${trolley ? 'trolley' : ''}">${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span>
-            <div class="arr-info">
-              <span class="arr-dir">${escapeHtml(item.title || `Маршрут №${item.route}`)}</span>
-              <span class="arr-meta">${boardMeta}</span>
-            </div>
-          </div>
-          <div class="arr-eta">
-            <span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span>
-            <span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span>
-          </div>`;
-        btn.onclick = () => {
-          if (!item.board) return;
-          selectLiveVehicle({ board: item.board, route: item.route, type: item.type, title: item.title, dist: item.dist });
-          switchMode('pay');
-        };
+        btn.innerHTML = `<div class="arr-left"><span class="arr-badge ${trolley ? 'trolley' : ''}">${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span><div class="arr-info"><span class="arr-dir">${escapeHtml(item.title || `Маршрут №${item.route}`)}</span><span class="arr-meta">${boardMeta}</span></div></div><div class="arr-eta"><span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span><span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span></div>`;
+        btn.onclick = () => { if (!item.board) return; selectLiveVehicle({ board: item.board, route: item.route, type: item.type, title: item.title, dist: item.dist }); switchMode('pay'); };
         list.appendChild(btn);
       });
     }
 
-    function loadQrMap() {
-      try { return { ...SEED_QR_MAP, ...JSON.parse(localStorage.getItem(QR_MAP_KEY) || '{}') }; }
-      catch { return { ...SEED_QR_MAP }; }
-    }
+    function loadQrMap() { try { return { ...SEED_QR_MAP, ...JSON.parse(localStorage.getItem(QR_MAP_KEY) || '{}') }; } catch { return { ...SEED_QR_MAP }; } }
 
     function extractBoardFromQrText(rawText) {
       const text = String(rawText || '').trim();
       if (!text) return null;
       try {
-        const u = new URL(text);
-        const q = u.searchParams.get('q');
-        if (q) {
-          const decoded = atob(q.replace(/-/g, '+').replace(/_/g, '/'));
-          const n = normalizeBoard(new URLSearchParams(decoded).get('n'));
-          if (n) return { board: n, directUrl: null };
-        }
-        const cleanKey = (u.host + u.pathname).replace(/^www\./, '');
-        const map = loadQrMap();
+        const u = new URL(text), q = u.searchParams.get('q');
+        if (q) { const n = normalizeBoard(new URLSearchParams(atob(q.replace(/-/g, '+').replace(/_/g, '/'))).get('n')); if (n) return { board: n, directUrl: null }; }
+        const cleanKey = (u.host + u.pathname).replace(/^www\./, ''), map = loadQrMap();
         if (map[cleanKey]) return { board: map[cleanKey], directUrl: text };
         if (u.host.includes('prt.mn') || u.host.includes('mbnk.biz') || u.host.includes('portmone.com')) return { board: null, directUrl: text };
       } catch {}
@@ -2239,15 +1172,12 @@
 
     async function openQrScanner() {
       vibrate(8);
-      const modal = document.getElementById('scannerModal');
-      const video = document.getElementById('qrVideo');
-      const hint = document.getElementById('scannerHint');
+      const modal = document.getElementById('scannerModal'), video = document.getElementById('qrVideo'), hint = document.getElementById('scannerHint');
       modal.classList.add('open');
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { hint.textContent = 'Камера недоступна.'; return; }
       try {
         scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-        video.srcObject = scannerStream;
-        await video.play();
+        video.srcObject = scannerStream; await video.play();
         if (!('BarcodeDetector' in window)) { hint.textContent = 'Браузер не підтримує BarcodeDetector.'; return; }
         const detector = new BarcodeDetector({ formats: ['qr_code'] });
         const loop = async () => {
@@ -2275,60 +1205,19 @@
       document.getElementById('qrVideo').srcObject = null;
     }
 
-    function pressDigit(d) {
-      clickTone();
-      if (liveState.selectedVehicle) { liveState.selectedVehicle = null; digits = ''; renderLiveVehicles(); }
-      if (digits.length >= MAX_LEN) return;
-      vibrate(8);
-      digits += d;
-      updateUI(true);
-    }
-
-    function pressBackspace() {
-      if (!digits.length) return;
-      clickTone(); vibrate(8);
-      liveState.selectedVehicle = null;
-      digits = digits.slice(0, -1);
-      renderLiveVehicles();
-      updateUI(false);
-    }
-
-    async function handleAux() {
-      clickTone(); vibrate(10);
-      if (digits.length > 0) { digits = ''; liveState.selectedVehicle = null; renderLiveVehicles(); updateUI(false); return; }
-      if (navigator.clipboard && navigator.clipboard.readText) {
-        try { applyRawString(await navigator.clipboard.readText()); } catch {}
-      }
-    }
-
-    function applyRawString(str) {
-      const qrParsed = extractBoardFromQrText(str);
-      if (qrParsed?.board) { digits = qrParsed.board; updateUI(true); return; }
-      const clean = String(str || '').replace(/\D+/g, '').slice(0, MAX_LEN);
-      if (!clean) return;
-      digits = clean;
-      updateUI(true);
-    }
+    function pressDigit(d) { clickTone(); if (liveState.selectedVehicle) { liveState.selectedVehicle = null; digits = ''; renderLiveVehicles(); } if (digits.length >= MAX_LEN) return; vibrate(8); digits += d; updateUI(true); }
+    function pressBackspace() { if (!digits.length) return; clickTone(); vibrate(8); liveState.selectedVehicle = null; digits = digits.slice(0, -1); renderLiveVehicles(); updateUI(false); }
+    async function handleAux() { clickTone(); vibrate(10); if (digits.length > 0) { digits = ''; liveState.selectedVehicle = null; renderLiveVehicles(); updateUI(false); return; } if (navigator.clipboard && navigator.clipboard.readText) { try { applyRawString(await navigator.clipboard.readText()); } catch {} } }
+    function applyRawString(str) { const qrParsed = extractBoardFromQrText(str); if (qrParsed?.board) { digits = qrParsed.board; updateUI(true); return; } const clean = String(str || '').replace(/\D+/g, '').slice(0, MAX_LEN); if (!clean) return; digits = clean; updateUI(true); }
 
     function setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, payText) {
-      payBtn.classList.add('disabled'); payBtn.setAttribute('aria-disabled', 'true'); payBtn.removeAttribute('href');
-      payBtn.innerHTML = `<span class="cta-label">${payText}</span>`;
-      ticketBtn.classList.add('disabled'); ticketBtn.setAttribute('aria-disabled', 'true'); ticketBtn.removeAttribute('href');
-      ticketBtnLabel.textContent = 'Згенерувати QR-квиток';
+      payBtn.classList.add('disabled'); payBtn.setAttribute('aria-disabled', 'true'); payBtn.removeAttribute('href'); payBtn.innerHTML = `<span class="cta-label">${payText}</span>`;
+      ticketBtn.classList.add('disabled'); ticketBtn.setAttribute('aria-disabled', 'true'); ticketBtn.removeAttribute('href'); ticketBtnLabel.textContent = 'Згенерувати QR-квиток';
     }
 
     function updateUI(animateLast) {
-      const contextHeader = document.getElementById('contextHeader');
-      const readout = document.getElementById('readout');
-      const metaText = document.getElementById('metaText');
-      const auxBtn = document.getElementById('auxBtn');
-      const payBtn = document.getElementById('payBtn');
-      const ticketBtn = document.getElementById('ticketBtn');
-      const ticketBtnLabel = document.getElementById('ticketBtnLabel');
-
-      const v = liveState.selectedVehicle;
-      const inferredTrolley = digits.length >= 3 && (digits.length === 3 || (digits.startsWith('0') && Number(digits) < 300));
-      const isTrolley = v ? isTrolleyType(v.type) : inferredTrolley;
+      const contextHeader = document.getElementById('contextHeader'), readout = document.getElementById('readout'), metaText = document.getElementById('metaText'), auxBtn = document.getElementById('auxBtn'), payBtn = document.getElementById('payBtn'), ticketBtn = document.getElementById('ticketBtn'), ticketBtnLabel = document.getElementById('ticketBtnLabel');
+      const v = liveState.selectedVehicle, inferredTrolley = digits.length >= 3 && (digits.length === 3 || (digits.startsWith('0') && Number(digits) < 300)), isTrolley = v ? isTrolleyType(v.type) : inferredTrolley;
 
       if (v) {
         const stopPart = liveState.stop ? `<span class="r-sep">·</span><span class="r-stop">${escapeHtml(liveState.stop.name)}</span>` : '';
@@ -2347,28 +1236,12 @@
       const normalized = normalizeBoard(digits);
       auxBtn.textContent = digits.length > 0 ? 'Скид.' : 'Вст.';
 
-      if (!digits.length) {
-        readout.innerHTML = '<span class="placeholder">0000</span>';
-        metaText.textContent = 'Введіть 3–4 цифри або натисніть «GPS»';
-        setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Очікування номера');
-        return;
-      }
-
+      if (!digits.length) { readout.innerHTML = '<span class="placeholder">0000</span>'; metaText.textContent = 'Введіть 3–4 цифри або натисніть «GPS»'; setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Очікування номера'); return; }
       const chars = digits.split('').map((ch, idx) => `<span${(animateLast && idx === digits.length - 1) ? ' class="digit"' : ''}>${ch}</span>`).join('');
       readout.innerHTML = (digits.length === 3 && normalized) ? `<span class="ghost-zero">0</span>${chars}` : chars;
 
-      if (digits.length < MIN_LEN) {
-        const rem = MIN_LEN - digits.length;
-        metaText.textContent = rem === 1 ? 'Ще щонайменше 1 цифра' : `Ще щонайменше ${rem} цифри`;
-        setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Продовжуйте набір');
-        return;
-      }
-
-      if (!normalized) {
-        metaText.textContent = 'Введіть дійсний номер борту';
-        setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Недійсний номер');
-        return;
-      }
+      if (digits.length < MIN_LEN) { const rem = MIN_LEN - digits.length; metaText.textContent = rem === 1 ? 'Ще щонайменше 1 цифра' : `Ще щонайменше ${rem} цифри`; setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Продовжуйте набір'); return; }
+      if (!normalized) { metaText.textContent = 'Введіть дійсний номер борту'; setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Недійсний номер'); return; }
 
       metaText.textContent = v ? `${isTrolley ? 'Тролейбус' : 'Автобус'} №${v.route} · готово до оплати` : `Борт № ${normalized} · готово до оплати`;
       const routeBadge = v ? `<span class="b-route ${isTrolley ? 'trolley' : ''}">${typeIcon(v.type)}${escapeHtml(v.route)}</span>` : '';
@@ -2380,9 +1253,7 @@
 
     function renderRecent() {
       try {
-        const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-        const strip = document.getElementById('recentStrip');
-        const wrap = document.getElementById('recentChips');
+        const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'), strip = document.getElementById('recentStrip'), wrap = document.getElementById('recentChips');
         if (!list.length) { strip.classList.remove('visible'); wrap.innerHTML = ''; return; }
         strip.classList.add('visible'); wrap.innerHTML = '';
         list.forEach(item => {
@@ -2393,11 +1264,7 @@
           const tagHtml = obj.route ? `<span class="v-tag ${tr ? 'trolley' : ''}">${typeIcon(obj.type)}${escapeHtml(obj.route)}</span>` : '';
           const timeHtml = obj.ts ? `<span class="c-time">${formatShortTime(obj.ts)}</span>` : '';
           btn.innerHTML = `${tagHtml}<span>${escapeHtml(obj.board)}</span>${timeHtml}`;
-          btn.onclick = () => {
-            clickTone(); vibrate(10);
-            liveState.selectedVehicle = obj.route ? { board: obj.board, route: obj.route, type: obj.type, dist: null } : null;
-            digits = obj.board; renderLiveVehicles(); updateUI(true);
-          };
+          btn.onclick = () => { clickTone(); vibrate(10); liveState.selectedVehicle = obj.route ? { board: obj.board, route: obj.route, type: obj.type, dist: null } : null; digits = obj.board; renderLiveVehicles(); updateUI(true); };
           wrap.appendChild(btn);
         });
       } catch {}
@@ -2408,8 +1275,7 @@
       try {
         const raw = localStorage.getItem(ACTIVE_TICKET_KEY);
         if (!raw) { bar.classList.remove('visible'); return; }
-        const state = JSON.parse(raw);
-        const diff = Math.floor((state.createdAt + (59 * 60 + 59) * 1000 - Date.now()) / 1000);
+        const state = JSON.parse(raw), diff = Math.floor((state.createdAt + (59 * 60 + 59) * 1000 - Date.now()) / 1000);
         if (diff <= 0 || !state.board || !state.ticketNo) { bar.classList.remove('visible'); return; }
         document.getElementById('atLabel').textContent = `Активний квиток · Борт ${state.board}`;
         document.getElementById('atTimer').textContent = `${String(Math.floor(diff / 60)).padStart(2, '0')}:${String(diff % 60).padStart(2, '0')}`;
@@ -2418,25 +1284,9 @@
       } catch { bar.classList.remove('visible'); }
     }
 
-    document.getElementById('payBtn').addEventListener('click', e => {
-      const normalized = normalizeBoard(digits);
-      if (!normalized) { e.preventDefault(); return; }
-      vibrate(14); saveRecent(normalized, liveState.selectedVehicle); setTimeout(renderRecent, 60);
-    });
-
-    document.getElementById('ticketBtn').addEventListener('click', e => {
-      const normalized = normalizeBoard(digits);
-      if (!normalized) { e.preventDefault(); return; }
-      vibrate(12); e.currentTarget.href = `./ticket.html?b=${encodeURIComponent(normalized)}&new=${Date.now()}`;
-      saveRecent(normalized, liveState.selectedVehicle); setTimeout(() => { renderRecent(); updateActiveTicketBar(); }, 150);
-    });
-
-    document.addEventListener('click', e => {
-      const wrap = document.querySelector('.stop-search-wrap');
-      const res = document.getElementById('stopResults');
-      if (wrap && res && !wrap.contains(e.target) && !res.contains(e.target)) res.classList.remove('open');
-    });
-
+    document.getElementById('payBtn').addEventListener('click', e => { const n = normalizeBoard(digits); if (!n) { e.preventDefault(); return; } vibrate(14); saveRecent(n, liveState.selectedVehicle); setTimeout(renderRecent, 60); });
+    document.getElementById('ticketBtn').addEventListener('click', e => { const n = normalizeBoard(digits); if (!n) { e.preventDefault(); return; } vibrate(12); e.currentTarget.href = `./ticket.html?b=${encodeURIComponent(n)}&new=${Date.now()}`; saveRecent(n, liveState.selectedVehicle); setTimeout(() => { renderRecent(); updateActiveTicketBar(); }, 150); });
+    document.addEventListener('click', e => { const wrap = document.querySelector('.stop-search-wrap'), res = document.getElementById('stopResults'); if (wrap && res && !wrap.contains(e.target) && !res.contains(e.target)) res.classList.remove('open'); });
     window.addEventListener('storage', updateActiveTicketBar);
 
     (function init() {
@@ -2448,8 +1298,8 @@
       const paramVal = params.get('n') || params.get('b') || params.get('board');
       if (paramVal) {
         applyRawString(paramVal);
-        const normalized = normalizeBoard(digits);
-        if (normalized) { saveRecent(normalized); window.open(buildPayUrl(normalized), '_blank', 'noopener,noreferrer'); }
+        const n = normalizeBoard(digits);
+        if (n) { saveRecent(n); window.open(buildPayUrl(n), '_blank', 'noopener,noreferrer'); }
       } else {
         updateUI(false);
         if (getWorkerUrl() && navigator.permissions && navigator.permissions.query) {
@@ -2457,13 +1307,8 @@
         }
       }
 
-      renderRecent();
-      updateActiveTicketBar();
-      setInterval(updateActiveTicketBar, 1000);
-
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-      }
+      renderRecent(); updateActiveTicketBar(); setInterval(updateActiveTicketBar, 1000);
+      if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
     })();
   </script>
 </body>
