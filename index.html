@@ -226,7 +226,6 @@
       100% { transform: scale(2.15); opacity: 0; }
     }
 
-    /* Сегментний перемикач: Оплата / Табло зупинки */
     .mode-switch {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -595,14 +594,154 @@
     /* --- ЕКРАН ТАБЛО ЗУПИНКИ --- */
     .board-card {
       border-radius: 22px;
-      padding: 16px;
+      padding: 15px;
       background:
         radial-gradient(90% 60% at 50% 0%, rgba(110, 231, 183, 0.06), transparent 70%),
         linear-gradient(180deg, var(--pass-top) 0%, var(--pass-btm) 100%);
       border: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
+    }
+
+    /* Поле ручного пошуку зупинки */
+    .stop-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stop-search-box {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .stop-search-icon {
+      position: absolute;
+      left: 11px;
+      color: var(--muted);
+      pointer-events: none;
+      display: grid;
+      place-items: center;
+    }
+
+    .stop-search-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 32px 0 33px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(0, 0, 0, 0.34);
+      color: var(--ivory);
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .stop-search-input::placeholder { color: var(--muted); }
+    .stop-search-input:focus {
+      border-color: rgba(214, 199, 174, 0.45);
+      background: rgba(0, 0, 0, 0.5);
+    }
+
+    .stop-search-clear {
+      position: absolute;
+      right: 7px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ivory);
+      font-size: 11px;
+      display: none;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .stop-search-clear.visible { display: grid; }
+
+    .stop-results {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 215px;
+      overflow-y: auto;
+      padding: 4px;
+      border-radius: 14px;
+      background: #0d0d11;
+      border: 1px solid rgba(214, 199, 174, 0.22);
+      scrollbar-width: none;
+    }
+
+    .stop-results.open { display: flex; }
+    .stop-results::-webkit-scrollbar { display: none; }
+
+    .stop-option {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--ivory);
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .stop-option:hover,
+    .stop-option:active {
+      background: rgba(214, 199, 174, 0.1);
+      border-color: rgba(214, 199, 174, 0.26);
+    }
+
+    .stop-opt-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .stop-opt-dist {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 10.5px;
+      color: var(--emerald);
+      flex-shrink: 0;
+    }
+
+    .stop-opt-routes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .mini-rt {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 10px;
+      font-weight: 600;
+      background: rgba(214, 199, 174, 0.12);
+      color: var(--champagne);
+    }
+
+    .mini-rt.trolley {
+      background: rgba(125, 211, 252, 0.12);
+      color: var(--sky);
     }
 
     .stop-header {
@@ -625,6 +764,8 @@
       gap: 5px;
     }
 
+    .stop-kicker.manual { color: var(--champagne); }
+
     .stop-title {
       margin-top: 3px;
       font-size: 15.5px;
@@ -637,6 +778,13 @@
       margin-top: 2px;
       font-size: 11px;
       color: var(--muted);
+    }
+
+    .stop-head-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     .refresh-btn {
@@ -659,7 +807,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 340px;
+      max-height: 310px;
       overflow-y: auto;
       scrollbar-width: none;
     }
@@ -768,11 +916,27 @@
     .eta-hint { font-size: 10px; color: var(--muted); }
 
     .board-empty {
-      padding: 26px 12px;
+      padding: 20px 12px;
       text-align: center;
       font-size: 12.5px;
       line-height: 1.5;
       color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .manual-prompt-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(214, 199, 174, 0.34);
+      background: rgba(214, 199, 174, 0.1);
+      color: var(--ivory);
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
     }
 
     .board-foot-note {
@@ -905,7 +1069,6 @@
       pointer-events: none;
     }
 
-    /* Модальні вікна */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -1119,22 +1282,50 @@
     <!-- РЕЖИМ 2: ТАБЛО ЗУПИНКИ -->
     <div class="view-section hidden" id="viewBoard">
       <section class="board-card">
+        <!-- Пошук зупинки вручну -->
+        <div class="stop-search-wrap">
+          <div class="stop-search-box">
+            <span class="stop-search-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>
+              </svg>
+            </span>
+            <input
+              type="search"
+              id="stopSearchInput"
+              class="stop-search-input"
+              placeholder="Введіть зупинку (ЦУМ, Вокзал, Каскад…)"
+              autocomplete="off"
+              oninput="onStopSearchInput()"
+              onfocus="onStopSearchFocus()"
+            />
+            <button type="button" id="stopSearchClear" class="stop-search-clear" onclick="clearStopSearch()" aria-label="Очистити пошук">✕</button>
+          </div>
+        </div>
+
+        <div class="stop-results" id="stopResults"></div>
+
         <div class="stop-header">
           <div>
             <span class="stop-kicker" id="boardKicker">● DozoR Live</span>
-            <div class="stop-title" id="boardStopName">Визначення зупинки…</div>
-            <div class="stop-sub" id="boardUpdated">Натисніть оновлення або «GPS · Авто»</div>
+            <div class="stop-title" id="boardStopName">Оберіть зупинку або GPS</div>
+            <div class="stop-sub" id="boardUpdated">Пошук за назвою працює без GPS</div>
           </div>
-          <button type="button" class="refresh-btn" onclick="triggerGpsScan()" title="Оновити табло" aria-label="Оновити табло">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-              <path d="M21 3v6h-6"/>
-            </svg>
-          </button>
+          <div class="stop-head-btns">
+            <button type="button" class="refresh-btn" onclick="refreshCurrentBoard()" title="Оновити табло" aria-label="Оновити табло">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                <path d="M21 3v6h-6"/>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <div class="arrivals-list" id="arrivalsList">
-          <div class="board-empty">Натисніть «GPS · Авто» вгорі, щоб завантажити табло прибуття для вашої зупинки.</div>
+          <div class="board-empty">
+            <span>Натисніть «GPS · Авто» або введіть назву зупинки в полі вище.</span>
+            <button type="button" class="manual-prompt-btn" onclick="focusStopSearch()">Обрати зупинку зі списку</button>
+          </div>
         </div>
 
         <div class="board-foot-note">Натисніть на рейс із бортом, щоб одразу перейти до оплати</div>
@@ -1186,6 +1377,7 @@
     const WORKER_URL_KEY = 'if_dozor_worker_url_v1';
     const ACTIVE_TICKET_KEY = 'if_active_ticket_v2';
     const QR_MAP_KEY = 'if_qr_code_map_v1';
+    const MANUAL_STOP_KEY = 'if_manual_stop_v1';
     const MIN_LEN = 3;
     const MAX_LEN = 4;
 
@@ -1200,9 +1392,12 @@
 
     let digits = '';
     let activeMode = 'pay';
+    let lastCoords = null;
+    let searchTimer = null;
     let liveState = {
       scanning: false,
       stop: null,
+      manualStopId: null,
       vehicles: [],
       arrivals: [],
       selectedVehicle: null,
@@ -1291,10 +1486,15 @@
       document.getElementById('tabBoard').classList.toggle('active', isBoard);
       document.getElementById('viewPay').classList.toggle('hidden', isBoard);
       document.getElementById('viewBoard').classList.toggle('hidden', !isBoard);
-      if (isBoard && !liveState.updatedAt && !liveState.scanning) {
-        triggerGpsScan();
-      } else if (isBoard) {
-        renderStopBoard();
+
+      if (isBoard) {
+        if (liveState.updatedAt) {
+          renderStopBoard();
+        } else if (liveState.manualStopId) {
+          loadBoardByStopId(liveState.manualStopId);
+        } else if (!liveState.scanning) {
+          triggerGpsScan();
+        }
       }
     }
 
@@ -1341,6 +1541,130 @@
       renderRecent();
     }
 
+    /* --- РУЧНИЙ ПОШУК І ВИБІР ЗУПИНКИ --- */
+    function focusStopSearch() {
+      const inp = document.getElementById('stopSearchInput');
+      inp.focus();
+      fetchStopSuggestions(inp.value.trim());
+    }
+
+    function onStopSearchFocus() {
+      const inp = document.getElementById('stopSearchInput');
+      fetchStopSuggestions(inp.value.trim());
+    }
+
+    function onStopSearchInput() {
+      const inp = document.getElementById('stopSearchInput');
+      const val = inp.value.trim();
+      document.getElementById('stopSearchClear').classList.toggle('visible', val.length > 0);
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => fetchStopSuggestions(val), 220);
+    }
+
+    function clearStopSearch() {
+      const inp = document.getElementById('stopSearchInput');
+      inp.value = '';
+      document.getElementById('stopSearchClear').classList.remove('visible');
+      document.getElementById('stopResults').classList.remove('open');
+    }
+
+    async function fetchStopSuggestions(query) {
+      const workerUrl = getWorkerUrl();
+      if (!workerUrl) return;
+      const box = document.getElementById('stopResults');
+
+      try {
+        const qs = new URLSearchParams({ action: 'stops' });
+        if (query) qs.set('q', query);
+        if (lastCoords) {
+          qs.set('lat', lastCoords.lat.toFixed(6));
+          qs.set('lon', lastCoords.lon.toFixed(6));
+        }
+        const res = await fetch(`${workerUrl}?${qs.toString()}`);
+        const data = await res.json();
+        if (!res.ok || !data.ok || !Array.isArray(data.stops)) return;
+
+        if (!data.stops.length) {
+          box.innerHTML = '<div style="padding:10px;text-align:center;font-size:12px;color:var(--muted);">Зупинок за таким запитом не знайдено</div>';
+          box.classList.add('open');
+          return;
+        }
+
+        box.innerHTML = '';
+        data.stops.forEach(st => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'stop-option';
+          const distHtml = st.dist != null && st.dist < 15000
+            ? `<span class="stop-opt-dist">${st.dist < 1000 ? st.dist + ' м' : (st.dist / 1000).toFixed(1) + ' км'}</span>`
+            : '';
+          const routesHtml = (st.routes || []).slice(0, 10).map(r => {
+            const tr = isTrolleyType(r.type);
+            return `<span class="mini-rt ${tr ? 'trolley' : ''}">${tr ? 'Тр' : 'А'} ${escapeHtml(r.ref)}</span>`;
+          }).join('');
+          btn.innerHTML = `
+            <div class="stop-opt-top">
+              <span>${escapeHtml(st.name)}</span>
+              ${distHtml}
+            </div>
+            <div class="stop-opt-routes">${routesHtml}</div>
+          `;
+          btn.onclick = () => selectManualStop(st);
+          box.appendChild(btn);
+        });
+        box.classList.add('open');
+      } catch {}
+    }
+
+    function selectManualStop(st) {
+      vibrate(8);
+      liveState.manualStopId = st.id;
+      try { localStorage.setItem(MANUAL_STOP_KEY, JSON.stringify({ id: st.id, name: st.name })); } catch {}
+      document.getElementById('stopSearchInput').value = st.name;
+      document.getElementById('stopSearchClear').classList.add('visible');
+      document.getElementById('stopResults').classList.remove('open');
+      loadBoardByStopId(st.id);
+    }
+
+    async function loadBoardByStopId(stopId) {
+      const workerUrl = getWorkerUrl();
+      if (!workerUrl) { openWorkerModal(); return; }
+
+      document.getElementById('boardUpdated').textContent = 'Завантаження табло…';
+      try {
+        const qs = new URLSearchParams({ stopId: String(stopId), r: '650' });
+        if (lastCoords) {
+          qs.set('lat', lastCoords.lat.toFixed(6));
+          qs.set('lon', lastCoords.lon.toFixed(6));
+        }
+        const resp = await fetch(`${workerUrl}?${qs.toString()}`);
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) throw new Error(data.error || 'Error');
+
+        liveState.updatedAt = Date.now();
+        liveState.stop = data.stop || null;
+        liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
+        liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
+
+        renderStopBoard();
+        renderLiveVehicles();
+      } catch {
+        document.getElementById('arrivalsList').innerHTML = `
+          <div class="board-empty">
+            <span>Не вдалося завантажити дані зупинки. Перевірте інтернет або оновіть worker.</span>
+          </div>`;
+      }
+    }
+
+    function refreshCurrentBoard() {
+      vibrate(8);
+      if (liveState.manualStopId) {
+        loadBoardByStopId(liveState.manualStopId);
+      } else {
+        triggerGpsScan();
+      }
+    }
+
     function triggerGpsScan() {
       if (liveState.scanning) return;
 
@@ -1357,6 +1681,8 @@
 
       vibrate(10);
       liveState.scanning = true;
+      liveState.manualStopId = null;
+      document.getElementById('stopResults').classList.remove('open');
 
       const gpsBtn = document.getElementById('gpsBtn');
       const gpsBtnText = document.getElementById('gpsBtnText');
@@ -1368,12 +1694,13 @@
       passScreen.classList.add('scanning');
       metaText.textContent = 'Шукаємо транспорт КП «ЕАТ» поруч…';
       if (activeMode === 'board') {
-        document.getElementById('boardUpdated').textContent = 'Оновлення табло…';
+        document.getElementById('boardUpdated').textContent = 'Визначаємо зупинку по GPS…';
       }
 
       navigator.geolocation.getCurrentPosition(
         async pos => {
           const { latitude: lat, longitude: lon, heading, speed } = pos.coords;
+          lastCoords = { lat, lon };
           const qs = new URLSearchParams({
             lat: lat.toFixed(6),
             lon: lon.toFixed(6),
@@ -1408,8 +1735,8 @@
               renderLiveVehicles();
               updateUI(false);
               metaText.textContent = liveState.stop
-                ? `Поруч машин не знайдено · Введіть номер вручну`
-                : 'У радіусі 550 м немає активних машин КП «ЕАТ»';
+                ? 'Поруч машин не знайдено · Введіть номер вручну'
+                : 'Поруч немає зупинок КП «ЕАТ» · Оберіть вручну в Табло';
             }
           } catch {
             liveState.scanning = false;
@@ -1418,7 +1745,11 @@
             gpsBtnText.textContent = 'GPS · Авто';
             metaText.textContent = 'Не вдалося з’єднатися з DozoR Worker';
             if (activeMode === 'board') {
-              document.getElementById('arrivalsList').innerHTML = '<div class="board-empty">Помилка з’єднання з сервером DozoR. Спробуйте оновити.</div>';
+              document.getElementById('arrivalsList').innerHTML = `
+                <div class="board-empty">
+                  <span>Помилка з’єднання з сервером DozoR.</span>
+                  <button type="button" class="manual-prompt-btn" onclick="focusStopSearch()">Ввести зупинку вручну</button>
+                </div>`;
             }
           }
         },
@@ -1428,8 +1759,16 @@
           gpsBtn.className = 'gps-pill';
           gpsBtnText.textContent = 'GPS · Авто';
           metaText.textContent = err.code === 1
-            ? 'Дозвольте геолокацію у налаштуваннях браузера'
-            : 'Слабкий сигнал GPS · Введіть номер вручну';
+            ? 'Дозвольте геолокацію або оберіть зупинку вручну'
+            : 'Слабкий сигнал GPS · Введіть борт або зупинку вручну';
+          if (activeMode === 'board') {
+            document.getElementById('boardUpdated').textContent = 'GPS недоступний · оберіть зупинку вручну';
+            document.getElementById('arrivalsList').innerHTML = `
+              <div class="board-empty">
+                <span>Не вдалося визначити геопозицію автоматично.</span>
+                <button type="button" class="manual-prompt-btn" onclick="focusStopSearch()">Обрати зупинку вручну</button>
+              </div>`;
+          }
         },
         { enableHighAccuracy: true, timeout: 8500, maximumAge: 5000 }
       );
@@ -1487,11 +1826,16 @@
       const list = document.getElementById('arrivalsList');
 
       if (liveState.stop) {
-        kicker.textContent = `● DozoR Live · ${liveState.stop.dist} м`;
+        const isManual = !!liveState.stop.manual;
+        kicker.className = `stop-kicker${isManual ? ' manual' : ''}`;
+        kicker.textContent = isManual
+          ? '● Обрано вручну'
+          : (liveState.stop.dist != null ? `● DozoR Live · ${liveState.stop.dist} м` : '● DozoR Live');
         title.textContent = liveState.stop.name;
       } else {
-        kicker.textContent = '● DozoR Live';
-        title.textContent = 'Найближча зупинка КП «ЕАТ»';
+        kicker.className = 'stop-kicker';
+        kicker.textContent = '● Зупинку не визначено';
+        title.textContent = 'Оберіть зупинку вручну';
       }
 
       if (liveState.updatedAt) {
@@ -1499,7 +1843,11 @@
       }
 
       if (!liveState.arrivals.length) {
-        list.innerHTML = '<div class="board-empty">Наразі немає прогнозу прибуття для цієї зупинки (або транспорт уже зійшов із лінії).</div>';
+        list.innerHTML = `
+          <div class="board-empty">
+            <span>${liveState.stop ? 'Наразі немає активного транспорту в дорозі до цієї зупинки.' : 'Поблизу немає зупинок КП «ЕАТ» — скористайтеся ручним пошуком.'}</span>
+            <button type="button" class="manual-prompt-btn" onclick="focusStopSearch()">Обрати іншу зупинку</button>
+          </div>`;
         return;
       }
 
@@ -1738,11 +2086,11 @@
             <span class="r-stop">КП «ЕАТ»</span>
           </span>`;
       } else if (liveState.stop) {
+        const dPart = liveState.stop.dist != null ? `<span class="r-sep">·</span><span class="r-dist">${liveState.stop.dist} м</span>` : '';
         contextHeader.innerHTML = `
           <span class="route-pill-top">
             <span class="r-stop">${escapeHtml(liveState.stop.name)}</span>
-            <span class="r-sep">·</span>
-            <span class="r-dist">${liveState.stop.dist} м</span>
+            ${dPart}
           </span>`;
       } else {
         contextHeader.innerHTML = '<span class="screen-label">Бортовий номер</span>';
@@ -1901,9 +2249,21 @@
       setTimeout(() => { renderRecent(); updateActiveTicketBar(); }, 150);
     });
 
+    document.addEventListener('click', e => {
+      const wrap = document.querySelector('.stop-search-wrap');
+      const res = document.getElementById('stopResults');
+      if (wrap && res && !wrap.contains(e.target) && !res.contains(e.target)) {
+        res.classList.remove('open');
+      }
+    });
+
     window.addEventListener('storage', updateActiveTicketBar);
 
     window.addEventListener('keydown', e => {
+      if (document.activeElement && document.activeElement.id === 'stopSearchInput') {
+        if (e.key === 'Escape') document.getElementById('stopResults').classList.remove('open');
+        return;
+      }
       if (document.getElementById('workerModal').classList.contains('open')) {
         if (e.key === 'Escape') closeWorkerModal();
         if (e.key === 'Enter') saveWorkerUrl();
@@ -1941,7 +2301,7 @@
     });
 
     window.addEventListener('paste', e => {
-      if (document.getElementById('workerModal').classList.contains('open')) return;
+      if (document.activeElement && (document.activeElement.id === 'stopSearchInput' || document.activeElement.id === 'workerUrlInput')) return;
       const pasted = (e.clipboardData || window.clipboardData)?.getData('text');
       if (pasted) { e.preventDefault(); applyRawString(pasted); }
     });

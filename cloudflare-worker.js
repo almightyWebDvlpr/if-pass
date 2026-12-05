@@ -1,7 +1,12 @@
 /**
- * Cloudflare Worker v4: Живий GPS-радар бортів + Табло прибуття на зупинку (t=3)
+ * Cloudflare Worker v5: Живий GPS-радар бортів + Табло зупинки (t=3) + Ручний пошук зупинок
  * Працює поверх офіційного фіду city.dozor.tech (місто: iv-frankivsk).
  * КП «Електроавтотранс» (Івано-Франківськ).
+ *
+ * Ендпоінти:
+ *  - ?lat=48.9226&lon=24.7111[&r=550]  -> живі машини поруч + найближча зупинка + табло
+ *  - ?action=stops[&q=цум][&lat=...&lon=...] -> пошук зупинок КП «ЕАТ» за назвою
+ *  - ?stopId=12345                     -> табло прибуття та машини для обраної вручну зупинки
  */
 
 const CITY_SLUG = 'iv-frankivsk';
@@ -56,6 +61,14 @@ function cleanRouteTitle(nmField) {
     raw = nmField;
   }
   return raw.replace(/^\.?№\s*[ТTАA]?\d+\s*/i, '').trim();
+}
+
+function normText(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/['’`"«».,\-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 async function ensureCookie(forceRefresh = false) {
@@ -138,10 +151,10 @@ async function getMunicipalCatalog() {
       const sLon = z.ctr?.lng ?? z.pt?.lng;
       if (typeof sLat !== 'number' || typeof sLon !== 'number') continue;
       const sName = Array.isArray(z.nm) ? (z.nm[1] || z.nm[0] || '') : String(z.nm || '');
-      routeStops.push({ lat: sLat, lon: sLon });
+      routeStops.push({ id: z.id, lat: sLat, lon: sLon });
 
       if (!stopsMap.has(z.id)) {
-        stopsMap.set(z.id, { id: z.id, name: sName, lat: sLat, lon: sLon, routes: [] });
+        stopsMap.set(z.id, { id: z.id, name: sName.trim(), norm: normText(sName), lat: sLat, lon: sLon, routes: [] });
       }
       const st = stopsMap.get(z.id);
       const rKey = `${type}:${ref}`;
@@ -153,9 +166,37 @@ async function getMunicipalCatalog() {
     routes.set(r.id, { id: r.id, ref, type, title, stops: routeStops });
   }
 
+  // Групуємо зупинки з однаковою назвою для зручного пошуку (об'єднуємо обидва боки вулиці)
+  const groupedByName = new Map();
+  for (const st of stopsMap.values()) {
+    if (!st.name) continue;
+    const key = st.norm;
+    if (!groupedByName.has(key)) {
+      groupedByName.set(key, {
+        id: st.id,
+        ids: [st.id],
+        name: st.name,
+        norm: st.norm,
+        lat: st.lat,
+        lon: st.lon,
+        routes: [...st.routes]
+      });
+    } else {
+      const grp = groupedByName.get(key);
+      grp.ids.push(st.id);
+      for (const rt of st.routes) {
+        if (!grp.routes.some(x => x.key === rt.key)) {
+          grp.routes.push(rt);
+        }
+      }
+    }
+  }
+
   cachedCatalog = {
     routes,
     stops: Array.from(stopsMap.values()),
+    stopsById: stopsMap,
+    groupedStops: Array.from(groupedByName.values()),
     allIds: Array.from(routes.keys())
   };
   catalogExp = Date.now() + 30 * 60 * 1000;
@@ -214,45 +255,126 @@ export default {
 
     try {
       const url = new URL(request.url);
-      const lat = parseFloat(url.searchParams.get('lat'));
-      const lon = parseFloat(url.searchParams.get('lon'));
-      const radius = Math.min(1500, Math.max(80, parseInt(url.searchParams.get('r') || '550', 10)));
-      const userHdg = parseFloat(url.searchParams.get('hdg'));
-      const userSpd = parseFloat(url.searchParams.get('spd'));
+      const action = url.searchParams.get('action') || '';
+      const stopIdParam = url.searchParams.get('stopId');
+      const latParam = parseFloat(url.searchParams.get('lat'));
+      const lonParam = parseFloat(url.searchParams.get('lon'));
+
+      const catalog = await getMunicipalCatalog();
+
+      // РЕЖИМ A: Пошук зупинок вручну (?action=stops&q=...)
+      if (action === 'stops') {
+        const q = normText(url.searchParams.get('q') || '');
+        const hasCoords = Number.isFinite(latParam) && Number.isFinite(lonParam);
+        let matches = catalog.groupedStops;
+
+        if (q) {
+          const tokens = q.split(' ').filter(Boolean);
+          matches = matches
+            .filter(st => tokens.every(t => st.norm.includes(t)))
+            .sort((a, b) => {
+              const aStarts = a.norm.startsWith(q) ? 0 : 1;
+              const bStarts = b.norm.startsWith(q) ? 0 : 1;
+              if (aStarts !== bStarts) return aStarts - bStarts;
+              return b.routes.length - a.routes.length;
+            });
+        } else if (hasCoords) {
+          matches = [...matches].sort(
+            (a, b) => haversineMeters(latParam, lonParam, a.lat, a.lon) - haversineMeters(latParam, lonParam, b.lat, b.lon)
+          );
+        } else {
+          // Без пошуку і без GPS — найпопулярніші вузлові зупинки (найбільше маршрутів)
+          matches = [...matches].sort((a, b) => b.routes.length - a.routes.length);
+        }
+
+        const out = matches.slice(0, 18).map(st => ({
+          id: st.id,
+          name: st.name,
+          dist: hasCoords ? haversineMeters(latParam, lonParam, st.lat, st.lon) : null,
+          routes: st.routes
+            .slice()
+            .sort((a, b) => (a.type === b.type ? Number(a.ref) - Number(b.ref) : a.type === 'trolleybus' ? -1 : 1))
+            .map(r => ({ type: r.type, ref: r.ref }))
+        }));
+
+        return new Response(JSON.stringify({ ok: true, stops: out }), { headers: CORS_HEADERS });
+      }
+
+      // РЕЖИМ B: Ручний вибір зупинки (?stopId=...) або GPS (?lat=...&lon=...)
+      let lat = latParam;
+      let lon = lonParam;
+      let manualStop = null;
+
+      if (stopIdParam) {
+        const sid = parseInt(stopIdParam, 10);
+        const found = catalog.stopsById.get(sid);
+        if (!found) {
+          return new Response(JSON.stringify({ ok: false, error: 'Зупинку не знайдено' }), {
+            status: 404,
+            headers: CORS_HEADERS
+          });
+        }
+        manualStop = found;
+        lat = found.lat;
+        lon = found.lon;
+      }
 
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-        return new Response(JSON.stringify({ ok: false, error: 'Передайте параметри ?lat=48.9226&lon=24.7111' }), {
+        return new Response(JSON.stringify({ ok: false, error: 'Передайте ?lat=...&lon=... або ?stopId=... або ?action=stops' }), {
           status: 400,
           headers: CORS_HEADERS
         });
       }
 
-      const catalog = await getMunicipalCatalog();
+      const radius = Math.min(1500, Math.max(80, parseInt(url.searchParams.get('r') || '550', 10)));
+      const userHdg = parseFloat(url.searchParams.get('hdg'));
+      const userSpd = parseFloat(url.searchParams.get('spd'));
       const cookie = await ensureCookie(false);
 
-      // 1. Знаходимо найближчу зупинку КП «ЕАТ» та сусідню з тією ж назвою (інший бік вулиці)
-      const stopsWithDist = catalog.stops
-        .map(st => ({ ...st, dist: haversineMeters(lat, lon, st.lat, st.lon) }))
-        .sort((a, b) => a.dist - b.dist);
-
-      const nearestStop = stopsWithDist[0] || null;
+      let nearestStop = null;
       const stopIdsForBoard = [];
-      if (nearestStop && nearestStop.dist <= 450) {
-        stopIdsForBoard.push(nearestStop.id);
-        for (const s of stopsWithDist.slice(1, 5)) {
-          if (s.dist <= nearestStop.dist + 55 && s.name === nearestStop.name) {
-            stopIdsForBoard.push(s.id);
+      let candidateIds = [];
+
+      if (manualStop) {
+        const grp = catalog.groupedStops.find(g => g.norm === manualStop.norm);
+        const ids = grp ? grp.ids : [manualStop.id];
+        stopIdsForBoard.push(...ids);
+        nearestStop = {
+          id: manualStop.id,
+          name: manualStop.name,
+          dist: (Number.isFinite(latParam) && Number.isFinite(lonParam))
+            ? haversineMeters(latParam, lonParam, manualStop.lat, manualStop.lon)
+            : null,
+          manual: true
+        };
+        const routeSet = new Set();
+        for (const rt of (grp ? grp.routes : manualStop.routes)) {
+          routeSet.add(rt.id);
+        }
+        candidateIds = Array.from(routeSet);
+      } else {
+        const stopsWithDist = catalog.stops
+          .map(st => ({ ...st, dist: haversineMeters(lat, lon, st.lat, st.lon) }))
+          .sort((a, b) => a.dist - b.dist);
+
+        const topStop = stopsWithDist[0] || null;
+        if (topStop && topStop.dist <= 450) {
+          nearestStop = { id: topStop.id, name: topStop.name, dist: topStop.dist, manual: false };
+          stopIdsForBoard.push(topStop.id);
+          for (const s of stopsWithDist.slice(1, 5)) {
+            if (s.dist <= topStop.dist + 55 && s.norm === topStop.norm) {
+              stopIdsForBoard.push(s.id);
+            }
+          }
+        }
+
+        for (const [id, rt] of catalog.routes.entries()) {
+          if (rt.stops.some(s => haversineMeters(lat, lon, s.lat, s.lon) <= 650)) {
+            candidateIds.push(id);
           }
         }
       }
 
-      // 2. Маршрути, що проходять у радіусі 650 м
-      let candidateIds = [];
-      for (const [id, rt] of catalog.routes.entries()) {
-        if (rt.stops.some(s => haversineMeters(lat, lon, s.lat, s.lon) <= 650)) {
-          candidateIds.push(id);
-        }
-      }
       if (!candidateIds.length) candidateIds = catalog.allIds;
 
       const chunks = [];
@@ -260,7 +382,6 @@ export default {
         chunks.push(candidateIds.slice(i, i + 5));
       }
 
-      // 3. Паралельно опитуємо живі машини (t=2) та табло прибуття на зупинку (t=3)
       const [batchResults, rawArrivals] = await Promise.all([
         Promise.all(chunks.map(ch => fetchDevicesBatch(cookie, ch))),
         fetchStopArrivals(cookie, stopIdsForBoard)
@@ -307,7 +428,7 @@ export default {
             if (dist > radius) continue;
 
             let rankDist = dist;
-            if (Number.isFinite(userHdg) && userSpd > 2.2 && vObj.azi !== null) {
+            if (!manualStop && Number.isFinite(userHdg) && userSpd > 2.2 && vObj.azi !== null) {
               if (angleDiff(userHdg, vObj.azi) > 110) rankDist += 120;
             }
             vehicles.push({ ...vObj, rankDist });
@@ -317,7 +438,6 @@ export default {
 
       vehicles.sort((a, b) => a.rankDist - b.rankDist);
 
-      // 4. Формуємо табло прибуття (t=3) із прив'язкою бортового номера
       const arrivals = [];
       const seenArr = new Set();
 
@@ -346,7 +466,6 @@ export default {
 
       arrivals.sort((a, b) => a.eta - b.eta);
 
-      // Резервний розрахунок ETA з живих машин поруч, якщо t=3 повернув порожній список
       if (!arrivals.length && vehicles.length) {
         for (const v of vehicles.slice(0, 6)) {
           arrivals.push({
@@ -364,11 +483,9 @@ export default {
         ok: true,
         city: CITY_SLUG,
         checkedRoutes: candidateIds.length,
-        stop: nearestStop && nearestStop.dist <= 450
-          ? { id: nearestStop.id, name: nearestStop.name, dist: nearestStop.dist }
-          : null,
+        stop: nearestStop,
         vehicles: vehicles.slice(0, 8),
-        arrivals: arrivals.slice(0, 10)
+        arrivals: arrivals.slice(0, 12)
       }), { headers: CORS_HEADERS });
     } catch (err) {
       return new Response(JSON.stringify({ ok: false, error: String(err.message || err) }), {
