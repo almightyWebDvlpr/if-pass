@@ -21,6 +21,10 @@
       background-color: #dcf1fb;
       color: #1f2328;
       font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      transition: filter 0.25s ease;
+    }
+    body.quiet-dim {
+      filter: brightness(0.76) contrast(0.96);
     }
     body {
       display: flex;
@@ -62,6 +66,7 @@
       background: #e3fbe9;
       padding: 8px 16px;
       border-radius: 10px;
+      cursor: pointer;
     }
     .status-badge svg {
       width: 15px;
@@ -157,7 +162,7 @@
     <h1>Разовий QR-квиток</h1>
     <div class="ticket-id" id="ticketNo">—</div>
 
-    <div class="status-badge" id="statusBadge">
+    <div class="status-badge" id="statusBadge" title="Натисніть для режиму тихого контролю (приглушити/повна яскравість)">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <path d="M2.8 8.4L6.3 11.9L13.4 4.5"/>
       </svg>
@@ -227,12 +232,7 @@
     function formatPaidDate(ms) {
       const d = new Date(ms);
       const p = n => String(n).padStart(2, '0');
-      const dd = p(d.getDate());
-      const mm = p(d.getMonth() + 1);
-      const yy = String(d.getFullYear()).slice(-2);
-      const hh = p(d.getHours());
-      const min = p(d.getMinutes());
-      return `${dd}.${mm}.${yy} ${hh}:${min}`;
+      return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${String(d.getFullYear()).slice(-2)} ${p(d.getHours())}:${p(d.getMinutes())}`;
     }
 
     function generateTicketNumber() {
@@ -269,9 +269,7 @@
           rem.copyWithin(0, 1);
           rem[ecLen - 1] = 0;
           if (factor) {
-            for (let j = 0; j < ecLen; j++) {
-              rem[j] ^= gfMul(gen[j + 1], factor);
-            }
+            for (let j = 0; j < ecLen; j++) rem[j] ^= gfMul(gen[j + 1], factor);
           }
         }
         return rem;
@@ -298,9 +296,7 @@
         dataBytes[i] = v;
       }
       const pads = [0xec, 0x11];
-      for (let i = bits.length / 8, p = 0; i < 64; i++, p ^= 1) {
-        dataBytes[i] = pads[p];
-      }
+      for (let i = bits.length / 8, p = 0; i < 64; i++, p ^= 1) dataBytes[i] = pads[p];
 
       const b0 = dataBytes.slice(0, 32);
       const b1 = dataBytes.slice(32, 64);
@@ -351,14 +347,8 @@
         res[i][6] = 1; mat[i][6] = (i % 2 === 0) ? 1 : 0;
       }
 
-      for (let i = 0; i <= 8; i++) {
-        res[8][i] = 1;
-        res[i][8] = 1;
-      }
-      for (let i = N - 8; i < N; i++) {
-        res[8][i] = 1;
-        res[i][8] = 1;
-      }
+      for (let i = 0; i <= 8; i++) { res[8][i] = 1; res[i][8] = 1; }
+      for (let i = N - 8; i < N; i++) { res[8][i] = 1; res[i][8] = 1; }
       mat[N - 8][8] = 1;
 
       let bitIdx = 0;
@@ -389,12 +379,8 @@
         const [r, c] = tlCoords[i];
         mat[r][c] = bit;
       }
-      for (let i = 0; i < 7; i++) {
-        mat[N - 1 - i][8] = (fmt >>> (14 - i)) & 1;
-      }
-      for (let i = 0; i < 8; i++) {
-        mat[8][N - 8 + i] = (fmt >>> (7 - i)) & 1;
-      }
+      for (let i = 0; i < 7; i++) mat[N - 1 - i][8] = (fmt >>> (14 - i)) & 1;
+      for (let i = 0; i < 8; i++) mat[8][N - 8 + i] = (fmt >>> (7 - i)) & 1;
 
       let path = '';
       for (let r = 0; r < N; r++) {
@@ -461,6 +447,11 @@
       const timerEl = document.getElementById('timer');
       const badgeEl = document.getElementById('statusBadge');
       const textEl = document.getElementById('statusText');
+
+      // Непомітний режим «Тихий контроль» по кліку на бейдж «Активний»
+      badgeEl.addEventListener('click', () => {
+        document.body.classList.toggle('quiet-dim');
+      });
 
       function tick() {
         const diff = Math.max(0, Math.round((endAt - Date.now()) / 1000));

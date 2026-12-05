@@ -24,12 +24,13 @@
       --ivory: #f7f5f0;
       --champagne: #d6c7ae;
       --champagne-dim: rgba(214, 199, 174, 0.34);
+      --sky: #7dd3fc;
       --emerald: #6ee7b7;
       --muted: #7e7d86;
       --subtle: #494850;
       --key-bg: rgba(255, 255, 255, 0.025);
       --key-hover: rgba(255, 255, 255, 0.055);
-      --key-active: rgba(214, 199, 174, 0.12);
+      --key-active: rgba(214, 199, 174, 0.14);
       --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -46,7 +47,7 @@
       min-height: 100dvh;
       background-color: var(--bg-void);
       background-image:
-        radial-gradient(65% 45% at 50% 0%, rgba(214, 199, 174, 0.07) 0%, transparent 100%),
+        radial-gradient(65% 45% at 50% 0%, rgba(214, 199, 174, 0.075) 0%, transparent 100%),
         radial-gradient(50% 40% at 50% 100%, rgba(255, 255, 255, 0.025) 0%, transparent 100%);
       color: var(--ivory);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -74,7 +75,7 @@
       width: 100%;
       max-width: 392px;
       border-radius: 32px;
-      padding: clamp(15px, 2.2vh, 20px);
+      padding: clamp(14px, 2vh, 19px);
       background:
         linear-gradient(180deg, var(--chassis-top) 0%, var(--chassis-btm) 100%) padding-box,
         linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0.015) 100%) border-box;
@@ -85,7 +86,7 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.06);
       display: flex;
       flex-direction: column;
-      gap: clamp(10px, 1.5vh, 14px);
+      gap: clamp(10px, 1.4vh, 13px);
       position: relative;
       z-index: 1;
     }
@@ -169,9 +170,7 @@
       border-color: rgba(214, 199, 174, 0.3);
     }
 
-    .icon-pill:active {
-      transform: scale(0.93);
-    }
+    .icon-pill:active { transform: scale(0.93); }
 
     .gps-pill {
       height: 32px;
@@ -192,14 +191,7 @@
       transition: background 0.2s ease, border-color 0.2s ease, transform 0.12s ease, color 0.2s ease;
     }
 
-    .gps-pill:hover {
-      background: rgba(214, 199, 174, 0.14);
-      border-color: rgba(214, 199, 174, 0.45);
-    }
-
-    .gps-pill:active {
-      transform: scale(0.95);
-    }
+    .gps-pill:active { transform: scale(0.95); }
 
     .gps-dot {
       width: 7px;
@@ -226,19 +218,63 @@
       color: var(--ivory);
     }
 
-    .gps-pill.locked .gps-dot {
-      background: var(--emerald);
-    }
-
-    .gps-pill.locked .gps-dot::after {
-      border-color: var(--emerald);
-      animation-duration: 2.4s;
-    }
+    .gps-pill.locked .gps-dot { background: var(--emerald); }
+    .gps-pill.locked .gps-dot::after { border-color: var(--emerald); animation-duration: 2.4s; }
 
     @keyframes radarPulse {
       0% { transform: scale(0.6); opacity: 0.9; }
       100% { transform: scale(2.15); opacity: 0; }
     }
+
+    /* Сегментний перемикач: Оплата / Табло зупинки */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .mode-btn {
+      height: 33px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.2s var(--ease-out);
+    }
+
+    .mode-btn.active {
+      background: rgba(255, 255, 255, 0.075);
+      color: var(--ivory);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .mode-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+    }
+
+    .view-section {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 1.4vh, 13px);
+    }
+
+    .view-section.hidden { display: none; }
 
     a.active-ticket-bar {
       display: none;
@@ -256,13 +292,8 @@
       transition: background 0.18s ease, transform 0.12s ease;
     }
 
-    a.active-ticket-bar.visible {
-      display: flex;
-    }
-
-    a.active-ticket-bar:active {
-      transform: scale(0.985);
-    }
+    a.active-ticket-bar.visible { display: flex; }
+    a.active-ticket-bar:active { transform: scale(0.985); }
 
     .at-left {
       display: flex;
@@ -294,7 +325,7 @@
 
     .pass-screen {
       border-radius: 22px;
-      padding: clamp(15px, 2.2vh, 20px) 16px 13px;
+      padding: clamp(14px, 2vh, 18px) 16px 13px;
       background:
         radial-gradient(90% 90% at 50% 0%, rgba(214, 199, 174, 0.06), transparent 70%),
         linear-gradient(180deg, var(--pass-top) 0%, var(--pass-btm) 100%) padding-box,
@@ -306,7 +337,7 @@
       align-items: center;
       position: relative;
       overflow: hidden;
-      transition: border-color 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out);
+      transition: border-color 0.35s var(--ease-out), background 0.35s var(--ease-out);
     }
 
     .pass-screen.scanning::after {
@@ -330,13 +361,20 @@
         linear-gradient(180deg, rgba(214, 199, 174, 0.36) 0%, rgba(214, 199, 174, 0.06) 100%) border-box;
     }
 
+    .pass-screen.ready.is-trolley {
+      background:
+        radial-gradient(85% 85% at 50% 0%, rgba(125, 211, 252, 0.1), transparent 72%),
+        linear-gradient(180deg, var(--pass-top) 0%, var(--pass-btm) 100%) padding-box,
+        linear-gradient(180deg, rgba(125, 211, 252, 0.36) 0%, rgba(125, 211, 252, 0.06) 100%) border-box;
+    }
+
     .context-header {
-      min-height: 22px;
+      min-height: 24px;
       max-width: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 4px;
+      margin-bottom: 2px;
     }
 
     .screen-label {
@@ -347,47 +385,47 @@
       color: var(--muted);
     }
 
-    .loc-badge {
-      max-width: 100%;
+    .route-pill-top {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 3px 10px;
+      padding: 3px 10px 3px 8px;
       border-radius: 999px;
-      background: rgba(214, 199, 174, 0.11);
-      border: 1px solid rgba(214, 199, 174, 0.28);
-      font-size: 11px;
-      font-weight: 500;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
       color: var(--ivory);
+      font-size: 11.5px;
+      font-weight: 500;
+      max-width: 100%;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .loc-badge strong {
-      color: var(--champagne);
-      font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .loc-dist {
+    .route-pill-top .r-num {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       font-family: 'Space Grotesk', sans-serif;
-      font-size: 10.5px;
       font-weight: 600;
-      color: var(--emerald);
+      color: var(--champagne);
       flex-shrink: 0;
     }
+
+    .route-pill-top.trolley .r-num { color: var(--sky); }
+    .route-pill-top .r-sep { opacity: 0.35; flex-shrink: 0; }
+    .route-pill-top .r-stop { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+    .route-pill-top .r-dist { color: var(--emerald); font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 11px; flex-shrink: 0; }
 
     .readout {
       font-family: 'Space Grotesk', -apple-system, sans-serif;
       font-variant-numeric: tabular-nums;
       font-feature-settings: "tnum" 1;
-      font-size: clamp(46px, 11.2vw, 58px);
+      font-size: clamp(46px, 11.2vw, 56px);
       font-weight: 600;
       line-height: 1.05;
-      letter-spacing: 0.1em;
-      padding-left: 0.1em;
+      letter-spacing: 0.12em;
+      padding-left: 0.12em;
       height: 58px;
       display: flex;
       align-items: center;
@@ -395,20 +433,9 @@
       color: var(--ivory);
     }
 
-    .readout .placeholder {
-      color: rgba(255, 255, 255, 0.08);
-      font-weight: 500;
-    }
-
-    .readout .ghost-zero {
-      color: var(--champagne-dim);
-      transition: color 0.2s var(--ease-out);
-    }
-
-    .readout .digit {
-      display: inline-block;
-      animation: digitIn 0.2s var(--ease-out);
-    }
+    .readout .placeholder { color: rgba(255, 255, 255, 0.08); font-weight: 500; }
+    .readout .ghost-zero { color: var(--champagne-dim); }
+    .readout .digit { display: inline-block; animation: digitIn 0.2s var(--ease-out); }
 
     @keyframes digitIn {
       from { opacity: 0.25; transform: translateY(5px) scale(0.94); }
@@ -416,21 +443,18 @@
     }
 
     .screen-meta {
-      margin-top: 6px;
+      margin-top: 4px;
       font-size: 11.5px;
       font-weight: 500;
-      letter-spacing: 0.01em;
       color: var(--muted);
       min-height: 17px;
       text-align: center;
       transition: color 0.25s ease;
     }
 
-    .pass-screen.ready .screen-meta {
-      color: var(--champagne);
-    }
+    .pass-screen.ready .screen-meta { color: var(--champagne); }
+    .pass-screen.ready.is-trolley .screen-meta { color: var(--sky); }
 
-    /* Живий список автобусів і тролейбусів DozoR поруч */
     .live-panel {
       width: 100%;
       margin-top: 10px;
@@ -441,9 +465,7 @@
       gap: 7px;
     }
 
-    .live-panel.visible {
-      display: flex;
-    }
+    .live-panel.visible { display: flex; }
 
     .live-caption {
       display: flex;
@@ -472,58 +494,46 @@
       padding-bottom: 1px;
     }
 
-    .live-scroll::-webkit-scrollbar {
-      display: none;
-    }
+    .live-scroll::-webkit-scrollbar { display: none; }
 
     .vehicle-chip {
       flex-shrink: 0;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 11px;
+      padding: 5px 9px 5px 6px;
       border-radius: 11px;
       background: rgba(255, 255, 255, 0.032);
       border: 1px solid rgba(255, 255, 255, 0.08);
       color: var(--ivory);
       font-size: 12px;
-      font-weight: 500;
       cursor: pointer;
       transition: all 0.16s ease;
     }
 
-    .vehicle-chip .v-route {
-      font-size: 10.5px;
-      font-weight: 600;
+    .v-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 7px;
+      background: rgba(214, 199, 174, 0.12);
       color: var(--champagne);
-    }
-
-    .vehicle-chip.trolley .v-route {
-      color: #7dd3fc;
-    }
-
-    .vehicle-chip .v-board {
       font-family: 'Space Grotesk', sans-serif;
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-      color: var(--ivory);
-    }
-
-    .vehicle-chip .v-dist {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 10.5px;
-      color: var(--muted);
-    }
-
-    .vehicle-chip.selected {
-      background: rgba(110, 231, 183, 0.12);
-      border-color: rgba(110, 231, 183, 0.48);
-    }
-
-    .vehicle-chip.selected .v-dist {
-      color: var(--emerald);
+      font-size: 11px;
       font-weight: 600;
     }
+
+    .v-tag.trolley,
+    .vehicle-chip.trolley .v-tag {
+      background: rgba(125, 211, 252, 0.12);
+      color: var(--sky);
+    }
+
+    .vehicle-chip .v-board { font-family: 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; font-weight: 600; }
+    .vehicle-chip .v-dist { font-family: 'Space Grotesk', sans-serif; font-size: 10.5px; color: var(--muted); }
+    .vehicle-chip.selected { background: rgba(110, 231, 183, 0.12); border-color: rgba(110, 231, 183, 0.48); }
+    .vehicle-chip.selected .v-dist { color: var(--emerald); font-weight: 600; }
 
     .recent-strip {
       width: 100%;
@@ -535,9 +545,7 @@
       gap: 8px;
     }
 
-    .recent-strip.visible {
-      display: flex;
-    }
+    .recent-strip.visible { display: flex; }
 
     .recent-scroll {
       flex: 1;
@@ -548,37 +556,28 @@
       scrollbar-width: none;
     }
 
-    .recent-scroll::-webkit-scrollbar {
-      display: none;
-    }
+    .recent-scroll::-webkit-scrollbar { display: none; }
 
     .chip {
       flex-shrink: 0;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 5px 10px;
+      gap: 6px;
+      padding: 4px 10px 4px 6px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.075);
       color: var(--ivory);
       font-family: 'Space Grotesk', sans-serif;
       font-variant-numeric: tabular-nums;
       font-size: 12px;
       font-weight: 500;
-      letter-spacing: 0.03em;
       cursor: pointer;
       transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
     }
 
-    .chip:hover {
-      background: rgba(214, 199, 174, 0.1);
-      border-color: rgba(214, 199, 174, 0.3);
-    }
-
-    .chip:active {
-      transform: scale(0.95);
-    }
+    .chip:active { transform: scale(0.95); }
+    .chip .c-time { font-family: 'Inter', sans-serif; font-size: 10px; color: var(--muted); }
 
     .clear-recent {
       flex-shrink: 0;
@@ -591,12 +590,195 @@
       display: grid;
       place-items: center;
       cursor: pointer;
-      transition: color 0.15s ease, background 0.15s ease;
     }
 
-    .clear-recent:hover {
+    /* --- ЕКРАН ТАБЛО ЗУПИНКИ --- */
+    .board-card {
+      border-radius: 22px;
+      padding: 16px;
+      background:
+        radial-gradient(90% 60% at 50% 0%, rgba(110, 231, 183, 0.06), transparent 70%),
+        linear-gradient(180deg, var(--pass-top) 0%, var(--pass-btm) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .stop-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .stop-kicker {
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stop-title {
+      margin-top: 3px;
+      font-size: 15.5px;
+      font-weight: 600;
       color: var(--ivory);
-      background: rgba(255, 255, 255, 0.06);
+      letter-spacing: -0.01em;
+    }
+
+    .stop-sub {
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .refresh-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--champagne);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.3s var(--ease-out);
+    }
+
+    .refresh-btn:active { transform: rotate(180deg) scale(0.92); }
+
+    .arrivals-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 340px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .arrivals-list::-webkit-scrollbar { display: none; }
+
+    .arrival-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.028);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      color: var(--ivory);
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s var(--ease-out);
+    }
+
+    .arrival-row:hover {
+      background: rgba(255, 255, 255, 0.055);
+      border-color: rgba(214, 199, 174, 0.24);
+    }
+
+    .arrival-row:active { transform: scale(0.985); }
+
+    .arr-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .arr-badge {
+      min-width: 48px;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 10px;
+      background: rgba(214, 199, 174, 0.13);
+      color: var(--champagne);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .arr-badge.trolley { background: rgba(125, 211, 252, 0.13); color: var(--sky); }
+
+    .arr-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .arr-dir {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ivory);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .arr-meta {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    .arr-eta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      flex-shrink: 0;
+    }
+
+    .eta-val {
+      font-family: 'Space Grotesk', sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ivory);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .eta-val.soon { color: var(--emerald); }
+
+    .eta-live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+      animation: radarPulse 1.4s ease-out infinite;
+    }
+
+    .eta-hint { font-size: 10px; color: var(--muted); }
+
+    .board-empty {
+      padding: 26px 12px;
+      text-align: center;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .board-foot-note {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
     }
 
     .keypad {
@@ -606,14 +788,14 @@
     }
 
     .key {
-      height: clamp(44px, 5.8vh, 52px);
+      height: clamp(42px, 5.5vh, 50px);
       border-radius: 15px;
       border: 1px solid rgba(255, 255, 255, 0.045);
       background: var(--key-bg);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
       color: var(--ivory);
       font-family: 'Space Grotesk', sans-serif;
-      font-size: 21px;
+      font-size: 20px;
       font-weight: 500;
       display: flex;
       align-items: center;
@@ -622,13 +804,7 @@
       transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s var(--ease-out);
     }
 
-    .key:hover {
-      background: var(--key-hover);
-      border-color: rgba(255, 255, 255, 0.09);
-    }
-
-    .key:active,
-    .key.pressed {
+    .key:active, .key.pressed {
       transform: scale(0.95);
       background: var(--key-active);
       border-color: rgba(214, 199, 174, 0.28);
@@ -646,25 +822,10 @@
       text-transform: uppercase;
     }
 
-    .key.aux:hover {
-      background: rgba(255, 255, 255, 0.035);
-      color: var(--ivory);
-    }
-
-    .key.aux:active,
-    .key.aux.pressed {
-      background: rgba(255, 255, 255, 0.07);
-      transform: scale(0.94);
-    }
-
-    .actions {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
+    .actions { display: flex; flex-direction: column; gap: 7px; }
 
     a.cta {
-      height: 52px;
+      height: 50px;
       border-radius: 17px;
       padding: 0 10px 0 18px;
       display: flex;
@@ -676,22 +837,12 @@
         linear-gradient(180deg, #ffffff 0%, #b8ae9e 100%) border-box;
       border: 1px solid transparent;
       color: #09090b;
-      box-shadow:
-        0 14px 32px -8px rgba(214, 199, 174, 0.24),
-        inset 0 1px 0 #ffffff;
+      box-shadow: 0 14px 32px -8px rgba(214, 199, 174, 0.24), inset 0 1px 0 #ffffff;
       cursor: pointer;
-      transition: transform 0.18s var(--ease-out), opacity 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+      transition: transform 0.18s var(--ease-out), opacity 0.22s ease, background 0.22s ease;
     }
 
-    a.cta:hover {
-      box-shadow:
-        0 18px 38px -8px rgba(214, 199, 174, 0.34),
-        inset 0 1px 0 #ffffff;
-    }
-
-    a.cta:active {
-      transform: scale(0.985);
-    }
+    a.cta:active { transform: scale(0.985); }
 
     a.cta.disabled {
       background: rgba(255, 255, 255, 0.028);
@@ -704,41 +855,30 @@
       padding: 0 20px;
     }
 
-    .cta-label {
-      font-size: 14.5px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-    }
+    .cta-label { font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
 
     .cta-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      height: 34px;
-      padding: 0 12px;
-      border-radius: 11px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 10px;
       background: #0c0c0f;
       color: var(--ivory);
       font-family: 'Space Grotesk', sans-serif;
       font-variant-numeric: tabular-nums;
       font-size: 13px;
       font-weight: 600;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
     }
 
-    .cta-badge svg {
-      width: 13px;
-      height: 13px;
-      color: var(--champagne);
-      transition: transform 0.2s var(--ease-out);
-    }
-
-    a.cta:not(.disabled):hover .cta-badge svg {
-      transform: translate(1.5px, -1.5px);
-    }
+    .cta-badge .b-route { display: inline-flex; align-items: center; gap: 3px; color: var(--champagne); }
+    .cta-badge .b-route.trolley { color: var(--sky); }
+    .cta-badge svg.arr { width: 13px; height: 13px; color: var(--champagne); }
 
     a.ticket-btn {
-      height: 44px;
+      height: 42px;
       border-radius: 14px;
       border: 1px solid rgba(214, 199, 174, 0.22);
       background: rgba(214, 199, 174, 0.06);
@@ -746,39 +886,26 @@
       font-family: 'Inter', sans-serif;
       font-size: 13px;
       font-weight: 500;
-      letter-spacing: -0.01em;
       text-decoration: none;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
       cursor: pointer;
-      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease, opacity 0.2s ease;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
     }
 
-    a.ticket-btn svg {
-      color: var(--champagne);
-    }
-
-    a.ticket-btn:hover:not(.disabled) {
-      background: rgba(214, 199, 174, 0.12);
-      border-color: rgba(214, 199, 174, 0.38);
-    }
-
-    a.ticket-btn:active:not(.disabled) {
-      transform: scale(0.985);
-    }
-
+    a.ticket-btn svg { color: var(--champagne); }
+    a.ticket-btn:active:not(.disabled) { transform: scale(0.985); }
     a.ticket-btn.disabled {
       opacity: 0.32;
       border-color: rgba(255, 255, 255, 0.06);
       background: rgba(255, 255, 255, 0.02);
       color: var(--muted);
       pointer-events: none;
-      cursor: default;
     }
 
-    /* Модальні вікна (сканер наліпки + прив'язка Worker URL) */
+    /* Модальні вікна */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -792,9 +919,7 @@
       padding: 18px;
     }
 
-    .modal-backdrop.open {
-      display: flex;
-    }
+    .modal-backdrop.open { display: flex; }
 
     .modal-box {
       width: 100%;
@@ -809,18 +934,8 @@
       text-align: center;
     }
 
-    .modal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .modal-title {
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--ivory);
-    }
-
+    .modal-head { display: flex; align-items: center; justify-content: space-between; }
+    .modal-title { font-size: 14px; font-weight: 600; color: var(--ivory); }
     .modal-close {
       width: 30px;
       height: 30px;
@@ -845,11 +960,7 @@
       place-items: center;
     }
 
-    .video-frame video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
+    .video-frame video { width: 100%; height: 100%; object-fit: cover; }
 
     .reticle {
       position: absolute;
@@ -861,12 +972,7 @@
       pointer-events: none;
     }
 
-    .modal-hint {
-      font-size: 12px;
-      line-height: 1.45;
-      color: var(--muted);
-      text-align: left;
-    }
+    .modal-hint { font-size: 12px; line-height: 1.45; color: var(--muted); text-align: left; }
 
     .url-input {
       width: 100%;
@@ -883,9 +989,7 @@
       -webkit-user-select: text;
     }
 
-    .url-input:focus {
-      border-color: var(--champagne);
-    }
+    .url-input:focus { border-color: var(--champagne); }
 
     .save-worker-btn {
       height: 44px;
@@ -930,6 +1034,14 @@
       </div>
     </header>
 
+    <nav class="mode-switch" aria-label="Режим додатку">
+      <button type="button" class="mode-btn active" id="tabPay" onclick="switchMode('pay')">Оплата проїзду</button>
+      <button type="button" class="mode-btn" id="tabBoard" onclick="switchMode('board')">
+        <span class="mode-dot"></span>
+        Табло зупинки
+      </button>
+    </nav>
+
     <a id="activeTicketBar" class="active-ticket-bar" target="_blank" rel="noopener">
       <div class="at-left">
         <span class="at-pulse"></span>
@@ -938,72 +1050,98 @@
       <span class="at-timer"><span id="atTimer">59:59</span> ↗</span>
     </a>
 
-    <section class="pass-screen" id="passScreen">
-      <div class="context-header" id="contextHeader">
-        <span class="screen-label">Бортовий номер</span>
-      </div>
-
-      <div class="readout" id="readout" aria-live="polite">
-        <span class="placeholder">0000</span>
-      </div>
-
-      <div class="screen-meta" id="metaText">Введіть 3–4 цифри або натисніть «GPS · Авто»</div>
-
-      <!-- Живий радар реальних бортів DozoR поруч -->
-      <div class="live-panel" id="livePanel">
-        <div class="live-caption">
-          <span id="liveCaptionTitle">Транспорт КП «ЕАТ» поруч</span>
-          <span class="live-tag">● DozoR Live</span>
+    <!-- РЕЖИМ 1: ОПЛАТА -->
+    <div class="view-section" id="viewPay">
+      <section class="pass-screen" id="passScreen">
+        <div class="context-header" id="contextHeader">
+          <span class="screen-label">Бортовий номер</span>
         </div>
-        <div class="live-scroll" id="liveVehiclesList"></div>
-      </div>
 
-      <div class="recent-strip" id="recentStrip">
-        <div class="recent-scroll" id="recentChips"></div>
-        <button type="button" class="clear-recent" onclick="clearRecent()" title="Очистити історію" aria-label="Очистити історію">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="M18 6L6 18M6 6l12 12"/>
+        <div class="readout" id="readout" aria-live="polite">
+          <span class="placeholder">0000</span>
+        </div>
+
+        <div class="screen-meta" id="metaText">Введіть 3–4 цифри або натисніть «GPS · Авто»</div>
+
+        <div class="live-panel" id="livePanel">
+          <div class="live-caption">
+            <span id="liveCaptionTitle">Транспорт КП «ЕАТ» поруч</span>
+            <span class="live-tag">● DozoR Live</span>
+          </div>
+          <div class="live-scroll" id="liveVehiclesList"></div>
+        </div>
+
+        <div class="recent-strip" id="recentStrip">
+          <div class="recent-scroll" id="recentChips"></div>
+          <button type="button" class="clear-recent" onclick="clearRecent()" title="Очистити історію" aria-label="Очистити історію">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6L6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <section class="keypad" aria-label="Набір номера борту">
+        <button type="button" class="key" data-digit="1" onclick="pressDigit('1')">1</button>
+        <button type="button" class="key" data-digit="2" onclick="pressDigit('2')">2</button>
+        <button type="button" class="key" data-digit="3" onclick="pressDigit('3')">3</button>
+        <button type="button" class="key" data-digit="4" onclick="pressDigit('4')">4</button>
+        <button type="button" class="key" data-digit="5" onclick="pressDigit('5')">5</button>
+        <button type="button" class="key" data-digit="6" onclick="pressDigit('6')">6</button>
+        <button type="button" class="key" data-digit="7" onclick="pressDigit('7')">7</button>
+        <button type="button" class="key" data-digit="8" onclick="pressDigit('8')">8</button>
+        <button type="button" class="key" data-digit="9" onclick="pressDigit('9')">9</button>
+        <button type="button" class="key aux" id="auxBtn" onclick="handleAux()">Вст.</button>
+        <button type="button" class="key" data-digit="0" onclick="pressDigit('0')">0</button>
+        <button type="button" class="key aux" id="backBtn" onclick="pressBackspace()" aria-label="Стерти останню цифру">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/>
+            <path d="M18 9l-6 6M12 9l6 6"/>
           </svg>
         </button>
+      </section>
+
+      <div class="actions">
+        <a id="payBtn" class="cta disabled" target="_blank" rel="noopener noreferrer" aria-disabled="true">
+          <span class="cta-label">Очікування номера</span>
+        </a>
+
+        <a id="ticketBtn" class="ticket-btn disabled" target="_blank" rel="noopener" aria-disabled="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+            <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+          </svg>
+          <span id="ticketBtnLabel">Згенерувати QR-квиток</span>
+        </a>
       </div>
-    </section>
+    </div>
 
-    <section class="keypad" aria-label="Набір номера борту">
-      <button type="button" class="key" data-digit="1" onclick="pressDigit('1')">1</button>
-      <button type="button" class="key" data-digit="2" onclick="pressDigit('2')">2</button>
-      <button type="button" class="key" data-digit="3" onclick="pressDigit('3')">3</button>
-      <button type="button" class="key" data-digit="4" onclick="pressDigit('4')">4</button>
-      <button type="button" class="key" data-digit="5" onclick="pressDigit('5')">5</button>
-      <button type="button" class="key" data-digit="6" onclick="pressDigit('6')">6</button>
-      <button type="button" class="key" data-digit="7" onclick="pressDigit('7')">7</button>
-      <button type="button" class="key" data-digit="8" onclick="pressDigit('8')">8</button>
-      <button type="button" class="key" data-digit="9" onclick="pressDigit('9')">9</button>
-      <button type="button" class="key aux" id="auxBtn" onclick="handleAux()">Вст.</button>
-      <button type="button" class="key" data-digit="0" onclick="pressDigit('0')">0</button>
-      <button type="button" class="key aux" id="backBtn" onclick="pressBackspace()" aria-label="Стерти останню цифру">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/>
-          <path d="M18 9l-6 6M12 9l6 6"/>
-        </svg>
-      </button>
-    </section>
+    <!-- РЕЖИМ 2: ТАБЛО ЗУПИНКИ -->
+    <div class="view-section hidden" id="viewBoard">
+      <section class="board-card">
+        <div class="stop-header">
+          <div>
+            <span class="stop-kicker" id="boardKicker">● DozoR Live</span>
+            <div class="stop-title" id="boardStopName">Визначення зупинки…</div>
+            <div class="stop-sub" id="boardUpdated">Натисніть оновлення або «GPS · Авто»</div>
+          </div>
+          <button type="button" class="refresh-btn" onclick="triggerGpsScan()" title="Оновити табло" aria-label="Оновити табло">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <path d="M21 3v6h-6"/>
+            </svg>
+          </button>
+        </div>
 
-    <div class="actions">
-      <a id="payBtn" class="cta disabled" target="_blank" rel="noopener noreferrer" aria-disabled="true">
-        <span class="cta-label">Очікування номера</span>
-      </a>
+        <div class="arrivals-list" id="arrivalsList">
+          <div class="board-empty">Натисніть «GPS · Авто» вгорі, щоб завантажити табло прибуття для вашої зупинки.</div>
+        </div>
 
-      <a id="ticketBtn" class="ticket-btn disabled" target="_blank" rel="noopener" aria-disabled="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
-          <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
-        </svg>
-        <span id="ticketBtnLabel">Згенерувати QR-квиток</span>
-      </a>
+        <div class="board-foot-note">Натисніть на рейс із бортом, щоб одразу перейти до оплати</div>
+      </section>
     </div>
   </main>
 
-  <!-- Вбудований сканер наліпки салону -->
   <div class="modal-backdrop" id="scannerModal" role="dialog" aria-modal="true" aria-label="QR-сканер борту">
     <div class="modal-box">
       <div class="modal-head">
@@ -1020,7 +1158,6 @@
     </div>
   </div>
 
-  <!-- Одноразова прив'язка адреси вашого Cloudflare Worker -->
   <div class="modal-backdrop" id="workerModal" role="dialog" aria-modal="true" aria-label="Налаштування DozoR GPS">
     <div class="modal-box">
       <div class="modal-head">
@@ -1028,25 +1165,24 @@
         <button type="button" class="modal-close" onclick="closeWorkerModal()" aria-label="Закрити">✕</button>
       </div>
       <div class="modal-hint">
-        Вставте URL вашого безкоштовного Cloudflare Worker з файлу <code>cloudflare-worker.js</code> (або пропишіть його один раз у змінну <code>DEFAULT_DOZOR_WORKER_URL</code> в <code>index.html</code> для всіх пристроїв):
+        Адреса вашого Cloudflare Worker (<code>cloudflare-worker.js</code>):
       </div>
       <input
         type="url"
         id="workerUrlInput"
         class="url-input"
-        placeholder="https://if-dozor-gps.ВАШ-НІК.workers.dev"
+        placeholder="https://if-dozor-gps.my-services-sk.workers.dev"
         autocomplete="off"
       />
-      <button type="button" class="save-worker-btn" onclick="saveWorkerUrl()">Зберегти та знайти транспорт</button>
+      <button type="button" class="save-worker-btn" onclick="saveWorkerUrl()">Зберегти та оновити</button>
     </div>
   </div>
 
   <script>
-    // Впишіть сюди ваш URL після деплою cloudflare-worker.js, щоб GPS працював на всіх телефонах без налаштувань:
     const DEFAULT_DOZOR_WORKER_URL = 'https://if-dozor-gps.my-services-sk.workers.dev';
 
     const MERCHANT_ID = '140488';
-    const RECENT_KEY = 'if_portmone_recent_v2';
+    const RECENT_KEY = 'if_portmone_recent_v4';
     const WORKER_URL_KEY = 'if_dozor_worker_url_v1';
     const ACTIVE_TICKET_KEY = 'if_active_ticket_v2';
     const QR_MAP_KEY = 'if_qr_code_map_v1';
@@ -1058,22 +1194,54 @@
       'pay.mbnk.biz/gyGCssAGdByX': '2871'
     };
 
-    const ARROW_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg>`;
+    const ICON_TROLLEY = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3l2 4M16 3l-2 4"/><rect x="5" y="7" width="14" height="12" rx="2.5"/><path d="M5 13h14M8.5 16h.01M15.5 16h.01"/></svg>`;
+    const ICON_BUS = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="15" rx="3"/><path d="M4 11h16M8 15h.01M16 15h.01"/></svg>`;
+    const ARROW_SVG = `<svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg>`;
 
     let digits = '';
+    let activeMode = 'pay';
     let liveState = {
       scanning: false,
-      stop: null,         // { name, dist }
-      vehicles: [],       // [{ board, plate, route, type, title, dist }]
-      selectedIdx: -1
+      stop: null,
+      vehicles: [],
+      arrivals: [],
+      selectedVehicle: null,
+      updatedAt: null
     };
     let scannerStream = null;
     let scannerRaf = null;
+
+    function typeIcon(type) {
+      return (type === 'trolleybus' || type === 'trolley') ? ICON_TROLLEY : ICON_BUS;
+    }
+
+    function isTrolleyType(type) {
+      return type === 'trolleybus' || type === 'trolley';
+    }
 
     function vibrate(ms = 8) {
       if (navigator.vibrate) {
         try { navigator.vibrate(ms); } catch {}
       }
+    }
+
+    function clickTone() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(210, ctx.currentTime + 0.024);
+        gain.gain.setValueAtTime(0.022, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.024);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.028);
+      } catch {}
     }
 
     function escapeHtml(str) {
@@ -1110,19 +1278,30 @@
     function saveWorkerUrl() {
       const raw = document.getElementById('workerUrlInput').value.trim().replace(/\/+$/, '');
       if (!raw.startsWith('https://') && !raw.startsWith('http://')) return;
-      try {
-        localStorage.setItem(WORKER_URL_KEY, raw);
-      } catch {}
+      try { localStorage.setItem(WORKER_URL_KEY, raw); } catch {}
       closeWorkerModal();
       triggerGpsScan();
+    }
+
+    function switchMode(mode) {
+      vibrate(6);
+      activeMode = mode;
+      const isBoard = mode === 'board';
+      document.getElementById('tabPay').classList.toggle('active', !isBoard);
+      document.getElementById('tabBoard').classList.toggle('active', isBoard);
+      document.getElementById('viewPay').classList.toggle('hidden', isBoard);
+      document.getElementById('viewBoard').classList.toggle('hidden', !isBoard);
+      if (isBoard && !liveState.updatedAt && !liveState.scanning) {
+        triggerGpsScan();
+      } else if (isBoard) {
+        renderStopBoard();
+      }
     }
 
     function normalizeBoard(raw) {
       if (!raw) return '';
       const clean = String(raw).replace(/\D+/g, '');
-      if (clean.length < MIN_LEN || clean.length > MAX_LEN || /^0+$/.test(clean)) {
-        return '';
-      }
+      if (clean.length < MIN_LEN || clean.length > MAX_LEN || /^0+$/.test(clean)) return '';
       return clean.length === 3 ? clean.padStart(4, '0') : clean;
     }
 
@@ -1136,10 +1315,22 @@
       return `./ticket.html?b=${encodeURIComponent(normalizedBoard)}&new=1`;
     }
 
-    function saveRecent(normalizedBoard) {
+    function formatShortTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function saveRecent(normalizedBoard, meta = null) {
       try {
         let list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-        list = [normalizedBoard, ...list.filter(x => x !== normalizedBoard)].slice(0, 8);
+        const entry = {
+          board: normalizedBoard,
+          route: meta?.route || '',
+          type: meta?.type || '',
+          ts: Date.now()
+        };
+        list = [entry, ...list.filter(x => (typeof x === 'string' ? x : x.board) !== normalizedBoard)].slice(0, 8);
         localStorage.setItem(RECENT_KEY, JSON.stringify(list));
       } catch {}
     }
@@ -1150,7 +1341,6 @@
       renderRecent();
     }
 
-    // Живе сканування реальних автобусів і тролейбусів КП «ЕАТ» через DozoR Worker
     function triggerGpsScan() {
       if (liveState.scanning) return;
 
@@ -1161,7 +1351,7 @@
       }
 
       if (!navigator.geolocation) {
-        document.getElementById('metaText').textContent = 'Геолокація не підтримується цим браузером';
+        document.getElementById('metaText').textContent = 'Геолокація не підтримується браузером';
         return;
       }
 
@@ -1176,7 +1366,10 @@
       gpsBtn.className = 'gps-pill scanning';
       gpsBtnText.textContent = 'Радар…';
       passScreen.classList.add('scanning');
-      metaText.textContent = 'Шукаємо живий транспорт КП «ЕАТ» поруч…';
+      metaText.textContent = 'Шукаємо транспорт КП «ЕАТ» поруч…';
+      if (activeMode === 'board') {
+        document.getElementById('boardUpdated').textContent = 'Оновлення табло…';
+      }
 
       navigator.geolocation.getCurrentPosition(
         async pos => {
@@ -1195,23 +1388,27 @@
             if (!resp.ok || !data.ok) throw new Error(data.error || 'DozoR error');
 
             liveState.scanning = false;
+            liveState.updatedAt = Date.now();
             passScreen.classList.remove('scanning');
             liveState.stop = data.stop || null;
             liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
+            liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
+
+            renderStopBoard();
 
             if (liveState.vehicles.length > 0) {
               gpsBtn.className = 'gps-pill locked';
               gpsBtnText.textContent = `${liveState.vehicles[0].dist} м`;
-              selectLiveVehicle(0);
+              selectLiveVehicle(liveState.vehicles[0]);
               vibrate(16);
             } else {
-              liveState.selectedIdx = -1;
+              liveState.selectedVehicle = null;
               gpsBtn.className = 'gps-pill';
-              gpsBtnText.textContent = 'GPS · 0';
+              gpsBtnText.textContent = liveState.stop ? `${liveState.stop.dist} м` : 'GPS · 0';
               renderLiveVehicles();
               updateUI(false);
               metaText.textContent = liveState.stop
-                ? `Зупинка «${liveState.stop.name}» — у радіусі 550 м зараз немає машин на лінії`
+                ? `Поруч машин не знайдено · Введіть номер вручну`
                 : 'У радіусі 550 м немає активних машин КП «ЕАТ»';
             }
           } catch {
@@ -1219,7 +1416,10 @@
             passScreen.classList.remove('scanning');
             gpsBtn.className = 'gps-pill';
             gpsBtnText.textContent = 'GPS · Авто';
-            metaText.textContent = 'Не вдалося з’єднатися з DozoR Worker (утримуйте GPS для перевірки URL)';
+            metaText.textContent = 'Не вдалося з’єднатися з DozoR Worker';
+            if (activeMode === 'board') {
+              document.getElementById('arrivalsList').innerHTML = '<div class="board-empty">Помилка з’єднання з сервером DozoR. Спробуйте оновити.</div>';
+            }
           }
         },
         err => {
@@ -1228,20 +1428,21 @@
           gpsBtn.className = 'gps-pill';
           gpsBtnText.textContent = 'GPS · Авто';
           metaText.textContent = err.code === 1
-            ? 'Дозвольте геолокацію для браузера у налаштуваннях телефона'
-            : 'Слабкий сигнал GPS — введіть 3–4 цифри борту';
+            ? 'Дозвольте геолокацію у налаштуваннях браузера'
+            : 'Слабкий сигнал GPS · Введіть номер вручну';
         },
         { enableHighAccuracy: true, timeout: 8500, maximumAge: 5000 }
       );
     }
 
-    function selectLiveVehicle(idx) {
-      const v = liveState.vehicles[idx];
+    function selectLiveVehicle(v) {
       if (!v) return;
       vibrate(8);
-      liveState.selectedIdx = idx;
+      liveState.selectedVehicle = v;
       digits = v.board;
-      document.getElementById('gpsBtnText').textContent = `${v.dist} м`;
+      if (v.dist != null) {
+        document.getElementById('gpsBtnText').textContent = `${v.dist} м`;
+      }
       renderLiveVehicles();
       updateUI(true);
     }
@@ -1259,33 +1460,91 @@
 
       panel.classList.add('visible');
       caption.textContent = liveState.stop
-        ? `${liveState.stop.name} · машини поруч`
+        ? `${liveState.stop.name} · поруч`
         : 'Транспорт КП «ЕАТ» поруч';
 
       list.innerHTML = '';
-      liveState.vehicles.forEach((v, idx) => {
+      liveState.vehicles.forEach(v => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        const isTrolley = v.type === 'trolleybus';
-        const isSel = idx === liveState.selectedIdx;
-        btn.className = `vehicle-chip ${isTrolley ? 'trolley' : 'bus'}${isSel ? ' selected' : ''}`;
+        const trolley = isTrolleyType(v.type);
+        const isSel = liveState.selectedVehicle && liveState.selectedVehicle.board === v.board;
+        btn.className = `vehicle-chip ${trolley ? 'trolley' : 'bus'}${isSel ? ' selected' : ''}`;
         btn.innerHTML = `
-          <span class="v-route">${isTrolley ? 'Тр' : 'Авт'} №${escapeHtml(v.route)}</span>
+          <span class="v-tag">${typeIcon(v.type)}${escapeHtml(v.route)}</span>
           <span class="v-board">${escapeHtml(v.board)}</span>
           <span class="v-dist">${v.dist} м</span>
         `;
-        btn.onclick = () => selectLiveVehicle(idx);
+        btn.onclick = () => selectLiveVehicle(v);
         list.appendChild(btn);
       });
     }
 
-    // Сканер QR-наліпки салону
-    function loadQrMap() {
-      try {
-        return { ...SEED_QR_MAP, ...JSON.parse(localStorage.getItem(QR_MAP_KEY) || '{}') };
-      } catch {
-        return { ...SEED_QR_MAP };
+    function renderStopBoard() {
+      const kicker = document.getElementById('boardKicker');
+      const title = document.getElementById('boardStopName');
+      const updated = document.getElementById('boardUpdated');
+      const list = document.getElementById('arrivalsList');
+
+      if (liveState.stop) {
+        kicker.textContent = `● DozoR Live · ${liveState.stop.dist} м`;
+        title.textContent = liveState.stop.name;
+      } else {
+        kicker.textContent = '● DozoR Live';
+        title.textContent = 'Найближча зупинка КП «ЕАТ»';
       }
+
+      if (liveState.updatedAt) {
+        updated.textContent = `Оновлено о ${formatShortTime(liveState.updatedAt)} · КП «ЕАТ»`;
+      }
+
+      if (!liveState.arrivals.length) {
+        list.innerHTML = '<div class="board-empty">Наразі немає прогнозу прибуття для цієї зупинки (або транспорт уже зійшов із лінії).</div>';
+        return;
+      }
+
+      list.innerHTML = '';
+      liveState.arrivals.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'arrival-row';
+        const trolley = isTrolleyType(item.type);
+        const isSoon = item.eta <= 3;
+        const boardMeta = item.board ? `Борт ${escapeHtml(item.board)}` : (trolley ? 'Тролейбус КП «ЕАТ»' : 'Автобус КП «ЕАТ»');
+        btn.innerHTML = `
+          <div class="arr-left">
+            <span class="arr-badge ${trolley ? 'trolley' : ''}">${typeIcon(item.type)}${escapeHtml(item.route)}</span>
+            <div class="arr-info">
+              <span class="arr-dir">${escapeHtml(item.title || `Маршрут №${item.route}`)}</span>
+              <span class="arr-meta">${boardMeta}</span>
+            </div>
+          </div>
+          <div class="arr-eta">
+            <span class="eta-val ${isSoon ? 'soon' : ''}">
+              ${isSoon ? '<span class="eta-live-dot"></span>' : ''}
+              ${item.eta === 0 ? '<1' : item.eta} хв
+            </span>
+            <span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span>
+          </div>
+        `;
+        btn.onclick = () => {
+          if (!item.board) return;
+          selectLiveVehicle({
+            board: item.board,
+            route: item.route,
+            type: item.type,
+            title: item.title,
+            dist: item.dist
+          });
+          switchMode('pay');
+        };
+        list.appendChild(btn);
+      });
+    }
+
+    function loadQrMap() {
+      try { return { ...SEED_QR_MAP, ...JSON.parse(localStorage.getItem(QR_MAP_KEY) || '{}') }; }
+      catch { return { ...SEED_QR_MAP }; }
     }
 
     function extractBoardFromQrText(rawText) {
@@ -1350,7 +1609,7 @@
                 if (parsed?.board) {
                   closeQrScanner();
                   vibrate(18);
-                  liveState.selectedIdx = -1;
+                  liveState.selectedVehicle = null;
                   digits = parsed.board;
                   saveRecent(parsed.board);
                   renderRecent();
@@ -1381,8 +1640,9 @@
     }
 
     function pressDigit(d) {
-      if (liveState.selectedIdx !== -1) {
-        liveState.selectedIdx = -1;
+      clickTone();
+      if (liveState.selectedVehicle) {
+        liveState.selectedVehicle = null;
         digits = '';
         renderLiveVehicles();
       }
@@ -1394,18 +1654,20 @@
 
     function pressBackspace() {
       if (!digits.length) return;
+      clickTone();
       vibrate(8);
-      liveState.selectedIdx = -1;
+      liveState.selectedVehicle = null;
       digits = digits.slice(0, -1);
       renderLiveVehicles();
       updateUI(false);
     }
 
     async function handleAux() {
+      clickTone();
       vibrate(10);
       if (digits.length > 0) {
         digits = '';
-        liveState.selectedIdx = -1;
+        liveState.selectedVehicle = null;
         renderLiveVehicles();
         updateUI(false);
         return;
@@ -1453,20 +1715,34 @@
       const ticketBtn = document.getElementById('ticketBtn');
       const ticketBtnLabel = document.getElementById('ticketBtnLabel');
 
-      const activeVehicle = liveState.selectedIdx >= 0 ? liveState.vehicles[liveState.selectedIdx] : null;
-      if (activeVehicle) {
-        const vType = activeVehicle.type === 'trolleybus' ? 'Тролейбус' : 'Автобус';
-        const titlePart = activeVehicle.title ? ` · ${escapeHtml(activeVehicle.title)}` : '';
+      const v = liveState.selectedVehicle;
+      const inferredTrolley = digits.length >= 3 && (digits.length === 3 || (digits.startsWith('0') && Number(digits) < 300));
+      const isTrolley = v ? isTrolleyType(v.type) : inferredTrolley;
+
+      if (v) {
+        const stopPart = liveState.stop ? `<span class="r-sep">·</span><span class="r-stop">${escapeHtml(liveState.stop.name)}</span>` : '';
+        const distPart = v.dist != null ? `<span class="r-sep">·</span><span class="r-dist">${v.dist} м</span>` : '';
         contextHeader.innerHTML = `
-          <span class="loc-badge">
-            <strong>${vType} №${escapeHtml(activeVehicle.route)}${titlePart}</strong>
-            <span class="loc-dist">${activeVehicle.dist} м</span>
+          <span class="route-pill-top ${isTrolley ? 'trolley' : ''}">
+            <span class="r-num">${typeIcon(v.type)}№${escapeHtml(v.route)}</span>
+            ${stopPart}
+            ${distPart}
+          </span>`;
+      } else if (digits.length >= 3) {
+        const tType = isTrolley ? 'trolley' : 'bus';
+        const tName = isTrolley ? 'Тролейбус' : 'Автобус';
+        contextHeader.innerHTML = `
+          <span class="route-pill-top ${tType}">
+            <span class="r-num">${typeIcon(tType)}${tName}</span>
+            <span class="r-sep">·</span>
+            <span class="r-stop">КП «ЕАТ»</span>
           </span>`;
       } else if (liveState.stop) {
         contextHeader.innerHTML = `
-          <span class="loc-badge">
-            <strong>${escapeHtml(liveState.stop.name)}</strong>
-            <span class="loc-dist">${liveState.stop.dist} м</span>
+          <span class="route-pill-top">
+            <span class="r-stop">${escapeHtml(liveState.stop.name)}</span>
+            <span class="r-sep">·</span>
+            <span class="r-dist">${liveState.stop.dist} м</span>
           </span>`;
       } else {
         contextHeader.innerHTML = '<span class="screen-label">Бортовий номер</span>';
@@ -1476,7 +1752,7 @@
       auxBtn.textContent = digits.length > 0 ? 'Скид.' : 'Вст.';
 
       if (!digits.length) {
-        passScreen.classList.remove('ready');
+        passScreen.classList.remove('ready', 'is-trolley');
         readout.innerHTML = '<span class="placeholder">0000</span>';
         metaText.textContent = 'Введіть 3–4 цифри або натисніть «GPS · Авто»';
         setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Очікування номера');
@@ -1488,38 +1764,41 @@
         return `<span${cls}>${ch}</span>`;
       }).join('');
 
-      if (digits.length === 3 && normalized) {
-        readout.innerHTML = `<span class="ghost-zero">0</span>${chars}`;
-      } else {
-        readout.innerHTML = chars;
-      }
+      readout.innerHTML = (digits.length === 3 && normalized)
+        ? `<span class="ghost-zero">0</span>${chars}`
+        : chars;
 
       if (digits.length < MIN_LEN) {
         const rem = MIN_LEN - digits.length;
-        passScreen.classList.remove('ready');
+        passScreen.classList.remove('ready', 'is-trolley');
         metaText.textContent = rem === 1 ? 'Ще щонайменше 1 цифра' : `Ще щонайменше ${rem} цифри`;
         setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Продовжуйте набір');
         return;
       }
 
       if (!normalized) {
-        passScreen.classList.remove('ready');
+        passScreen.classList.remove('ready', 'is-trolley');
         metaText.textContent = 'Введіть дійсний номер борту';
         setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Недійсний номер');
         return;
       }
 
       passScreen.classList.add('ready');
-      metaText.textContent = activeVehicle
-        ? `Знайдено поруч (${activeVehicle.plate}) · борт № ${normalized}`
-        : `Готово до оплати · борт № ${normalized}`;
+      passScreen.classList.toggle('is-trolley', isTrolley);
+      metaText.textContent = v
+        ? `${isTrolley ? 'Тролейбус' : 'Автобус'} №${v.route} · готово до оплати`
+        : `Борт № ${normalized} · готово до оплати`;
+
+      const routeBadge = v
+        ? `<span class="b-route ${isTrolley ? 'trolley' : ''}">${typeIcon(v.type)}${escapeHtml(v.route)}</span>`
+        : '';
 
       payBtn.classList.remove('disabled');
       payBtn.setAttribute('aria-disabled', 'false');
       payBtn.href = buildPayUrl(normalized);
       payBtn.innerHTML = `
         <span class="cta-label">Оплатити проїзд</span>
-        <span class="cta-badge">${normalized}${ARROW_SVG}</span>
+        <span class="cta-badge">${routeBadge}<span>${normalized}</span>${ARROW_SVG}</span>
       `;
 
       ticketBtn.classList.remove('disabled');
@@ -1543,15 +1822,26 @@
         strip.classList.add('visible');
         wrap.innerHTML = '';
 
-        list.forEach(b => {
+        list.forEach(item => {
+          const obj = typeof item === 'string' ? { board: item, route: '', type: '', ts: null } : item;
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'chip';
-          btn.textContent = b;
+          const trolley = isTrolleyType(obj.type);
+          const tagHtml = obj.route
+            ? `<span class="v-tag ${trolley ? 'trolley' : ''}">${typeIcon(obj.type)}${escapeHtml(obj.route)}</span>`
+            : '';
+          const timeHtml = obj.ts ? `<span class="c-time">${formatShortTime(obj.ts)}</span>` : '';
+          btn.innerHTML = `${tagHtml}<span>${escapeHtml(obj.board)}</span>${timeHtml}`;
           btn.addEventListener('click', () => {
+            clickTone();
             vibrate(10);
-            liveState.selectedIdx = -1;
-            digits = b;
+            if (obj.route) {
+              liveState.selectedVehicle = { board: obj.board, route: obj.route, type: obj.type, dist: null };
+            } else {
+              liveState.selectedVehicle = null;
+            }
+            digits = obj.board;
             renderLiveVehicles();
             updateUI(true);
           });
@@ -1567,10 +1857,7 @@
 
       try {
         const raw = localStorage.getItem(ACTIVE_TICKET_KEY);
-        if (!raw) {
-          bar.classList.remove('visible');
-          return;
-        }
+        if (!raw) { bar.classList.remove('visible'); return; }
         const state = JSON.parse(raw);
         const endAt = state.createdAt + (59 * 60 + 59) * 1000;
         const diff = Math.floor((endAt - Date.now()) / 1000);
@@ -1599,28 +1886,19 @@
 
     document.getElementById('payBtn').addEventListener('click', e => {
       const normalized = normalizeBoard(digits);
-      if (!normalized) {
-        e.preventDefault();
-        return;
-      }
+      if (!normalized) { e.preventDefault(); return; }
       vibrate(14);
-      saveRecent(normalized);
+      saveRecent(normalized, liveState.selectedVehicle);
       setTimeout(renderRecent, 60);
     });
 
     document.getElementById('ticketBtn').addEventListener('click', e => {
       const normalized = normalizeBoard(digits);
-      if (!normalized) {
-        e.preventDefault();
-        return;
-      }
+      if (!normalized) { e.preventDefault(); return; }
       vibrate(12);
       e.currentTarget.href = `./ticket.html?b=${encodeURIComponent(normalized)}&new=${Date.now()}`;
-      saveRecent(normalized);
-      setTimeout(() => {
-        renderRecent();
-        updateActiveTicketBar();
-      }, 150);
+      saveRecent(normalized, liveState.selectedVehicle);
+      setTimeout(() => { renderRecent(); updateActiveTicketBar(); }, 150);
     });
 
     window.addEventListener('storage', updateActiveTicketBar);
@@ -1635,7 +1913,7 @@
         if (e.key === 'Escape') closeQrScanner();
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || activeMode !== 'pay') return;
 
       if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
@@ -1649,14 +1927,14 @@
         e.preventDefault();
         flashKey(document.getElementById('auxBtn'));
         digits = '';
-        liveState.selectedIdx = -1;
+        liveState.selectedVehicle = null;
         renderLiveVehicles();
         updateUI(false);
       } else if (e.key === 'Enter') {
         const normalized = normalizeBoard(digits);
         if (!normalized) return;
         e.preventDefault();
-        saveRecent(normalized);
+        saveRecent(normalized, liveState.selectedVehicle);
         renderRecent();
         window.open(buildPayUrl(normalized), '_blank', 'noopener,noreferrer');
       }
@@ -1665,10 +1943,7 @@
     window.addEventListener('paste', e => {
       if (document.getElementById('workerModal').classList.contains('open')) return;
       const pasted = (e.clipboardData || window.clipboardData)?.getData('text');
-      if (pasted) {
-        e.preventDefault();
-        applyRawString(pasted);
-      }
+      if (pasted) { e.preventDefault(); applyRawString(pasted); }
     });
 
     (function init() {
