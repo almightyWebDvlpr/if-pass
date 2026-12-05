@@ -84,6 +84,7 @@
       --brand-mark-bg: #111216;
       --brand-mark-color: #ffffff;
       --modal-bg: #ffffff;
+      --min-chip-bg: #eef1f8;
     }
 
     /* =========================================================
@@ -151,6 +152,7 @@
       --brand-mark-bg: #1c1d24;
       --brand-mark-color: #ffffff;
       --modal-bg: #121318;
+      --min-chip-bg: rgba(255, 255, 255, 0.06);
     }
 
     * {
@@ -195,36 +197,12 @@
       transition: background 0.25s var(--ease-out), border-color 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out);
     }
 
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 1px 2px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      min-width: 0;
-    }
-
-    .brand-mark {
-      width: 32px;
-      height: 32px;
-      flex-shrink: 0;
-      border-radius: 10px;
-      background: var(--brand-mark-bg);
-      color: var(--brand-mark-color);
-      display: grid;
-      place-items: center;
-    }
-
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1px 2px; }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .brand-mark { width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; background: var(--brand-mark-bg); color: var(--brand-mark-color); display: grid; place-items: center; }
     .brand-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
     .brand-city { font-size: 9.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
     .brand-sub { font-size: 13px; font-weight: 600; color: var(--text-main); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
     .top-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
     .icon-pill {
@@ -282,12 +260,7 @@
       animation: radarPulse 1.15s ease-out infinite;
     }
 
-    .gps-pill.locked {
-      background: var(--emerald-soft);
-      border-color: var(--emerald-border);
-      color: var(--emerald);
-    }
-
+    .gps-pill.locked { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald); }
     .gps-pill.locked .gps-dot { background: var(--emerald); color: var(--emerald); }
     .gps-pill.locked .gps-dot::after { animation-duration: 2.4s; }
 
@@ -296,7 +269,6 @@
       100% { transform: scale(2.15); opacity: 0; }
     }
 
-    /* 3-вкладковий перемикач: Оплата / Табло / Розклад */
     .mode-switch {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -330,19 +302,9 @@
       box-shadow: var(--switch-active-shadow);
     }
 
-    .mode-dot {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: var(--emerald);
-    }
+    .mode-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--emerald); }
 
-    .view-section {
-      display: flex;
-      flex-direction: column;
-      gap: clamp(10px, 1.4vh, 13px);
-    }
-
+    .view-section { display: flex; flex-direction: column; gap: clamp(10px, 1.4vh, 13px); }
     .view-section.hidden { display: none; }
 
     a.active-ticket-bar {
@@ -459,7 +421,6 @@
     }
 
     .live-panel.visible { display: flex; }
-
     .live-caption { display: flex; align-items: center; justify-content: space-between; font-size: 9.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--pass-muted); }
     .live-caption .live-tag { color: var(--emerald); }
 
@@ -484,16 +445,13 @@
 
     .vehicle-chip:active { transform: scale(0.96); }
 
-    /* Чистий фон + рамка в колір обраного маршруту */
     .vehicle-chip.selected {
       background: var(--pass-pill-bg);
       border-color: var(--bus-color);
       box-shadow: var(--pass-pill-shadow);
     }
 
-    .vehicle-chip.trolley.selected {
-      border-color: var(--trolley-color);
-    }
+    .vehicle-chip.trolley.selected { border-color: var(--trolley-color); }
 
     .v-tag {
       display: inline-flex;
@@ -508,26 +466,12 @@
       font-weight: 700;
     }
 
-    .v-tag.trolley,
-    .vehicle-chip.trolley .v-tag {
-      background: var(--trolley-soft);
-      color: var(--trolley-color);
-    }
-
+    .v-tag.trolley, .vehicle-chip.trolley .v-tag { background: var(--trolley-soft); color: var(--trolley-color); }
     .vehicle-chip .v-board { font-family: 'Space Grotesk', sans-serif; font-weight: 600; }
     .vehicle-chip .v-dist { font-family: 'Space Grotesk', sans-serif; font-size: 10.5px; color: var(--pass-muted); }
     .vehicle-chip.selected .v-dist { color: var(--emerald); font-weight: 600; }
 
-    .recent-strip {
-      width: 100%;
-      margin-top: 10px;
-      padding-top: 9px;
-      border-top: 1px solid var(--pass-divider);
-      display: none;
-      align-items: center;
-      gap: 8px;
-    }
-
+    .recent-strip { width: 100%; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--pass-divider); display: none; align-items: center; gap: 8px; }
     .recent-strip.visible { display: flex; }
     .recent-scroll { flex: 1; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
     .recent-scroll::-webkit-scrollbar { display: none; }
@@ -549,19 +493,7 @@
     }
 
     .chip .c-time { font-family: 'Inter', sans-serif; font-size: 10px; color: var(--pass-muted); }
-
-    .clear-recent {
-      flex-shrink: 0;
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      border: 1px solid var(--pass-pill-border);
-      background: transparent;
-      color: var(--pass-muted);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-    }
+    .clear-recent { flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--pass-pill-border); background: transparent; color: var(--pass-muted); display: grid; place-items: center; cursor: pointer; }
 
     /* --- ЕКРАНИ ТАБЛО І РОЗКЛАД --- */
     .board-card {
@@ -675,6 +607,7 @@
 
     .stop-kicker { font-size: 9.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--emerald); }
     .stop-kicker.manual { color: var(--bus-color); }
+    .stop-kicker.offline { color: var(--pass-muted); }
     .stop-title { margin-top: 3px; font-size: 15.5px; font-weight: 600; color: var(--pass-text); }
     .stop-sub { margin-top: 2px; font-size: 11px; color: var(--pass-muted); }
 
@@ -768,16 +701,14 @@
       font-family: 'Inter', sans-serif;
       font-size: 12px;
       font-weight: 600;
+      text-decoration: none;
       cursor: pointer;
     }
 
     .board-foot-note { font-size: 11px; color: var(--pass-muted); text-align: center; }
 
-    /* --- РОЗКЛАД (Фільтр + Картки маршрутів + Деталі) --- */
-    .filter-pills {
-      display: flex;
-      gap: 6px;
-    }
+    /* --- РОЗКЛАД (Погодинна матриця з if.rozklad.in.ua) --- */
+    .filter-pills { display: flex; gap: 6px; }
 
     .f-pill {
       flex: 1;
@@ -829,11 +760,146 @@
       text-decoration: none;
     }
 
-    .active-boards-wrap {
+    .active-boards-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    /* Картка найближчого відправлення за графіком */
+    .next-dep-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 14px;
+      background: var(--pass-pill-bg);
+      border: 1px solid var(--pass-pill-border);
+      box-shadow: var(--pass-pill-shadow);
+    }
+
+    .nd-left { display: flex; flex-direction: column; gap: 2px; }
+    .nd-kicker { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pass-muted); }
+    .nd-time { font-family: 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; color: var(--pass-text); line-height: 1.1; }
+    .nd-right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; text-align: right; }
+    .nd-eta {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+    .nd-eta.muted { background: var(--min-chip-bg); color: var(--pass-muted); }
+    .nd-span { font-size: 10.5px; color: var(--pass-muted); font-family: 'Space Grotesk', sans-serif; }
+
+    /* Вибір зупинки для погодинного графіка */
+    .sched-stop-select {
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--pass-pill-border);
+      background: var(--input-bg);
+      color: var(--pass-text);
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      outline: none;
+    }
+
+    /* Погодинна таблиця (Година : Хвилини) */
+    .timetable-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 270px;
+      overflow-y: auto;
+      scrollbar-width: none;
+      padding-right: 1px;
+    }
+
+    .timetable-grid::-webkit-scrollbar { display: none; }
+
+    .tt-row {
+      display: grid;
+      grid-template-columns: 40px 1fr;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 11px;
+      background: var(--pass-pill-bg);
+      border: 1px solid var(--pass-pill-border);
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tt-row.past { opacity: 0.48; }
+    .tt-row.current-hour { border-color: var(--bus-color); }
+    .tt-row.current-hour.trolley { border-color: var(--trolley-color); }
+
+    .tt-hour {
+      font-family: 'Space Grotesk', sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--pass-text);
+      border-right: 1px solid var(--pass-divider);
+      padding-right: 6px;
+      text-align: center;
+    }
+
+    .tt-mins {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 5px;
     }
+
+    .tt-min {
+      font-family: 'Space Grotesk', sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--min-chip-bg);
+      color: var(--pass-text);
+    }
+
+    .tt-min.past { opacity: 0.45; }
+
+    .tt-min.next {
+      background: var(--bus-color);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .tt-row.trolley .tt-min.next {
+      background: var(--trolley-color);
+      color: #ffffff;
+    }
+
+    /* Розкривний блок зупинок під розкладом */
+    details.stops-collapsible {
+      border-top: 1px solid var(--pass-divider);
+      padding-top: 8px;
+    }
+
+    details.stops-collapsible summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--pass-pill-bg);
+      border: 1px solid var(--pass-pill-border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--pass-text);
+      cursor: pointer;
+    }
+
+    details.stops-collapsible summary::-webkit-details-marker { display: none; }
 
     .stop-timeline-row {
       width: 100%;
@@ -852,19 +918,8 @@
       cursor: pointer;
     }
 
-    .stop-timeline-row .st-num {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 11px;
-      color: var(--pass-muted);
-      min-width: 20px;
-    }
-
-    .stop-timeline-row .st-go {
-      font-size: 11px;
-      color: var(--emerald);
-      font-weight: 600;
-      flex-shrink: 0;
-    }
+    .stop-timeline-row .st-num { font-family: 'Space Grotesk', sans-serif; font-size: 11px; color: var(--pass-muted); min-width: 20px; }
+    .stop-timeline-row .st-go { font-size: 11px; color: var(--emerald); font-weight: 600; flex-shrink: 0; }
 
     /* Клавіатура */
     .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -958,7 +1013,6 @@
 
     a.ticket-btn.disabled { opacity: 0.35; pointer-events: none; }
 
-    /* Модальні вікна */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -1166,7 +1220,7 @@
       </section>
     </div>
 
-    <!-- РЕЖИМ 3: РОЗКЛАД І МАРШРУТИ -->
+    <!-- РЕЖИМ 3: РОЗКЛАД РУХУ (if.rozklad.in.ua + DozoR) -->
     <div class="view-section hidden" id="viewSchedule">
       <section class="board-card">
         <div id="scheduleListWrap" style="display:flex;flex-direction:column;gap:10px;">
@@ -1180,7 +1234,7 @@
               type="search"
               id="routeFilterInput"
               class="stop-search-input"
-              placeholder="Пошук маршруту (№6, Каскад, Вокзал…)"
+              placeholder="Пошук маршруту (№2, №6, Каскад, Вокзал…)"
               autocomplete="off"
               oninput="renderRoutesCatalog()"
             />
@@ -1197,30 +1251,40 @@
           </div>
 
           <div class="board-foot-note">
-            Офіційний графік по годинах: <a href="https://www.eat.if.ua/rozklad-rukhu/" target="_blank" rel="noopener" class="official-sched-link">eat.if.ua ↗</a>
+            Джерело розкладів: <a href="https://if.rozklad.in.ua/" target="_blank" rel="noopener" class="official-sched-link">if.rozklad.in.ua ↗</a>
           </div>
         </div>
 
         <div id="scheduleDetailWrap" style="display:none;flex-direction:column;gap:10px;">
           <div class="route-detail-bar">
             <button type="button" class="back-link-btn" onclick="closeRouteDetail()">← Усі маршрути</button>
-            <a href="https://www.eat.if.ua/rozklad-rukhu/" target="_blank" rel="noopener" class="official-sched-link">Графік eat.if.ua ↗</a>
+            <a href="https://if.rozklad.in.ua/" id="rdExternalLink" target="_blank" rel="noopener" class="official-sched-link">if.rozklad.in.ua ↗</a>
           </div>
 
           <div class="stop-header" style="padding-bottom:8px;">
             <div>
-              <span class="stop-kicker" id="rdKicker">● На лінії зараз</span>
+              <span class="stop-kicker offline" id="rdKicker">● Завантаження…</span>
               <div class="stop-title" id="rdTitle">Маршрут</div>
-              <div class="stop-sub" id="rdSub">Завантаження зупинок…</div>
+              <div class="stop-sub" id="rdSub">Завантаження даних…</div>
             </div>
           </div>
 
           <div id="rdBoardsSection" style="display:none;flex-direction:column;gap:6px;">
-            <span class="screen-label" style="font-size:9.5px;">Активні борти (1 тап → оплата)</span>
+            <span class="screen-label" style="font-size:9.5px;">Активні борти зараз (1 тап → оплата)</span>
             <div class="active-boards-wrap" id="rdBoardsList"></div>
           </div>
 
-          <div class="arrivals-list" id="rdStopsList"></div>
+          <!-- Блок погодинного розкладу з if.rozklad.in.ua -->
+          <div id="rdTimetableWrap" style="display:flex;flex-direction:column;gap:9px;"></div>
+
+          <!-- Компактний згорнутий перелік зупинок із переходом на Табло -->
+          <details class="stops-collapsible" id="rdStopsDetails">
+            <summary>
+              <span id="rdStopsSummaryTitle">Зупинки маршруту (живе табло)</span>
+              <span style="color:var(--pass-muted);font-size:11px;">▾</span>
+            </summary>
+            <div class="arrivals-list" id="rdStopsList" style="margin-top:8px;max-height:220px;"></div>
+          </details>
         </div>
       </section>
     </div>
@@ -1292,6 +1356,9 @@
     let searchTimer = null;
     let routesCatalog = [];
     let routeTypeFilter = 'all';
+    let currentRouteDetail = null;
+    let selectedDayIdx = 0;
+
     let liveState = {
       scanning: false,
       stop: null,
@@ -1397,7 +1464,9 @@
       }
     }
 
-    /* --- РОЗКЛАД І КАТАЛОГ МАРШРУТІВ --- */
+    /* =========================================================================
+       РОЗКЛАД РУХУ (if.rozklad.in.ua + DozoR)
+       ========================================================================= */
     async function loadRoutesCatalog() {
       const workerUrl = getWorkerUrl();
       const list = document.getElementById('routesCatalogList');
@@ -1413,7 +1482,7 @@
         routesCatalog = data.routes;
         renderRoutesCatalog();
       } catch {
-        list.innerHTML = '<div class="board-empty">Не вдалося завантажити каталог. Оновіть Cloudflare Worker до v6.</div>';
+        list.innerHTML = '<div class="board-empty">Не вдалося завантажити каталог. Оновіть Cloudflare Worker до v7.</div>';
       }
     }
 
@@ -1451,7 +1520,7 @@
             <span class="arr-badge ${tr ? 'trolley' : ''}">${typeIcon(r.type)}${escapeHtml(r.ref)}</span>
             <div class="arr-info">
               <span class="arr-dir">${escapeHtml(r.title || `Маршрут №${r.ref}`)}</span>
-              <span class="arr-meta">${tr ? 'Тролейбус' : 'Автобус'} · ${r.stopsCount} зупинок</span>
+              <span class="arr-meta">${tr ? 'Тролейбус' : 'Автобус'} · Графік та зупинки</span>
             </div>
           </div>
           <span class="eta-hint" style="font-size:12px;">→</span>
@@ -1461,27 +1530,217 @@
       });
     }
 
+    function pickDefaultDayIndex(days) {
+      if (!Array.isArray(days) || days.length <= 1) return 0;
+      const dow = new Date().getDay(); // 0 = Нд, 6 = Сб
+      if (dow === 0) {
+        const sunIdx = days.findIndex(d => d.id === 'sun' || d.id === 'weekend');
+        if (sunIdx >= 0) return sunIdx;
+      } else if (dow === 6) {
+        const satIdx = days.findIndex(d => d.id === 'sat' || d.id === 'weekend');
+        if (satIdx >= 0) return satIdx;
+      } else {
+        const workIdx = days.findIndex(d => d.id === 'work');
+        if (workIdx >= 0) return workIdx;
+      }
+      return 0;
+    }
+
+    function renderScheduleBlock() {
+      const wrap = document.getElementById('rdTimetableWrap');
+      if (!currentRouteDetail) { wrap.innerHTML = ''; return; }
+
+      const rt = currentRouteDetail;
+      const sched = rt.schedule || {};
+      const extLink = document.getElementById('rdExternalLink');
+      extLink.href = sched.sourceUrl || 'https://if.rozklad.in.ua/';
+
+      const days = Array.isArray(sched.days) ? sched.days : [];
+      const tr = isTrolleyType(rt.type);
+
+      if (!days.length) {
+        wrap.innerHTML = `
+          <div class="board-empty" style="padding:14px 10px;">
+            <span>Погодинний графік цього маршруту доступний на if.rozklad.in.ua (переконайтеся, що Cloudflare Worker оновлено до v7).</span>
+            <a href="${escapeHtml(sched.sourceUrl || 'https://if.rozklad.in.ua/')}" target="_blank" rel="noopener" class="manual-prompt-btn">Відкрити на if.rozklad.in.ua ↗</a>
+          </div>
+        `;
+        return;
+      }
+
+      if (selectedDayIdx >= days.length) selectedDayIdx = 0;
+      const activeDay = days[selectedDayIdx];
+      const hours = activeDay.hours || [];
+
+      // Обчислюємо перший, останній та наступний рейс відносно поточного часу
+      const now = new Date();
+      const nowTotalMins = now.getHours() * 60 + now.getMinutes();
+
+      let firstDep = '';
+      let lastDep = '';
+      let nextDep = null; // { hourStr, minRaw, totalMins }
+
+      for (const hRow of hours) {
+        const hInt = parseInt(hRow.hour, 10);
+        for (const mRaw of hRow.mins) {
+          const mInt = parseInt(mRaw, 10);
+          const hhmm = `${hRow.hour}:${String(mInt).padStart(2, '0')}`;
+          if (!firstDep) firstDep = hhmm;
+          lastDep = hhmm;
+          const total = hInt * 60 + mInt;
+          if (!nextDep && total >= nowTotalMins) {
+            nextDep = { hourStr: hRow.hour, minRaw: mRaw, hhmm, diff: total - nowTotalMins };
+          }
+        }
+      }
+
+      // Селектор зупинки відправлення з if.rozklad.in.ua (якщо є список зупинок)
+      let stopSelectHtml = '';
+      if (Array.isArray(sched.rozkladStops) && sched.rozkladStops.length > 1) {
+        const opts = sched.rozkladStops.map(s =>
+          `<option value="${escapeHtml(s.path)}"${s.active ? ' selected' : ''}>Зупинка: ${escapeHtml(s.name)}</option>`
+        ).join('');
+        stopSelectHtml = `<select class="sched-stop-select" onchange="loadStopScheduleOnRoute(this.value)">${opts}</select>`;
+      } else if (sched.stopName) {
+        stopSelectHtml = `<div style="font-size:11.5px;color:var(--pass-muted);padding:0 2px;">Відправлення: <strong style="color:var(--pass-text);">${escapeHtml(sched.stopName)}</strong></div>`;
+      }
+
+      // Перемикач Будні / Вихідні
+      let dayTabsHtml = '';
+      if (days.length > 1) {
+        const btns = days.map((d, idx) =>
+          `<button type="button" class="f-pill${idx === selectedDayIdx ? ' active' : ''}" onclick="selectScheduleDay(${idx})">${escapeHtml(d.label)}</button>`
+        ).join('');
+        dayTabsHtml = `<div class="filter-pills">${btns}</div>`;
+      }
+
+      // Банер найближчого рейсу
+      let bannerHtml = '';
+      if (nextDep) {
+        const etaLabel = nextDep.diff === 0
+          ? 'відправляється зараз'
+          : (nextDep.diff < 60 ? `через ${nextDep.diff} хв` : `через ${Math.floor(nextDep.diff / 60)} год ${nextDep.diff % 60} хв`);
+        bannerHtml = `
+          <div class="next-dep-banner">
+            <div class="nd-left">
+              <span class="nd-kicker">Наступний рейс</span>
+              <span class="nd-time">${escapeHtml(nextDep.hhmm)}</span>
+            </div>
+            <div class="nd-right">
+              <span class="nd-eta">${etaLabel}</span>
+              <span class="nd-span">${escapeHtml(firstDep)} — ${escapeHtml(lastDep)}</span>
+            </div>
+          </div>`;
+      } else {
+        bannerHtml = `
+          <div class="next-dep-banner">
+            <div class="nd-left">
+              <span class="nd-kicker">Рейси на сьогодні завершено</span>
+              <span class="nd-time">${escapeHtml(firstDep || '—')}</span>
+            </div>
+            <div class="nd-right">
+              <span class="nd-eta muted">перший вранці</span>
+              <span class="nd-span">${escapeHtml(firstDep)} — ${escapeHtml(lastDep)}</span>
+            </div>
+          </div>`;
+      }
+
+      // Погодинна сітка
+      const curHour = now.getHours();
+      let nextMarked = false;
+      const rowsHtml = hours.map(hRow => {
+        const hInt = parseInt(hRow.hour, 10);
+        const isPastHour = hInt < curHour;
+        const isCurHour = hInt === curHour || (nextDep && nextDep.hourStr === hRow.hour);
+
+        const minsHtml = hRow.mins.map(mRaw => {
+          const mInt = parseInt(mRaw, 10);
+          const total = hInt * 60 + mInt;
+          let cls = 'tt-min';
+          if (!nextMarked && nextDep && hRow.hour === nextDep.hourStr && mRaw === nextDep.minRaw) {
+            cls += ' next';
+            nextMarked = true;
+          } else if (total < nowTotalMins) {
+            cls += ' past';
+          }
+          return `<span class="${cls}">${escapeHtml(mRaw)}</span>`;
+        }).join('');
+
+        return `
+          <div class="tt-row${tr ? ' trolley' : ''}${isPastHour ? ' past' : ''}${isCurHour ? ' current-hour' : ''}">
+            <span class="tt-hour">${escapeHtml(hRow.hour)}</span>
+            <div class="tt-mins">${minsHtml}</div>
+          </div>`;
+      }).join('');
+
+      wrap.innerHTML = `
+        ${stopSelectHtml}
+        ${dayTabsHtml}
+        ${bannerHtml}
+        <div class="timetable-grid">${rowsHtml}</div>
+      `;
+    }
+
+    function selectScheduleDay(idx) {
+      vibrate(6);
+      selectedDayIdx = idx;
+      renderScheduleBlock();
+    }
+
+    async function loadStopScheduleOnRoute(schedPath) {
+      if (!currentRouteDetail || !schedPath) return;
+      vibrate(6);
+      const wrap = document.getElementById('rdTimetableWrap');
+      wrap.style.opacity = '0.55';
+      try {
+        const qs = new URLSearchParams({
+          action: 'schedule',
+          type: currentRouteDetail.type,
+          ref: currentRouteDetail.ref,
+          path: schedPath
+        });
+        const res = await fetch(`${getWorkerUrl()}?${qs.toString()}`);
+        const data = await res.json();
+        if (res.ok && data.ok && data.schedule) {
+          currentRouteDetail.schedule = data.schedule;
+          selectedDayIdx = pickDefaultDayIndex(data.schedule.days);
+          renderScheduleBlock();
+        }
+      } catch {}
+      wrap.style.opacity = '1';
+    }
+
     async function openRouteDetail(routeSummary) {
       vibrate(6);
       document.getElementById('scheduleListWrap').style.display = 'none';
       document.getElementById('scheduleDetailWrap').style.display = 'flex';
       const tr = isTrolleyType(routeSummary.type);
+      const kickerEl = document.getElementById('rdKicker');
+      kickerEl.className = 'stop-kicker offline';
+      kickerEl.textContent = '● Завантаження графіка…';
+
       document.getElementById('rdTitle').textContent = `${tr ? 'Тролейбус' : 'Автобус'} №${routeSummary.ref}`;
       document.getElementById('rdSub').textContent = routeSummary.title || 'Завантаження…';
-      document.getElementById('rdKicker').textContent = '● Завантаження лінії…';
       document.getElementById('rdBoardsSection').style.display = 'none';
-      document.getElementById('rdStopsList').innerHTML = '<div class="board-empty">Завантаження зупинок і бортів…</div>';
+      document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Завантажуємо погодинний розклад з if.rozklad.in.ua…</div>';
+      document.getElementById('rdStopsDetails').open = false;
+      document.getElementById('rdStopsList').innerHTML = '';
 
       try {
         const res = await fetch(`${getWorkerUrl()}?action=route&routeId=${encodeURIComponent(routeSummary.id)}`);
         const data = await res.json();
         if (!res.ok || !data.ok || !data.route) throw new Error('Error');
         const rt = data.route;
+        currentRouteDetail = rt;
 
         const vCount = (rt.vehicles || []).length;
-        document.getElementById('rdKicker').textContent = vCount > 0
-          ? `● На лінії зараз: ${vCount} борт.`
-          : '● Наразі немає бортів на лінії';
+        if (vCount > 0) {
+          kickerEl.className = 'stop-kicker';
+          kickerEl.textContent = `● На лінії зараз: ${vCount} борт.`;
+        } else {
+          kickerEl.className = 'stop-kicker offline';
+          kickerEl.textContent = '○ Наразі немає бортів на лінії';
+        }
 
         const boardsSec = document.getElementById('rdBoardsSection');
         const boardsList = document.getElementById('rdBoardsList');
@@ -1505,9 +1764,14 @@
           });
         }
 
+        selectedDayIdx = pickDefaultDayIndex(rt.schedule?.days || []);
+        renderScheduleBlock();
+
+        const stopsArr = rt.stops || [];
+        document.getElementById('rdStopsSummaryTitle').textContent = `Зупинки маршруту та живе табло (${stopsArr.length})`;
         const stopsList = document.getElementById('rdStopsList');
         stopsList.innerHTML = '';
-        (rt.stops || []).forEach((st, idx) => {
+        stopsArr.forEach((st, idx) => {
           const row = document.createElement('button');
           row.type = 'button';
           row.className = 'stop-timeline-row';
@@ -1525,11 +1789,12 @@
           stopsList.appendChild(row);
         });
       } catch {
-        document.getElementById('rdStopsList').innerHTML = '<div class="board-empty">Помилка завантаження маршруту.</div>';
+        document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту. Оновіть Cloudflare Worker до v7.</div>';
       }
     }
 
     function closeRouteDetail() {
+      currentRouteDetail = null;
       document.getElementById('scheduleDetailWrap').style.display = 'none';
       document.getElementById('scheduleListWrap').style.display = 'flex';
     }
@@ -1787,8 +2052,8 @@
         kicker.textContent = isManual ? '● Обрано вручну' : (liveState.stop.dist != null ? `● DozoR Live · ${liveState.stop.dist} м` : '● DozoR Live');
         title.textContent = liveState.stop.name;
       } else {
-        kicker.className = 'stop-kicker';
-        kicker.textContent = '● Зупинку не визначено';
+        kicker.className = 'stop-kicker offline';
+        kicker.textContent = '○ Зупинку не визначено';
         title.textContent = 'Оберіть зупинку вручну';
       }
 
