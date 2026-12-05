@@ -10,165 +10,38 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
-    html, body {
-      min-height: 100dvh;
-      background-color: #dcf1fb;
-      color: #1f2328;
-      font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      transition: filter 0.25s ease;
-    }
-    body.quiet-dim {
-      filter: brightness(0.76) contrast(0.96);
-    }
-    body {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-    }
-    .ticket-card {
-      width: 100%;
-      max-width: 440px;
-      background: #ffffff;
-      border-radius: 0 0 20px 20px;
-      padding: 24px 20px 34px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-    }
-    h1 {
-      font-size: 24px;
-      font-weight: 700;
-      line-height: 1.25;
-      letter-spacing: -0.01em;
-      color: #1f2328;
-    }
-    .ticket-id {
-      margin-top: 14px;
-      font-size: 15px;
-      font-weight: 400;
-      color: #8b95a1;
-      font-variant-numeric: tabular-nums;
-    }
-    .status-badge {
-      margin-top: 22px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      background: #e3fbe9;
-      padding: 8px 16px;
-      border-radius: 10px;
-      cursor: pointer;
-    }
-    .status-badge svg {
-      width: 15px;
-      height: 15px;
-      color: #46ce73;
-      flex-shrink: 0;
-    }
-    .status-badge span {
-      font-size: 14.5px;
-      font-weight: 600;
-      color: #1b5c34;
-    }
-    .status-badge.expired {
-      background: #fde8e8;
-    }
-    .status-badge.expired svg {
-      color: #d92d20;
-    }
-    .status-badge.expired span {
-      color: #912018;
-    }
-    .qr-wrap {
-      position: relative;
-      margin-top: 26px;
-      margin-bottom: 22px;
-      width: 231px;
-      height: 231px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .qr-wrap svg.p-badge {
-      position: absolute;
-      width: 52px;
-      height: 52px;
-      border-radius: 12px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
-    }
-    .field {
-      margin-top: 18px;
-    }
-    .field:first-of-type {
-      margin-top: 0;
-    }
-    .field-label {
-      font-size: 14.5px;
-      font-weight: 500;
-      color: #8b95a1;
-      line-height: 1.3;
-    }
-    .field-value {
-      margin-top: 5px;
-      font-size: 20px;
-      font-weight: 600;
-      color: #1f2328;
-      line-height: 1.3;
-      font-variant-numeric: tabular-nums;
-    }
-    .footer-actions {
-      width: 100%;
-      max-width: 440px;
-      padding: 22px 18px 28px;
-      display: flex;
-      align-items: center;
-      justify-content: space-around;
-      gap: 12px;
-    }
-    .footer-btn {
-      background: none;
-      border: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-family: 'Montserrat', sans-serif;
-      font-size: 14.5px;
-      font-weight: 600;
-      color: #1f2328;
-      cursor: pointer;
-      padding: 6px 10px;
-      border-radius: 8px;
-    }
-    .footer-btn svg {
-      color: #7992a3;
-      flex-shrink: 0;
-    }
-    .footer-btn:active {
-      opacity: 0.7;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { min-height: 100dvh; background-color: #dcf1fb; color: #1f2328; font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; transition: filter 0.25s ease; }
+    body.quiet-dim { filter: brightness(0.76) contrast(0.96); }
+    body { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+    .ticket-card { width: 100%; max-width: 440px; background: #ffffff; border-radius: 0 0 20px 20px; padding: 24px 20px 34px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+    h1 { font-size: 24px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; color: #1f2328; }
+    .ticket-id { margin-top: 14px; font-size: 15px; font-weight: 400; color: #8b95a1; font-variant-numeric: tabular-nums; }
+    .status-badge { margin-top: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: #e3fbe9; padding: 8px 16px; border-radius: 10px; cursor: pointer; }
+    .status-badge svg { width: 15px; height: 15px; color: #46ce73; flex-shrink: 0; }
+    .status-badge span { font-size: 14.5px; font-weight: 600; color: #1b5c34; }
+    .status-badge.expired { background: #fde8e8; }
+    .status-badge.expired svg { color: #d92d20; }
+    .status-badge.expired span { color: #912018; }
+    .qr-wrap { position: relative; margin-top: 26px; margin-bottom: 22px; width: 231px; height: 231px; display: flex; align-items: center; justify-content: center; }
+    .qr-wrap svg.p-badge { position: absolute; width: 52px; height: 52px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07); }
+    .field { margin-top: 18px; }
+    .field:first-of-type { margin-top: 0; }
+    .field-label { font-size: 14.5px; font-weight: 500; color: #8b95a1; line-height: 1.3; }
+    .field-value { margin-top: 5px; font-size: 20px; font-weight: 600; color: #1f2328; line-height: 1.3; font-variant-numeric: tabular-nums; }
+    .footer-actions { width: 100%; max-width: 440px; padding: 22px 18px 28px; display: flex; align-items: center; justify-content: space-around; gap: 12px; }
+    .footer-btn { background: none; border: none; display: inline-flex; align-items: center; gap: 10px; font-family: 'Montserrat', sans-serif; font-size: 14.5px; font-weight: 600; color: #1f2328; cursor: pointer; padding: 6px 10px; border-radius: 8px; }
+    .footer-btn svg { color: #7992a3; flex-shrink: 0; }
   </style>
 </head>
 <body>
   <main class="ticket-card">
     <h1>Разовий QR-квиток</h1>
     <div class="ticket-id" id="ticketNo">—</div>
-
-    <div class="status-badge" id="statusBadge" title="Натисніть для режиму тихого контролю (приглушити/повна яскравість)">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M2.8 8.4L6.3 11.9L13.4 4.5"/>
-      </svg>
+    <div class="status-badge" id="statusBadge" title="Тихий контроль">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 8.4L6.3 11.9L13.4 4.5"/></svg>
       <span id="statusText">Активний</span>
     </div>
-
     <div class="qr-wrap">
       <div id="qrSlot"></div>
       <svg class="p-badge" viewBox="0 0 52 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -177,316 +50,76 @@
         <circle cx="35.2" cy="37.6" r="2.9" fill="#22252a"/>
       </svg>
     </div>
-
-    <div class="field">
-      <div class="field-label">Борт</div>
-      <div class="field-value" id="boardVal">0112</div>
-    </div>
-
-    <div class="field">
-      <div class="field-label">К-ть квитків</div>
-      <div class="field-value">1</div>
-    </div>
-
-    <div class="field">
-      <div class="field-label">Термін завершиться через</div>
-      <div class="field-value" id="timer">00:59:59</div>
-    </div>
-
-    <div class="field">
-      <div class="field-label">Дата оплати</div>
-      <div class="field-value" id="paidDate">—</div>
-    </div>
+    <div class="field"><div class="field-label">Борт</div><div class="field-value" id="boardVal">0112</div></div>
+    <div class="field"><div class="field-label">К-ть квитків</div><div class="field-value">1</div></div>
+    <div class="field"><div class="field-label">Термін завершиться через</div><div class="field-value" id="timer">00:59:59</div></div>
+    <div class="field"><div class="field-label">Дата оплати</div><div class="field-value" id="paidDate">—</div></div>
   </main>
-
   <footer class="footer-actions">
     <button type="button" class="footer-btn" onclick="window.print()">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 4v11"/>
-        <path d="M8 11l4 4 4-4"/>
-        <path d="M4 16v3h16v-3"/>
-      </svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M4 16v3h16v-3"/></svg>
       <span>Квитанція</span>
     </button>
-
     <button type="button" class="footer-btn" id="shareBtn">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 3L3 10.5l7.5 3L14.5 21 21 3z"/>
-        <path d="M21 3L10.5 13.5"/>
-      </svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L3 10.5l7.5 3L14.5 21 21 3z"/><path d="M21 3L10.5 13.5"/></svg>
       <span>Надіслати квитки</span>
     </button>
   </footer>
-
   <script>
     const MERCHANT_ID = '140488';
     const SESSION_PREFIX = 'if_ticket_state_';
     const ACTIVE_TICKET_KEY = 'if_active_ticket_v2';
-
-    function normalizeBoard(raw) {
-      const clean = String(raw || '').replace(/\D+/g, '').slice(0, 4);
-      if (clean.length < 3 || /^0+$/.test(clean)) return '0112';
-      return clean.length === 3 ? clean.padStart(4, '0') : clean;
-    }
-
-    function formatPaidDate(ms) {
-      const d = new Date(ms);
-      const p = n => String(n).padStart(2, '0');
-      return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${String(d.getFullYear()).slice(-2)} ${p(d.getHours())}:${p(d.getMinutes())}`;
-    }
-
-    function generateTicketNumber() {
-      return '199' + String(Math.floor(1000000 + Math.random() * 9000000));
-    }
-
+    function normalizeBoard(raw) { const clean = String(raw || '').replace(/\D+/g, '').slice(0, 4); if (clean.length < 3 || /^0+$/.test(clean)) return '0112'; return clean.length === 3 ? clean.padStart(4, '0') : clean; }
+    function formatPaidDate(ms) { const d = new Date(ms); const p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${String(d.getFullYear()).slice(-2)} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+    function generateTicketNumber() { return '199' + String(Math.floor(1000000 + Math.random() * 9000000)); }
     function generateQrSvgV4(text) {
-      const EXP = new Uint8Array(512);
-      const LOG = new Uint8Array(256);
-      let x = 1;
-      for (let i = 0; i < 255; i++) {
-        EXP[i] = x;
-        LOG[x] = i;
-        x = (x << 1) ^ ((x & 0x80) ? 0x11d : 0);
-      }
+      const EXP = new Uint8Array(512), LOG = new Uint8Array(256); let x = 1;
+      for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x = (x << 1) ^ ((x & 0x80) ? 0x11d : 0); }
       for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
       const gfMul = (a, b) => (a && b) ? EXP[LOG[a] + LOG[b]] : 0;
-
-      const ecLen = 18;
-      let gen = [1];
-      for (let i = 0; i < ecLen; i++) {
-        const next = new Array(gen.length + 1).fill(0);
-        for (let j = 0; j < gen.length; j++) {
-          next[j] ^= gen[j];
-          next[j + 1] ^= gfMul(gen[j], EXP[i]);
-        }
-        gen = next;
-      }
-
-      function rsEncode(data) {
-        const rem = new Uint8Array(ecLen);
-        for (let i = 0; i < data.length; i++) {
-          const factor = data[i] ^ rem[0];
-          rem.copyWithin(0, 1);
-          rem[ecLen - 1] = 0;
-          if (factor) {
-            for (let j = 0; j < ecLen; j++) rem[j] ^= gfMul(gen[j + 1], factor);
-          }
-        }
-        return rem;
-      }
-
-      const rawBytes = new TextEncoder().encode(text).slice(0, 62);
-      const bits = [];
-      const pushBits = (val, len) => {
-        for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
-      };
-
-      pushBits(0b0100, 4);
-      pushBits(rawBytes.length, 8);
-      for (const b of rawBytes) pushBits(b, 8);
-
-      const maxDataBits = 64 * 8;
-      for (let i = 0; i < 4 && bits.length < maxDataBits; i++) bits.push(0);
-      while (bits.length % 8 !== 0) bits.push(0);
-
+      const ecLen = 18; let gen = [1];
+      for (let i = 0; i < ecLen; i++) { const next = new Array(gen.length + 1).fill(0); for (let j = 0; j < gen.length; j++) { next[j] ^= gen[j]; next[j + 1] ^= gfMul(gen[j], EXP[i]); } gen = next; }
+      function rsEncode(data) { const rem = new Uint8Array(ecLen); for (let i = 0; i < data.length; i++) { const f = data[i] ^ rem[0]; rem.copyWithin(0, 1); rem[ecLen - 1] = 0; if (f) for (let j = 0; j < ecLen; j++) rem[j] ^= gfMul(gen[j + 1], f); } return rem; }
+      const rawBytes = new TextEncoder().encode(text).slice(0, 62), bits = [];
+      const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+      pushBits(0b0100, 4); pushBits(rawBytes.length, 8); for (const b of rawBytes) pushBits(b, 8);
+      for (let i = 0; i < 4 && bits.length < 512; i++) bits.push(0); while (bits.length % 8 !== 0) bits.push(0);
       const dataBytes = new Uint8Array(64);
-      for (let i = 0; i < bits.length / 8; i++) {
-        let v = 0;
-        for (let b = 0; b < 8; b++) v = (v << 1) | bits[i * 8 + b];
-        dataBytes[i] = v;
-      }
-      const pads = [0xec, 0x11];
-      for (let i = bits.length / 8, p = 0; i < 64; i++, p ^= 1) dataBytes[i] = pads[p];
-
-      const b0 = dataBytes.slice(0, 32);
-      const b1 = dataBytes.slice(32, 64);
-      const ec0 = rsEncode(b0);
-      const ec1 = rsEncode(b1);
-
-      const codewords = [];
-      for (let i = 0; i < 32; i++) codewords.push(b0[i], b1[i]);
-      for (let i = 0; i < 18; i++) codewords.push(ec0[i], ec1[i]);
-
-      const stream = [];
-      for (const cw of codewords) {
-        for (let b = 7; b >= 0; b--) stream.push((cw >>> b) & 1);
-      }
-      for (let i = 0; i < 7; i++) stream.push(0);
-
-      const N = 33;
-      const mat = Array.from({ length: N }, () => new Uint8Array(N));
-      const res = Array.from({ length: N }, () => new Uint8Array(N));
-
-      function placeFinder(r0, c0) {
-        for (let dr = -1; dr <= 7; dr++) {
-          for (let dc = -1; dc <= 7; dc++) {
-            const r = r0 + dr, c = c0 + dc;
-            if (r < 0 || r >= N || c < 0 || c >= N) continue;
-            res[r][c] = 1;
-            const inBox = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
-            const dark = inBox && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
-            mat[r][c] = dark ? 1 : 0;
-          }
-        }
-      }
-
-      placeFinder(0, 0);
-      placeFinder(0, N - 7);
-      placeFinder(N - 7, 0);
-
-      for (let dr = -2; dr <= 2; dr++) {
-        for (let dc = -2; dc <= 2; dc++) {
-          const r = 26 + dr, c = 26 + dc;
-          res[r][c] = 1;
-          mat[r][c] = Math.max(Math.abs(dr), Math.abs(dc)) !== 1 ? 1 : 0;
-        }
-      }
-
-      for (let i = 8; i < N - 8; i++) {
-        res[6][i] = 1; mat[6][i] = (i % 2 === 0) ? 1 : 0;
-        res[i][6] = 1; mat[i][6] = (i % 2 === 0) ? 1 : 0;
-      }
-
-      for (let i = 0; i <= 8; i++) { res[8][i] = 1; res[i][8] = 1; }
-      for (let i = N - 8; i < N; i++) { res[8][i] = 1; res[i][8] = 1; }
-      mat[N - 8][8] = 1;
-
-      let bitIdx = 0;
-      let upward = true;
-      for (let col = N - 1; col > 0; col -= 2) {
-        if (col === 6) col--;
-        for (let step = 0; step < N; step++) {
-          const r = upward ? (N - 1 - step) : step;
-          for (let dc = 0; dc <= 1; dc++) {
-            const c = col - dc;
-            if (!res[r][c]) {
-              let bit = bitIdx < stream.length ? stream[bitIdx++] : 0;
-              if ((r + c) % 2 === 0) bit ^= 1;
-              mat[r][c] = bit;
-            }
-          }
-        }
-        upward = !upward;
-      }
-
-      const fmt = 0x5412;
-      const tlCoords = [
-        [8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],
-        [7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]
-      ];
-      for (let i = 0; i < 15; i++) {
-        const bit = (fmt >>> (14 - i)) & 1;
-        const [r, c] = tlCoords[i];
-        mat[r][c] = bit;
-      }
-      for (let i = 0; i < 7; i++) mat[N - 1 - i][8] = (fmt >>> (14 - i)) & 1;
-      for (let i = 0; i < 8; i++) mat[8][N - 8 + i] = (fmt >>> (7 - i)) & 1;
-
-      let path = '';
-      for (let r = 0; r < N; r++) {
-        for (let c = 0; c < N; c++) {
-          if (mat[r][c]) path += `M${c},${r}h1v1h-1z`;
-        }
-      }
-
+      for (let i = 0; i < bits.length / 8; i++) { let v = 0; for (let b = 0; b < 8; b++) v = (v << 1) | bits[i * 8 + b]; dataBytes[i] = v; }
+      const pads = [0xec, 0x11]; for (let i = bits.length / 8, p = 0; i < 64; i++, p ^= 1) dataBytes[i] = pads[p];
+      const b0 = dataBytes.slice(0, 32), b1 = dataBytes.slice(32, 64), ec0 = rsEncode(b0), ec1 = rsEncode(b1), cw = [];
+      for (let i = 0; i < 32; i++) cw.push(b0[i], b1[i]); for (let i = 0; i < 18; i++) cw.push(ec0[i], ec1[i]);
+      const stream = []; for (const c of cw) for (let b = 7; b >= 0; b--) stream.push((c >>> b) & 1); for (let i = 0; i < 7; i++) stream.push(0);
+      const N = 33, mat = Array.from({ length: N }, () => new Uint8Array(N)), res = Array.from({ length: N }, () => new Uint8Array(N));
+      function pf(r0, c0) { for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) { const r = r0 + dr, c = c0 + dc; if (r < 0 || r >= N || c < 0 || c >= N) continue; res[r][c] = 1; const ib = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6; mat[r][c] = (ib && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4))) ? 1 : 0; } }
+      pf(0, 0); pf(0, N - 7); pf(N - 7, 0);
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) { res[26 + dr][26 + dc] = 1; mat[26 + dr][26 + dc] = Math.max(Math.abs(dr), Math.abs(dc)) !== 1 ? 1 : 0; }
+      for (let i = 8; i < N - 8; i++) { res[6][i] = 1; mat[6][i] = i % 2 === 0 ? 1 : 0; res[i][6] = 1; mat[i][6] = i % 2 === 0 ? 1 : 0; }
+      for (let i = 0; i <= 8; i++) { res[8][i] = 1; res[i][8] = 1; } for (let i = N - 8; i < N; i++) { res[8][i] = 1; res[i][8] = 1; } mat[N - 8][8] = 1;
+      let bi = 0, up = true;
+      for (let col = N - 1; col > 0; col -= 2) { if (col === 6) col--; for (let step = 0; step < N; step++) { const r = up ? (N - 1 - step) : step; for (let dc = 0; dc <= 1; dc++) { const c = col - dc; if (!res[r][c]) { let bit = bi < stream.length ? stream[bi++] : 0; if ((r + c) % 2 === 0) bit ^= 1; mat[r][c] = bit; } } } up = !up; }
+      const fmt = 0x5412, tl = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+      for (let i = 0; i < 15; i++) mat[tl[i][0]][tl[i][1]] = (fmt >>> (14 - i)) & 1;
+      for (let i = 0; i < 7; i++) mat[N - 1 - i][8] = (fmt >>> (14 - i)) & 1; for (let i = 0; i < 8; i++) mat[8][N - 8 + i] = (fmt >>> (7 - i)) & 1;
+      let path = ''; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (mat[r][c]) path += `M${c},${r}h1v1h-1z`;
       return `<svg viewBox="0 0 ${N} ${N}" width="231" height="231" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect width="${N}" height="${N}" fill="#ffffff"/><path d="${path}" fill="#000000"/></svg>`;
     }
-
-    async function keepScreenAwake() {
-      if ('wakeLock' in navigator) {
-        try { await navigator.wakeLock.request('screen'); } catch {}
-      }
-    }
-
     (function initTicket() {
-      const params = new URLSearchParams(window.location.search);
-      const board = normalizeBoard(params.get('b') || params.get('n') || '0112');
-      const paramId = params.get('id');
-      const isFresh = params.has('new');
-      const storageKey = SESSION_PREFIX + board;
-
+      const params = new URLSearchParams(window.location.search), board = normalizeBoard(params.get('b') || params.get('n') || '0112'), paramId = params.get('id'), isFresh = params.has('new'), storageKey = SESSION_PREFIX + board;
       let state = null;
-      if (!isFresh) {
-        try {
-          const raw = sessionStorage.getItem(storageKey) || localStorage.getItem(ACTIVE_TICKET_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed.board === board && (!paramId || parsed.ticketNo === paramId)) {
-              state = parsed;
-            }
-          }
-        } catch {}
-      }
-
-      if (!state || !state.ticketNo || !state.createdAt) {
-        state = {
-          board,
-          ticketNo: paramId && /^\d{10}$/.test(paramId) ? paramId : generateTicketNumber(),
-          createdAt: Date.now()
-        };
-      }
-
-      try {
-        sessionStorage.setItem(storageKey, JSON.stringify(state));
-        localStorage.setItem(ACTIVE_TICKET_KEY, JSON.stringify(state));
-      } catch {}
-
-      if (isFresh && window.history && window.history.replaceState) {
-        const cleanUrl = `./ticket.html?id=${encodeURIComponent(state.ticketNo)}&b=${encodeURIComponent(board)}`;
-        window.history.replaceState(null, '', cleanUrl);
-      }
-
+      if (!isFresh) { try { const raw = sessionStorage.getItem(storageKey) || localStorage.getItem(ACTIVE_TICKET_KEY); if (raw) { const p = JSON.parse(raw); if (p.board === board && (!paramId || p.ticketNo === paramId)) state = p; } } catch {} }
+      if (!state || !state.ticketNo || !state.createdAt) state = { board, ticketNo: paramId && /^\d{10}$/.test(paramId) ? paramId : generateTicketNumber(), createdAt: Date.now() };
+      try { sessionStorage.setItem(storageKey, JSON.stringify(state)); localStorage.setItem(ACTIVE_TICKET_KEY, JSON.stringify(state)); } catch {}
+      if (isFresh && window.history && window.history.replaceState) window.history.replaceState(null, '', `./ticket.html?id=${encodeURIComponent(state.ticketNo)}&b=${encodeURIComponent(board)}`);
       document.getElementById('ticketNo').textContent = state.ticketNo;
       document.getElementById('boardVal').textContent = board;
       document.getElementById('paidDate').textContent = formatPaidDate(state.createdAt);
-
-      const qrPayload = `https://portmone.com.ua/r3/qr/v?t=${state.ticketNo}&b=${board}&m=${MERCHANT_ID}`;
-      document.getElementById('qrSlot').innerHTML = generateQrSvgV4(qrPayload);
-
-      const endAt = state.createdAt + (59 * 60 + 59) * 1000;
-      const timerEl = document.getElementById('timer');
-      const badgeEl = document.getElementById('statusBadge');
-      const textEl = document.getElementById('statusText');
-
-      badgeEl.addEventListener('click', () => {
-        document.body.classList.toggle('quiet-dim');
-      });
-
-      function tick() {
-        const diff = Math.max(0, Math.round((endAt - Date.now()) / 1000));
-        const h = String(Math.floor(diff / 3600)).padStart(2, '0');
-        const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
-        const s = String(diff % 60).padStart(2, '0');
-        timerEl.textContent = `${h}:${m}:${s}`;
-
-        if (diff <= 0) {
-          badgeEl.classList.add('expired');
-          textEl.textContent = 'Неактивний';
-          return false;
-        }
-        return true;
-      }
-
-      if (tick()) {
-        const intervalId = setInterval(() => {
-          if (!tick()) clearInterval(intervalId);
-        }, 1000);
-      }
-
-      keepScreenAwake();
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') keepScreenAwake();
-      });
-
-      document.getElementById('shareBtn').addEventListener('click', () => {
-        if (navigator.share) {
-          navigator.share({
-            title: 'Разовий QR-квиток',
-            text: `Разовий QR-квиток № ${state.ticketNo} · Борт ${board}`,
-            url: window.location.href
-          }).catch(() => {});
-        }
-      });
+      document.getElementById('qrSlot').innerHTML = generateQrSvgV4(`https://portmone.com.ua/r3/qr/v?t=${state.ticketNo}&b=${board}&m=${MERCHANT_ID}`);
+      const endAt = state.createdAt + (59 * 60 + 59) * 1000, timerEl = document.getElementById('timer'), badgeEl = document.getElementById('statusBadge'), textEl = document.getElementById('statusText');
+      badgeEl.addEventListener('click', () => document.body.classList.toggle('quiet-dim'));
+      function tick() { const diff = Math.max(0, Math.round((endAt - Date.now()) / 1000)); timerEl.textContent = `${String(Math.floor(diff / 3600)).padStart(2, '0')}:${String(Math.floor((diff % 3600) / 60)).padStart(2, '0')}:${String(diff % 60).padStart(2, '0')}`; if (diff <= 0) { badgeEl.classList.add('expired'); textEl.textContent = 'Неактивний'; return false; } return true; }
+      if (tick()) { const id = setInterval(() => { if (!tick()) clearInterval(id); }, 1000); }
+      document.getElementById('shareBtn').addEventListener('click', () => { if (navigator.share) navigator.share({ title: 'Разовий QR-квиток', text: `Разовий QR-квиток № ${state.ticketNo} · Борт ${board}`, url: window.location.href }).catch(() => {}); });
     })();
   </script>
 </body>

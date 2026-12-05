@@ -1,12 +1,13 @@
 /**
- * Cloudflare Worker v5: Живий GPS-радар бортів + Табло зупинки (t=3) + Ручний пошук зупинок
+ * Cloudflare Worker v6: GPS-радар + Табло зупинки (t=3) + Ручний пошук зупинок + Розклад/Маршрути КП «ЕАТ»
  * Працює поверх офіційного фіду city.dozor.tech (місто: iv-frankivsk).
- * КП «Електроавтотранс» (Івано-Франківськ).
  *
  * Ендпоінти:
- *  - ?lat=48.9226&lon=24.7111[&r=550]  -> живі машини поруч + найближча зупинка + табло
+ *  - ?lat=48.9226&lon=24.7111[&r=550]     -> живі машини поруч + найближча зупинка + табло
  *  - ?action=stops[&q=цум][&lat=...&lon=...] -> пошук зупинок КП «ЕАТ» за назвою
- *  - ?stopId=12345                     -> табло прибуття та машини для обраної вручну зупинки
+ *  - ?stopId=12345                        -> табло прибуття та машини для обраної вручну зупинки
+ *  - ?action=routes                       -> повний каталог маршрутів КП «ЕАТ»
+ *  - ?action=route&routeId=123            -> зупинки маршруту + живі борти на лінії зараз
  */
 
 const CITY_SLUG = 'iv-frankivsk';
@@ -151,10 +152,11 @@ async function getMunicipalCatalog() {
       const sLon = z.ctr?.lng ?? z.pt?.lng;
       if (typeof sLat !== 'number' || typeof sLon !== 'number') continue;
       const sName = Array.isArray(z.nm) ? (z.nm[1] || z.nm[0] || '') : String(z.nm || '');
-      routeStops.push({ id: z.id, lat: sLat, lon: sLon });
+      const cleanName = sName.trim();
+      routeStops.push({ id: z.id, name: cleanName, lat: sLat, lon: sLon });
 
       if (!stopsMap.has(z.id)) {
-        stopsMap.set(z.id, { id: z.id, name: sName.trim(), norm: normText(sName), lat: sLat, lon: sLon, routes: [] });
+        stopsMap.set(z.id, { id: z.id, name: cleanName, norm: normText(cleanName), lat: sLat, lon: sLon, routes: [] });
       }
       const st = stopsMap.get(z.id);
       const rKey = `${type}:${ref}`;
@@ -166,7 +168,6 @@ async function getMunicipalCatalog() {
     routes.set(r.id, { id: r.id, ref, type, title, stops: routeStops });
   }
 
-  // Групуємо зупинки з однаковою назвою для зручного пошуку (об'єднуємо обидва боки вулиці)
   const groupedByName = new Map();
   for (const st of stopsMap.values()) {
     if (!st.name) continue;
@@ -257,12 +258,82 @@ export default {
       const url = new URL(request.url);
       const action = url.searchParams.get('action') || '';
       const stopIdParam = url.searchParams.get('stopId');
+      const routeIdParam = url.searchParams.get('routeId');
       const latParam = parseFloat(url.searchParams.get('lat'));
       const lonParam = parseFloat(url.searchParams.get('lon'));
 
       const catalog = await getMunicipalCatalog();
 
-      // РЕЖИМ A: Пошук зупинок вручну (?action=stops&q=...)
+      // РЕЖИМ 1: Каталог усіх маршрутів КП «ЕАТ» (?action=routes)
+      if (action === 'routes') {
+        const list = Array.from(catalog.routes.values())
+          .map(r => ({
+            id: r.id,
+            ref: r.ref,
+            type: r.type,
+            title: r.title,
+            stopsCount: r.stops.length
+          }))
+          .sort((a, b) => {
+            if (a.type !== b.type) return a.type === 'trolleybus' ? -1 : 1;
+            return (parseInt(a.ref, 10) || 999) - (parseInt(b.ref, 10) || 999);
+          });
+
+        return new Response(JSON.stringify({ ok: true, routes: list }), { headers: CORS_HEADERS });
+      }
+
+      // РЕЖИМ 2: Деталі маршруту + живі борти на лінії (?action=route&routeId=...)
+      if (action === 'route' && routeIdParam) {
+        const rId = parseInt(routeIdParam, 10);
+        const rt = catalog.routes.get(rId);
+        if (!rt) {
+          return new Response(JSON.stringify({ ok: false, error: 'Маршрут не знайдено' }), {
+            status: 404,
+            headers: CORS_HEADERS
+          });
+        }
+
+        const cookie = await ensureCookie(false);
+        const rawGroups = await fetchDevicesBatch(cookie, [rId]);
+        const activeVehicles = [];
+
+        for (const grp of rawGroups) {
+          for (const dev of (grp.dvs || [])) {
+            const gNb = String(dev.gNb || dev.bNb || '').trim();
+            const board = extractBoardNumber(gNb);
+            if (!board) continue;
+            activeVehicles.push({
+              board,
+              plate: gNb,
+              spd: typeof dev.spd === 'number' ? dev.spd : 0
+            });
+          }
+        }
+
+        // Унікальні зупинки за порядком проходження
+        const seenStopNames = new Set();
+        const uniqueStops = [];
+        for (const s of rt.stops) {
+          const k = normText(s.name);
+          if (!s.name || seenStopNames.has(k)) continue;
+          seenStopNames.add(k);
+          uniqueStops.push({ id: s.id, name: s.name });
+        }
+
+        return new Response(JSON.stringify({
+          ok: true,
+          route: {
+            id: rt.id,
+            ref: rt.ref,
+            type: rt.type,
+            title: rt.title,
+            stops: uniqueStops,
+            vehicles: activeVehicles
+          }
+        }), { headers: CORS_HEADERS });
+      }
+
+      // РЕЖИМ 3: Пошук зупинок вручну (?action=stops&q=...)
       if (action === 'stops') {
         const q = normText(url.searchParams.get('q') || '');
         const hasCoords = Number.isFinite(latParam) && Number.isFinite(lonParam);
@@ -283,7 +354,6 @@ export default {
             (a, b) => haversineMeters(latParam, lonParam, a.lat, a.lon) - haversineMeters(latParam, lonParam, b.lat, b.lon)
           );
         } else {
-          // Без пошуку і без GPS — найпопулярніші вузлові зупинки (найбільше маршрутів)
           matches = [...matches].sort((a, b) => b.routes.length - a.routes.length);
         }
 
@@ -300,7 +370,7 @@ export default {
         return new Response(JSON.stringify({ ok: true, stops: out }), { headers: CORS_HEADERS });
       }
 
-      // РЕЖИМ B: Ручний вибір зупинки (?stopId=...) або GPS (?lat=...&lon=...)
+      // РЕЖИМ 4: Ручний вибір зупинки (?stopId=...) або GPS (?lat=...&lon=...)
       let lat = latParam;
       let lon = lonParam;
       let manualStop = null;
@@ -320,7 +390,7 @@ export default {
       }
 
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-        return new Response(JSON.stringify({ ok: false, error: 'Передайте ?lat=...&lon=... або ?stopId=... або ?action=stops' }), {
+        return new Response(JSON.stringify({ ok: false, error: 'Передайте ?lat=...&lon=... або ?stopId=... або ?action=routes' }), {
           status: 400,
           headers: CORS_HEADERS
         });

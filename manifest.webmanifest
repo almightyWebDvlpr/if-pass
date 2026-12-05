@@ -1,14 +1,14 @@
 {
   "name": "Проїзд · Івано-Франківськ",
   "short_name": "ІФ Проїзд",
-  "description": "Швидкий генератор оплати проїзду КП Електроавтотранс (Івано-Франківськ) з живим GPS-радаром та табло зупинки DozoR",
+  "description": "Оплата проїзду, живе табло зупинок та розклад маршрутів КП Електроавтотранс (Івано-Франківськ)",
   "lang": "uk",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#060608",
-  "theme_color": "#060608",
+  "background_color": "#050507",
+  "theme_color": "#050507",
   "icons": [
     {
       "src": "./icons/icon-192.png",
