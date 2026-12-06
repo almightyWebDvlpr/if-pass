@@ -731,7 +731,14 @@
     /* Реальна карта Leaflet */
     #liveMap { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; background: var(--map-base); }
     .leaflet-control-attribution { display: none !important; }
-    .leaflet-container { background: var(--map-base) !important; font-family: 'Inter', sans-serif; }
+        .leaflet-container { background: var(--map-base) !important; font-family: 'Inter', sans-serif; }
+    :root[data-theme="light"] .leaflet-tile-pane { filter: grayscale(100%) contrast(1.04) brightness(1.02); }
+    :root[data-theme="dark"] .leaflet-tile-pane { filter: grayscale(100%) invert(100%) brightness(0.84) contrast(1.12); }
+    .board-dir-pills { display: none; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .board-dir-pills.visible { display: flex; }
+    .board-dir-pills::-webkit-scrollbar { display: none; }
+    .bd-pill { flex-shrink: 0; height: 29px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--glass-border); background: var(--glass-card); color: var(--text-muted); font-family: 'Inter', sans-serif; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .bd-pill.active { background: var(--cta-bg); color: var(--cta-text); border-color: transparent; }
 
     /* Маркери транспорту в реальному часі зі стрілкою напрямку */
     .bus-marker-wrap { background: transparent !important; border: none !important; }
@@ -913,6 +920,7 @@
             </button>
           </div>
 
+          <div class="board-dir-pills" id="boardDirPills" role="tablist" aria-label="Напрямок руху"></div>
           <div class="arrivals-list" id="arrivalsList">
             <div class="board-empty">
               <span>Натисніть значок геопозиції або введіть назву зупинки вище.</span>
@@ -1075,7 +1083,7 @@
     let dirSpun = false;
     let sheetExpandedMap = false;
 
-    let liveState = { scanning: false, stop: null, manualStopId: null, vehicles: [], arrivals: [], selectedVehicle: null, updatedAt: null };
+    let liveState = { scanning: false, stop: null, manualStopId: null, vehicles: [], arrivals: [], selectedVehicle: null, updatedAt: null, boardDirFilter: 'all' };
     let scannerStream = null;
     let scannerRaf = null;
 
@@ -1110,11 +1118,11 @@
 
     function updateMapTiles(theme) {
       if (!liveMap || typeof L === 'undefined') return;
-      if (mapTileLayer) liveMap.removeLayer(mapTileLayer);
-      const url = theme === 'dark'
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-      mapTileLayer = L.tileLayer(url, { maxZoom: 19, subdomains: 'abcd' }).addTo(liveMap);
+      if (!mapTileLayer) {
+        mapTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19
+        }).addTo(liveMap);
+      }
     }
 
     async function fetchAllCityVehicles() {
@@ -1933,6 +1941,8 @@
       });
     }
 
+    function setBoardDirFilter(dir) { vibrate(6); liveState.boardDirFilter = dir; renderStopBoard(); }
+
     function renderStopBoard() {
       const kicker = document.getElementById('boardKicker'), title = document.getElementById('boardStopName'), updated = document.getElementById('boardUpdated'), list = document.getElementById('arrivalsList');
       const stopInp = document.getElementById('stopSearchInput');
@@ -1956,13 +1966,31 @@
         return;
       }
 
+      const pillsWrap = document.getElementById('boardDirPills');
+      const uniqueDirs = Array.from(new Set(liveState.arrivals.map(a => a.dirLabel).filter(Boolean)));
+      if (uniqueDirs.length >= 2) {
+        if (liveState.boardDirFilter !== 'all' && !uniqueDirs.includes(liveState.boardDirFilter)) liveState.boardDirFilter = 'all';
+        pillsWrap.classList.add('visible');
+        pillsWrap.innerHTML = `<button type="button" class="bd-pill${liveState.boardDirFilter === 'all' ? ' active' : ''}" onclick="setBoardDirFilter('all')">Усі (${liveState.arrivals.length})</button>` +
+          uniqueDirs.map(d => `<button type="button" class="bd-pill${liveState.boardDirFilter === d ? ' active' : ''}" onclick="setBoardDirFilter('${escapeHtml(d).replace(/'/g, "\'")}')">${escapeHtml(prettifyStopName(d))}</button>`).join('');
+      } else {
+        liveState.boardDirFilter = 'all';
+        pillsWrap.classList.remove('visible');
+        pillsWrap.innerHTML = '';
+      }
+
+      const visibleArrivals = liveState.boardDirFilter === 'all'
+        ? liveState.arrivals
+        : liveState.arrivals.filter(a => a.dirLabel === liveState.boardDirFilter);
+
       list.innerHTML = '';
-      liveState.arrivals.forEach(item => {
+      visibleArrivals.forEach(item => {
         const btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'arrival-row';
         const trolley = isTrolleyType(item.type), isSoon = item.eta <= 3;
         const boardMeta = item.board ? `Борт ${escapeHtml(item.board)}` : (trolley ? 'Тролейбус КП «ЕАТ»' : 'Автобус КП «ЕАТ»');
-        btn.innerHTML = `<div class="arr-left"><span class="arr-badge ${trolley ? 'trolley' : ''}">${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span><div class="arr-info"><span class="arr-dir">${escapeHtml(item.title || `Маршрут №${item.route}`)}</span><span class="arr-meta">${boardMeta}</span></div></div><div class="arr-eta"><span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span><span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span></div>`;
+        const dirText = prettifyStopName(item.dirLabel || item.title || `Маршрут №${item.route}`);
+        btn.innerHTML = `<div class="arr-left"><span class="arr-badge ${trolley ? 'trolley' : ''}">${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span><div class="arr-info"><span class="arr-dir">${escapeHtml(dirText)}</span><span class="arr-meta">${boardMeta}</span></div></div><div class="arr-eta"><span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span><span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span></div>`;
         btn.onclick = () => { if (!item.board) return; selectLiveVehicle({ board: item.board, route: item.route, type: item.type, title: item.title, dist: item.dist }); switchMode('pay'); };
         list.appendChild(btn);
       });

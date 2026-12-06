@@ -944,18 +944,40 @@ async function fetchDevicesBatch(cookie, idsBatch) {
   return txt ? (Array.isArray(JSON.parse(txt)?.data) ? JSON.parse(txt).data : []) : [];
 }
 
-async function fetchStopArrivals(cookie, stopIds) {
+async function fetchStopArrivalsByStop(cookie, stopIds) {
   if (!stopIds.length) return [];
-  try {
-    const r = await fetch(`${DOZOR_BASE}/data?t=3&p=${stopIds.join(',')}`, { headers: { 'Cookie': cookie, 'Referer': `${DOZOR_BASE}/ua`, 'X-Requested-With': 'XMLHttpRequest', 'User-Agent': UA } });
-    const txt = await r.text();
-    if (!txt) return [];
-    const d = JSON.parse(txt)?.data;
-    if (!d) return [];
-    const list = [];
-    for (const key of ['a1', 'a2', 'a3']) if (Array.isArray(d[key])) for (const item of d[key]) list.push(item);
-    return list;
-  } catch { return []; }
+  const results = await Promise.all(stopIds.map(async sid => {
+    try {
+      const r = await fetch(`${DOZOR_BASE}/data?t=3&p=${sid}`, { headers: { 'Cookie': cookie, 'Referer': `${DOZOR_BASE}/ua`, 'X-Requested-With': 'XMLHttpRequest', 'User-Agent': UA } });
+      const txt = await r.text();
+      if (!txt) return [];
+      const d = JSON.parse(txt)?.data;
+      if (!d) return [];
+      const list = [];
+      for (const key of ['a1', 'a2', 'a3']) {
+        if (Array.isArray(d[key])) {
+          for (const item of d[key]) list.push({ ...item, _stopId: sid });
+        }
+      }
+      return list;
+    } catch { return []; }
+  }));
+  return results.flat();
+}
+
+function resolveArrivalDirection(rt, stopId) {
+  const stops = Array.isArray(rt?.stops) ? rt.stops : [];
+  if (stops.length < 2) return rt?.title || '';
+  const idx = stops.findIndex(s => s.id === stopId);
+  if (idx === -1) return rt.title || '';
+  const total = stops.length;
+  const half = Math.floor(total / 2);
+  // In DozoR, circular/bidirectional routes list forward stops (0..half) then return stops (half..total-1)
+  const targetStop = idx < half ? stops[half] : stops[total - 1];
+  const nextStop = stops[idx + 1] || targetStop;
+  const destName = (targetStop?.name || nextStop?.name || '').trim();
+  if (destName) return `→ ${destName}`;
+  return rt.title || '';
 }
 
 export default {
@@ -1089,7 +1111,7 @@ export default {
       if (!candidateIds.length) candidateIds = catalog.allDozorIds;
       const chunks = [];
       for (let i = 0; i < candidateIds.length; i += 5) chunks.push(candidateIds.slice(i, i + 5));
-      const [batchResults, rawArrivals] = await Promise.all([Promise.all(chunks.map(ch => fetchDevicesBatch(cookie, ch))), fetchStopArrivals(cookie, stopIdsForBoard)]);
+      const [batchResults, rawArrivals] = await Promise.all([Promise.all(chunks.map(ch => fetchDevicesBatch(cookie, ch))), fetchStopArrivalsByStop(cookie, stopIdsForBoard)]);
 
       const vehicles = [], deviceById = new Map(), closestByRoute = new Map();
       for (const groupList of batchResults) {
@@ -1120,13 +1142,14 @@ export default {
         const etaMin = parseInt(item.t, 10);
         if (!Number.isFinite(etaMin) || etaMin < 0 || etaMin > 90) continue;
         const dev = (item.dId != null ? deviceById.get(item.dId) : null) || closestByRoute.get(rId) || null;
-        const dedupKey = `${rId}:${etaMin}:${dev?.board || ''}`;
+        const dirLabel = resolveArrivalDirection(rt, item._stopId);
+        const dedupKey = `${rId}:${item._stopId}:${etaMin}:${dev?.board || ''}`;
         if (seenArr.has(dedupKey)) continue;
         seenArr.add(dedupKey);
-        arrivals.push({ route: rt.ref, type: rt.type, title: rt.title, eta: etaMin, board: dev?.board || '', dist: dev?.dist ?? null });
+        arrivals.push({ route: rt.ref, type: rt.type, title: dirLabel || rt.title, fullTitle: rt.title, stopId: item._stopId, dirLabel, eta: etaMin, board: dev?.board || '', dist: dev?.dist ?? null });
       }
       arrivals.sort((a, b) => a.eta - b.eta);
-      if (!arrivals.length && vehicles.length) for (const v of vehicles.slice(0, 6)) arrivals.push({ route: v.route, type: v.type, title: v.title, eta: Math.max(1, Math.round(v.dist / 260)), board: v.board, dist: v.dist });
+      if (!arrivals.length && vehicles.length) for (const v of vehicles.slice(0, 6)) arrivals.push({ route: v.route, type: v.type, title: v.title, fullTitle: v.title, stopId: null, dirLabel: '', eta: Math.max(1, Math.round(v.dist / 260)), board: v.board, dist: v.dist });
 
       return new Response(JSON.stringify({ ok: true, city: CITY_SLUG, checkedRoutes: candidateIds.length, stop: nearestStop, vehicles: vehicles.slice(0, 24), arrivals: arrivals.slice(0, 12) }), { headers: CORS_HEADERS });
     } catch (err) {
