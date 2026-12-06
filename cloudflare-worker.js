@@ -1,11 +1,11 @@
 /**
- * Cloudflare Worker v10/v12:
+ * Cloudflare Worker v13:
  *  - Живий GPS-радар бортів + Табло прибуття на зупинку (city.dozor.tech, місто: iv-frankivsk)
  *  - Ручний пошук зупинок КП «ЕАТ»
  *  - Погодинний розклад з https://if.rozklad.in.ua/:
  *      * Декодування HEX/DEC сутностей (&#x410; -> А, &#x412; -> В) одразу при завантаженні HTML
- *      * НЕЗАЛЕЖНИЙ парсинг кожної таблиці/блоку графіка (leaf-table + детекція скидання години 21 -> 6)
- *      * Точне розділення «Робочі дні» та «Вихідні»
+ *      * Надійний пошук кнопки зміни напрямку (⇅) + синхронізація зупинок і назви напрямку
+ *      * Прив'язка зупинок if.rozklad.in.ua до DozoR stopId для переходу на живе Табло
  */
 
 const CITY_SLUG = 'iv-frankivsk';
@@ -124,7 +124,8 @@ function cleanRouteTitle(nmField) {
 function normText(s) {
   return String(s || '')
     .toLowerCase()
-    .replace(/['’`"«».,\-]/g, ' ')
+    .replace(/['’`"«».,\-()]/g, ' ')
+    .replace(/\b(вул|вулиця|м-н|мн|с|село|селище|пл|площа|просп|пр|бульвар|бул|посадка)\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -574,6 +575,7 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     }
   ];
 
+  // Витягуємо всі посилання, щоб надійно знайти кнопку зміни напрямку (⇅) та зупинки маршруту
   let reversePath = '';
   const rozkladStops = [];
   const seenPaths = new Set();
@@ -581,13 +583,18 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
 
   let curPathname = '';
   let baseRoutePrefix = '';
+  let curScheduleId = '';
   try {
     const curU = new URL(pageUrl);
     curPathname = curU.pathname + curU.search;
-    const mPref = curU.pathname.match(/^(\/home\/schedule\/\d+|\/schedule\/\d+|\/route\/\d+)/i);
-    if (mPref) baseRoutePrefix = mPref[1];
+    const mPref = curU.pathname.match(/^(\/home\/schedule\/(\d+)|\/schedule\/(\d+)|\/route\/(\d+))/i);
+    if (mPref) {
+      baseRoutePrefix = mPref[1];
+      curScheduleId = mPref[2] || mPref[3] || mPref[4] || '';
+    }
   } catch {}
 
+  const headerLimit = workIdxMatch ? workIdxMatch.index : Math.min(bodyHtml.length, 6000);
   const aRe = /<a\b([^>]*?)href=["']([^"'#]+)["']([^>]*)>([\s\S]*?)<\/a>/gi;
   let am;
   while ((am = aRe.exec(bodyHtml)) !== null) {
@@ -606,15 +613,29 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     const fullPath = u.pathname + u.search;
     const label = stripTagsToText(innerRaw);
 
-    if (
-      !reversePath &&
-      fullPath !== curPathname &&
-      (/reverse|direction|change|swap|зворот/i.test(attrs + ' ' + fullPath) ||
-        /[⇅↑↓⇄]/.test(innerRaw) ||
-        (/fa-exchange|fa-arrows|glyphicon-transfer|bi-arrow-down-up|svg|img/i.test(innerRaw) && !label && /schedule|route/i.test(fullPath)))
-    ) {
-      reversePath = fullPath;
-      continue;
+    // 1. Пошук кнопки зміни напрямку (⇅):
+    //    - явні ключові слова в attrs/href/innerRaw
+    //    - або посилання в шапці на інший /schedule/ без текстового підпису (тільки іконка/img/svg/span)
+    //    - або посилання з текстом "зворот" / "напрям"
+    const isScheduleLink = /\/(?:home\/)?schedule\/|\/route\//i.test(u.pathname) || /[?&](?:dir|direction|route|id)=/i.test(u.search);
+    const isDifferentPath = fullPath !== curPathname && u.pathname !== '/';
+    const hasReverseHint =
+      /reverse|direction|change|swap|invert|back|зворот|напрям|dir=/i.test(attrs + ' ' + fullPath + ' ' + label) ||
+      /[⇅↑↓⇄⇆]/.test(innerRaw) ||
+      /fa-exchange|fa-arrows|glyphicon-transfer|bi-arrow-down-up|arrow|swap|change|revert/i.test(innerRaw);
+    const isHeaderIconScheduleLink =
+      am.index < headerLimit &&
+      isScheduleLink &&
+      isDifferentPath &&
+      !label &&
+      /<(?:img|svg|i|span|div)\b/i.test(innerRaw);
+
+    if (!reversePath && isDifferentPath && (hasReverseHint || isHeaderIconScheduleLink)) {
+      // Переконуємося, що це не кнопка «← назад» на головну
+      if (!/^назад$/i.test(label) && u.pathname !== '/home' && u.pathname !== '/home/index') {
+        reversePath = fullPath;
+        continue;
+      }
     }
 
     if (!label || label.length < 2 || label.length > 85) continue;
@@ -640,12 +661,38 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     });
   }
 
+  // Запасний пошук кнопки напрямку через onclick="location.href='...'" або data-url
+  if (!reversePath) {
+    const onclickRe = /(?:onclick|data-url|data-href)=["'][^"']*?(\/(?:home\/)?schedule\/[^"' \)]+)/gi;
+    let om;
+    while ((om = onclickRe.exec(bodyHtml.slice(0, headerLimit))) !== null) {
+      const p = om[1];
+      if (p && p !== curPathname) {
+        reversePath = p;
+        break;
+      }
+    }
+  }
+
   if (!activeStopName && rozkladStops.length > 0) {
     activeStopName = rozkladStops[0].name;
   }
 
+  // Формуємо назву поточного напрямку (з першої та останньої зупинки або заголовка сторінки)
+  let directionTitle = '';
+  if (rozkladStops.length >= 2) {
+    directionTitle = `${rozkladStops[0].name} → ${rozkladStops[rozkladStops.length - 1].name}`;
+  } else {
+    const hMatch = bodyHtml.slice(0, headerLimit).match(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/i);
+    if (hMatch) {
+      const ht = stripTagsToText(hMatch[1]).replace(/^\d+[а-яіїєґa-z()\*]*\s*/i, '').trim();
+      if (ht.length >= 4 && !/робочі|вихідні/i.test(ht)) directionTitle = ht;
+    }
+  }
+
   return {
     sourceUrl: pageUrl,
+    directionTitle,
     stopName: activeStopName,
     reversePath,
     bannerNote: rule?.bannerNote || '',
@@ -655,7 +702,24 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
   };
 }
 
-async function getRouteScheduleFromRozklad(type, ref, customPath = '') {
+function attachDozorStopIds(rozkladStops, catalogStops) {
+  if (!Array.isArray(rozkladStops) || !rozkladStops.length || !Array.isArray(catalogStops)) return rozkladStops;
+  return rozkladStops.map(rs => {
+    const rn = normText(rs.name);
+    let matchedId = null;
+    if (rn) {
+      const exact = catalogStops.find(cs => cs.norm === rn);
+      if (exact) matchedId = exact.id;
+      else {
+        const partial = catalogStops.find(cs => cs.norm && (cs.norm.includes(rn) || rn.includes(cs.norm)));
+        if (partial) matchedId = partial.id;
+      }
+    }
+    return { ...rs, dozorStopId: matchedId };
+  });
+}
+
+async function getRouteScheduleFromRozklad(type, ref, customPath = '', catalogStops = []) {
   const normRef = normalizeRefKey(ref);
   const rule = getSpecialRouteRule(normRef);
 
@@ -679,6 +743,7 @@ async function getRouteScheduleFromRozklad(type, ref, customPath = '') {
       return {
         found: !!rule,
         sourceUrl: `${ROZKLAD_BASE}/`,
+        directionTitle: '',
         stopName: '',
         reversePath: '',
         bannerNote: rule?.bannerNote || '',
@@ -697,18 +762,20 @@ async function getRouteScheduleFromRozklad(type, ref, customPath = '') {
     return {
       found: true,
       sourceUrl: parsed.sourceUrl,
+      directionTitle: parsed.directionTitle,
       stopName: parsed.stopName,
       reversePath: parsed.reversePath,
       bannerNote: parsed.bannerNote,
       linkedRef: parsed.linkedRef,
       days: parsed.days,
-      rozkladStops: parsed.rozkladStops
+      rozkladStops: attachDozorStopIds(parsed.rozkladStops, catalogStops)
     };
   } catch (err) {
     return {
       found: false,
       sourceUrl: `${ROZKLAD_BASE}/`,
       error: String(err.message || err),
+      directionTitle: '',
       bannerNote: rule?.bannerNote || '',
       linkedRef: rule?.linkedRef || '',
       days: [
@@ -859,12 +926,17 @@ export default {
       const latParam = parseFloat(url.searchParams.get('lat'));
       const lonParam = parseFloat(url.searchParams.get('lon'));
 
+      const catalog = await getMunicipalCatalog();
+
       if (action === 'schedule') {
-        const schedule = await getRouteScheduleFromRozklad(url.searchParams.get('type') || 'trolleybus', url.searchParams.get('ref') || '', url.searchParams.get('path') || '');
+        const schedule = await getRouteScheduleFromRozklad(
+          url.searchParams.get('type') || 'trolleybus',
+          url.searchParams.get('ref') || '',
+          url.searchParams.get('path') || '',
+          catalog.groupedStops
+        );
         return new Response(JSON.stringify({ ok: true, schedule }), { headers: CORS_HEADERS });
       }
-
-      const catalog = await getMunicipalCatalog();
 
       if (action === 'routes') {
         return new Response(JSON.stringify({ ok: true, routes: await buildMergedRoutesList(catalog) }), { headers: CORS_HEADERS });
@@ -879,7 +951,10 @@ export default {
           let baseDozorRoute = null;
           for (const r of catalog.routes.values()) if (r.type === vType && normalizeRefKey(r.ref) === baseNum) { baseDozorRoute = r; break; }
           const cookie = await ensureCookie(false);
-          const [rawGroups, schedule] = await Promise.all([baseDozorRoute ? fetchDevicesBatch(cookie, [baseDozorRoute.dozorId]) : Promise.resolve([]), getRouteScheduleFromRozklad(vType, vRef, schedPath)]);
+          const [rawGroups, schedule] = await Promise.all([
+            baseDozorRoute ? fetchDevicesBatch(cookie, [baseDozorRoute.dozorId]) : Promise.resolve([]),
+            getRouteScheduleFromRozklad(vType, vRef, schedPath, catalog.groupedStops)
+          ]);
           const activeVehicles = [];
           for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); if (board) activeVehicles.push({ board, plate: gNb, spd: typeof dev.spd === 'number' ? dev.spd : 0 }); }
           let title = vRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : vRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище (вихідні дні)' : `Маршрут №${vRef}`;
@@ -890,7 +965,10 @@ export default {
         const rt = catalog.routes.get(String(routeIdParam));
         if (!rt) return new Response(JSON.stringify({ ok: false, error: 'Маршрут не знайдено' }), { status: 404, headers: CORS_HEADERS });
         const cookie = await ensureCookie(false);
-        const [rawGroups, schedule] = await Promise.all([fetchDevicesBatch(cookie, [rt.dozorId]), getRouteScheduleFromRozklad(rt.type, rt.ref, schedPath)]);
+        const [rawGroups, schedule] = await Promise.all([
+          fetchDevicesBatch(cookie, [rt.dozorId]),
+          getRouteScheduleFromRozklad(rt.type, rt.ref, schedPath, catalog.groupedStops)
+        ]);
         const activeVehicles = [];
         for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); if (board) activeVehicles.push({ board, plate: gNb, spd: typeof dev.spd === 'number' ? dev.spd : 0 }); }
         const seenStopNames = new Set(), uniqueStops = [];

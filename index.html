@@ -344,7 +344,6 @@
     .manual-prompt-btn.geo-cta { border-color: var(--emerald-border); color: var(--emerald); background: var(--emerald-soft); }
     .board-foot-note { font-size: 11px; color: var(--pass-muted); text-align: center; }
 
-    /* Таби типу транспорту в Розкладі: тільки Тролейбуси / Автобуси з бордером в колір типу */
     .type-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .type-tab {
       height: 36px;
@@ -372,10 +371,21 @@
     .f-pill.active { background: var(--cta-bg); color: var(--cta-text); border-color: transparent; }
     .f-pill .cnt { font-family: 'Space Grotesk', sans-serif; font-size: 10px; opacity: 0.75; }
 
-    .rd-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--subtab-bg); }
-    .rd-subtab { height: 32px; border: none; border-radius: 9px; background: transparent; color: var(--pass-muted); font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; transition: all 0.18s var(--ease-out); }
-    .rd-subtab.active { background: var(--pass-pill-bg); color: var(--pass-text); box-shadow: var(--pass-pill-shadow); }
+    /* Контрастні таби Графік руху | Зупинки (N) */
+    .rd-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 4px; border-radius: 13px; background: var(--subtab-bg); border: 1px solid var(--pass-divider); }
+    .rd-subtab { height: 34px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--pass-muted); font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; transition: all 0.18s var(--ease-out); }
+    .rd-subtab.active { background: var(--cta-bg); color: var(--cta-text); box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.25); }
     .rd-subtab .cnt { font-family: 'Space Grotesk', sans-serif; font-size: 10.5px; color: var(--emerald); font-weight: 700; }
+    .rd-subtab.active .cnt { color: var(--cta-text); opacity: 0.82; }
+
+    /* Панель зміни напрямку руху (⇅) */
+    .dir-switch-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); box-shadow: var(--pass-pill-shadow); }
+    .dir-switch-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .dir-switch-kicker { font-size: 9px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pass-muted); }
+    .dir-switch-text { font-size: 12px; font-weight: 600; color: var(--pass-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dir-swap-btn { height: 32px; padding: 0 11px; border-radius: 9px; border: 1.5px solid var(--trolley-color); background: var(--trolley-soft); color: var(--trolley-color); font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 700; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; transition: transform 0.12s ease; }
+    .dir-swap-btn.bus { border-color: var(--bus-color); background: var(--bus-soft); color: var(--bus-color); }
+    .dir-swap-btn:active { transform: scale(0.94); }
 
     .route-detail-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--pass-divider); }
     .back-link-btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 9px; border: 1px solid var(--pass-pill-border); background: var(--pass-pill-bg); color: var(--pass-text); font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -386,7 +396,6 @@
 
     .sched-controls-row { display: flex; align-items: center; gap: 6px; }
     .sched-stop-select { flex: 1; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--pass-pill-border); background: var(--input-bg); color: var(--pass-text); font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 500; outline: none; min-width: 0; }
-    .reverse-dir-btn { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--pass-pill-border); background: var(--pass-pill-bg); color: var(--pass-text); font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; }
 
     .active-boards-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -608,7 +617,6 @@
             <button type="button" id="routeFilterClear" class="input-action-btn hidden" onclick="clearRouteFilter()" aria-label="Очистити пошук маршруту">✕</button>
           </div>
 
-          <!-- Лише 2 таби з бордерами в колір типу транспорту -->
           <div class="type-tabs" role="tablist" aria-label="Тип транспорту">
             <button type="button" class="type-tab trolley active" id="rfTrolley" onclick="setRouteTypeFilter('trolleybus')">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3l2 4M16 3l-2 4"/><rect x="5" y="7" width="14" height="12" rx="2.5"/><path d="M5 13h14M8.5 16h.01M15.5 16h.01"/></svg>
@@ -648,6 +656,16 @@
             <div class="active-boards-wrap" id="rdBoardsList"></div>
           </div>
 
+          <!-- Панель зміни напрямку руху (⇅) — змінює розклад, заголовок і зупинки -->
+          <div id="rdDirBar" class="dir-switch-bar" style="display:none;">
+            <div class="dir-switch-info">
+              <span class="dir-switch-kicker">Напрямок руху</span>
+              <span class="dir-switch-text" id="rdDirText">—</span>
+            </div>
+            <button type="button" id="rdDirBtn" class="dir-swap-btn" onclick="reverseCurrentRouteDirection()">⇅ Змінити</button>
+          </div>
+
+          <!-- Контрастний перемикач: Графік руху | Зупинки (N) -->
           <div class="rd-subtabs" id="rdSubtabs" style="display:none;" role="tablist" aria-label="Розділ маршруту">
             <button type="button" class="rd-subtab active" id="rdTabSched" onclick="switchRouteSubtab('schedule')">Графік руху</button>
             <button type="button" class="rd-subtab" id="rdTabStops" onclick="switchRouteSubtab('stops')">Зупинки <span class="cnt" id="rdStopsCnt">(0)</span></button>
@@ -656,7 +674,7 @@
           <div id="rdTimetableWrap" style="display:flex;flex-direction:column;gap:9px;"></div>
 
           <div id="rdStopsWrap" class="stops-view-wrap" style="display:none;">
-            <div class="stops-view-hint">Натисніть на будь-яку зупинку, щоб відкрити її живе табло прибуття:</div>
+            <div class="stops-view-hint">Натисніть на зупинку, щоб відкрити її живе табло або графік:</div>
             <div class="arrivals-list" id="rdStopsList" style="max-height:none;"></div>
           </div>
         </div>
@@ -841,11 +859,8 @@
     function renderRoutesCatalog() {
       const list = document.getElementById('routesCatalogList');
       const q = (document.getElementById('routeFilterInput')?.value || '').trim().toLowerCase();
-      // Якщо користувач ввів пошуковий запит — шукаємо по обох типах, щоб не доводилося перемикати таб вручну; без запиту показуємо обраний таб
       const filtered = routesCatalog.filter(r => {
-        if (q) {
-          return r.ref.toLowerCase().includes(q) || (r.title || '').toLowerCase().includes(q);
-        }
+        if (q) return r.ref.toLowerCase().includes(q) || (r.title || '').toLowerCase().includes(q);
         return r.type === routeTypeFilter;
       });
       if (!filtered.length) { list.innerHTML = '<div class="board-empty">Маршрутів за таким запитом не знайдено.</div>'; return; }
@@ -898,6 +913,61 @@
       return hoursArr.reduce((acc, row) => acc + (row.mins ? row.mins.length : 0), 0);
     }
 
+    function reverseCurrentRouteDirection() {
+      const rev = currentRouteDetail?.schedule?.reversePath;
+      if (!rev) return;
+      loadStopScheduleOnRoute(rev, true);
+    }
+
+    function renderRouteStopsList() {
+      if (!currentRouteDetail) return;
+      const rt = currentRouteDetail;
+      const rozStops = Array.isArray(rt.schedule?.rozkladStops) ? rt.schedule.rozkladStops : [];
+      const dozorStops = Array.isArray(rt.stops) ? rt.stops : [];
+
+      const useRoz = rozStops.length > 0;
+      const total = useRoz ? rozStops.length : dozorStops.length;
+      const subtabsEl = document.getElementById('rdSubtabs');
+      const stopsList = document.getElementById('rdStopsList');
+
+      if (total > 0) {
+        subtabsEl.style.display = 'grid';
+        document.getElementById('rdStopsCnt').textContent = `(${total})`;
+        stopsList.innerHTML = '';
+
+        if (useRoz) {
+          rozStops.forEach((st, idx) => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'stop-timeline-row';
+            const actionLabel = st.dozorStopId ? 'Табло →' : 'Графік →';
+            row.innerHTML = `<span style="display:flex;align-items:center;gap:8px;min-width:0;"><span class="st-num">${idx + 1}.</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(st.name)}</span></span><span class="st-go">${actionLabel}</span>`;
+            row.onclick = () => {
+              if (st.dozorStopId) {
+                selectManualStop({ id: st.dozorStopId, name: st.name });
+                switchMode('board');
+              } else if (st.path) {
+                loadStopScheduleOnRoute(st.path, false);
+                switchRouteSubtab('schedule');
+              }
+            };
+            stopsList.appendChild(row);
+          });
+        } else {
+          dozorStops.forEach((st, idx) => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'stop-timeline-row';
+            row.innerHTML = `<span style="display:flex;align-items:center;gap:8px;min-width:0;"><span class="st-num">${idx + 1}.</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(st.name)}</span></span><span class="st-go">Табло →</span>`;
+            row.onclick = () => { selectManualStop({ id: st.id, name: st.name }); switchMode('board'); };
+            stopsList.appendChild(row);
+          });
+        }
+      } else {
+        subtabsEl.style.display = 'none';
+      }
+    }
+
     function renderScheduleBlock() {
       const wrap = document.getElementById('rdTimetableWrap');
       if (!currentRouteDetail) { wrap.innerHTML = ''; return; }
@@ -918,6 +988,21 @@
       const activeDay = days[selectedDayIdx];
       const hours = activeDay.hours || [];
 
+      const dirBar = document.getElementById('rdDirBar');
+      const dirText = document.getElementById('rdDirText');
+      const dirBtn = document.getElementById('rdDirBtn');
+      if (sched.reversePath) {
+        dirBar.style.display = 'flex';
+        dirText.textContent = sched.directionTitle || rt.title || `Маршрут №${rt.ref}`;
+        dirBtn.className = `dir-swap-btn${tr ? '' : ' bus'}`;
+      } else {
+        dirBar.style.display = 'none';
+      }
+
+      if (sched.directionTitle) {
+        document.getElementById('rdSub').textContent = sched.directionTitle;
+      }
+
       let specialNoticeHtml = '';
       if (sched.bannerNote || sched.linkedRef) {
         const linkBtn = sched.linkedRef
@@ -928,15 +1013,8 @@
 
       let controlsRowHtml = '';
       const hasStopSelect = Array.isArray(sched.rozkladStops) && sched.rozkladStops.length > 1;
-      const revBtnHtml = sched.reversePath
-        ? `<button type="button" class="reverse-dir-btn" onclick="loadStopScheduleOnRoute('${escapeHtml(sched.reversePath)}')" title="Змінити напрямок маршруту">⇅ Напрямок</button>`
-        : '';
-
-      if (hasStopSelect || revBtnHtml) {
-        const selectPart = hasStopSelect
-          ? `<select class="sched-stop-select" onchange="loadStopScheduleOnRoute(this.value)">${sched.rozkladStops.map(s => `<option value="${escapeHtml(s.path)}"${s.active ? ' selected' : ''}>Зупинка: ${escapeHtml(s.name)}</option>`).join('')}</select>`
-          : `<div style="flex:1;font-size:11.5px;color:var(--pass-muted);padding:0 2px;">${sched.stopName ? `Зупинка: <strong style="color:var(--pass-text);">${escapeHtml(sched.stopName)}</strong>` : ''}</div>`;
-        controlsRowHtml = `<div class="sched-controls-row">${selectPart}${revBtnHtml}</div>`;
+      if (hasStopSelect) {
+        controlsRowHtml = `<div class="sched-controls-row"><select class="sched-stop-select" onchange="loadStopScheduleOnRoute(this.value, false)">${sched.rozkladStops.map(s => `<option value="${escapeHtml(s.path)}"${s.active ? ' selected' : ''}>Зупинка: ${escapeHtml(s.name)}</option>`).join('')}</select></div>`;
       } else if (sched.stopName) {
         controlsRowHtml = `<div style="font-size:11.5px;color:var(--pass-muted);padding:0 2px;">Відправлення: <strong style="color:var(--pass-text);">${escapeHtml(sched.stopName)}</strong></div>`;
       }
@@ -1009,18 +1087,28 @@
 
     function selectScheduleDay(idx) { vibrate(6); selectedDayIdx = idx; renderScheduleBlock(); }
 
-    async function loadStopScheduleOnRoute(schedPath) {
+    async function loadStopScheduleOnRoute(schedPath, isDirectionSwap = false) {
       if (!currentRouteDetail || !schedPath) return;
-      vibrate(6);
+      vibrate(8);
       const wrap = document.getElementById('rdTimetableWrap');
-      wrap.style.opacity = '0.55';
+      const stopsWrap = document.getElementById('rdStopsWrap');
+      const dirBtn = document.getElementById('rdDirBtn');
+      wrap.style.opacity = '0.5';
+      stopsWrap.style.opacity = '0.5';
+      if (isDirectionSwap && dirBtn) dirBtn.textContent = '…';
       try {
         const qs = new URLSearchParams({ action: 'schedule', type: currentRouteDetail.type, ref: currentRouteDetail.ref, path: schedPath });
         const res = await fetch(`${getWorkerUrl()}?${qs.toString()}`);
         const data = await res.json();
-        if (res.ok && data.ok && data.schedule) { currentRouteDetail.schedule = data.schedule; renderScheduleBlock(); }
+        if (res.ok && data.ok && data.schedule) {
+          currentRouteDetail.schedule = data.schedule;
+          renderScheduleBlock();
+          renderRouteStopsList();
+        }
       } catch {}
       wrap.style.opacity = '1';
+      stopsWrap.style.opacity = '1';
+      if (dirBtn) dirBtn.textContent = '⇅ Змінити';
     }
 
     async function openRouteDetail(routeSummary) {
@@ -1035,6 +1123,7 @@
       document.getElementById('rdTitle').textContent = `${tr ? 'Тролейбус' : 'Автобус'} №${routeSummary.ref}`;
       document.getElementById('rdSub').textContent = routeSummary.title || 'Завантаження…';
       document.getElementById('rdBoardsSection').style.display = 'none';
+      document.getElementById('rdDirBar').style.display = 'none';
       document.getElementById('rdSubtabs').style.display = 'none';
       document.getElementById('rdStopsWrap').style.display = 'none';
       document.getElementById('rdTimetableWrap').style.display = 'flex';
@@ -1050,7 +1139,7 @@
         if (!res.ok || !data.ok || !data.route) throw new Error('Error');
         const rt = data.route;
         currentRouteDetail = rt;
-        document.getElementById('rdSub').textContent = rt.title || routeSummary.title || '';
+        document.getElementById('rdSub').textContent = rt.schedule?.directionTitle || rt.title || routeSummary.title || '';
 
         const vCount = (rt.vehicles || []).length;
         if (vCount > 0) { kickerEl.className = 'stop-kicker'; kickerEl.textContent = `● На лінії зараз: ${vCount} борт.`; }
@@ -1071,29 +1160,10 @@
         }
 
         selectedDayIdx = pickDefaultDayIndex(rt.schedule?.days || []);
+        document.getElementById('rdTabSched').classList.add('active');
+        document.getElementById('rdTabStops').classList.remove('active');
         renderScheduleBlock();
-
-        const stopsArr = rt.stops || [];
-        const subtabsEl = document.getElementById('rdSubtabs');
-        if (stopsArr.length > 0) {
-          subtabsEl.style.display = 'grid';
-          document.getElementById('rdStopsCnt').textContent = `(${stopsArr.length})`;
-          document.getElementById('rdTabSched').classList.add('active');
-          document.getElementById('rdTabStops').classList.remove('active');
-
-          const stopsList = document.getElementById('rdStopsList');
-          stopsList.innerHTML = '';
-          stopsArr.forEach((st, idx) => {
-            const row = document.createElement('button');
-            row.type = 'button';
-            row.className = 'stop-timeline-row';
-            row.innerHTML = `<span style="display:flex;align-items:center;gap:8px;min-width:0;"><span class="st-num">${idx + 1}.</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(st.name)}</span></span><span class="st-go">Табло →</span>`;
-            row.onclick = () => { selectManualStop({ id: st.id, name: st.name }); switchMode('board'); };
-            stopsList.appendChild(row);
-          });
-        } else {
-          subtabsEl.style.display = 'none';
-        }
+        renderRouteStopsList();
       } catch {
         document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту.</div>';
       }
@@ -1135,7 +1205,6 @@
       searchTimer = setTimeout(() => fetchStopSuggestions(val), 220);
     }
 
-    // Очищає поле, прибирає «● Обрано вручну» / поточну зупинку та повертає значок геопозиції
     function clearStopSearch() {
       vibrate(6);
       document.getElementById('stopSearchInput').value = '';
@@ -1231,9 +1300,7 @@
 
       const gpsBtn = document.getElementById('gpsBtn'), gpsBtnText = document.getElementById('gpsBtnText'), passScreen = document.getElementById('passScreen'), metaText = document.getElementById('metaText');
       gpsBtn.className = 'gps-pill scanning'; gpsBtnText.textContent = '…'; passScreen.classList.add('scanning'); metaText.textContent = 'Шукаємо транспорт КП «ЕАТ» поруч…';
-      if (activeMode === 'board') {
-        document.getElementById('boardUpdated').textContent = 'Визначаємо найближчу зупинку по GPS…';
-      }
+      if (activeMode === 'board') document.getElementById('boardUpdated').textContent = 'Визначаємо найближчу зупинку по GPS…';
 
       navigator.geolocation.getCurrentPosition(
         async pos => {
@@ -1293,20 +1360,12 @@
         kicker.className = `stop-kicker${isManual ? ' manual' : ''}`;
         kicker.textContent = isManual ? '● Обрано вручну' : (liveState.stop.dist != null ? `● DozoR Live · ${liveState.stop.dist} м` : '● DozoR Live');
         title.textContent = liveState.stop.name;
-
-        // Підставляємо назву знайденої зупинки в поле пошуку (якщо користувач зараз сам не друкує)
-        if (document.activeElement !== stopInp) {
-          stopInp.value = liveState.stop.name;
-          syncStopInputActions();
-        }
+        if (document.activeElement !== stopInp) { stopInp.value = liveState.stop.name; syncStopInputActions(); }
       } else {
         kicker.className = 'stop-kicker offline';
         kicker.textContent = '○ Зупинку не визначено';
         title.textContent = 'Оберіть зупинку вручну';
-        if (document.activeElement !== stopInp) {
-          stopInp.value = '';
-          syncStopInputActions();
-        }
+        if (document.activeElement !== stopInp) { stopInp.value = ''; syncStopInputActions(); }
       }
 
       if (liveState.updatedAt) updated.textContent = `Оновлено о ${formatShortTime(liveState.updatedAt)} · КП «ЕАТ»`;
