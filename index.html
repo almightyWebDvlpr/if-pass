@@ -13,7 +13,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root { --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
 
@@ -39,8 +39,12 @@
       --text-subtle: #9ca3af;
       --bus-color: #c2410c;
       --bus-soft: rgba(194, 65, 12, 0.10);
+      --bus-border: rgba(194, 65, 12, 0.28);
+      --bus-glow: rgba(194, 65, 12, 0.42);
       --trolley-color: #2563eb;
       --trolley-soft: rgba(37, 99, 235, 0.10);
+      --trolley-border: rgba(37, 99, 235, 0.28);
+      --trolley-glow: rgba(37, 99, 235, 0.38);
       --emerald: #059669;
       --emerald-soft: rgba(5, 150, 105, 0.11);
       --emerald-border: rgba(5, 150, 105, 0.34);
@@ -95,8 +99,12 @@
       --text-subtle: #52525b;
       --bus-color: #f59e0b;
       --bus-soft: rgba(245, 158, 11, 0.15);
+      --bus-border: rgba(245, 158, 11, 0.35);
+      --bus-glow: rgba(245, 158, 11, 0.42);
       --trolley-color: #38bdf8;
       --trolley-soft: rgba(56, 189, 248, 0.15);
+      --trolley-border: rgba(56, 189, 248, 0.35);
+      --trolley-glow: rgba(56, 189, 248, 0.38);
       --emerald: #34d399;
       --emerald-soft: rgba(52, 211, 153, 0.14);
       --emerald-border: rgba(52, 211, 153, 0.36);
@@ -313,11 +321,12 @@
     .mini-rt.trolley { background: var(--trolley-soft); color: var(--trolley-color); }
 
     .stop-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--pass-divider); }
+    .stop-header.compact { padding-bottom: 2px; border-bottom: none; }
     .stop-kicker { font-size: 9.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--emerald); }
     .stop-kicker.manual { color: var(--bus-color); }
     .stop-kicker.offline { color: var(--pass-muted); }
-    .stop-title { margin-top: 3px; font-size: 15.5px; font-weight: 600; color: var(--pass-text); }
-    .stop-sub { margin-top: 2px; font-size: 11px; color: var(--pass-muted); }
+    .stop-title { margin-top: 3px; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--pass-text); }
+    .stop-sub { margin-top: 2px; font-size: 11.5px; color: var(--pass-muted); }
 
     .refresh-btn { width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--pass-pill-border); background: var(--pass-pill-bg); color: var(--pass-text); display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
 
@@ -378,14 +387,82 @@
     .rd-subtab .cnt { font-family: 'Space Grotesk', sans-serif; font-size: 10.5px; color: var(--emerald); font-weight: 700; }
     .rd-subtab.active .cnt { color: var(--cta-text); opacity: 0.82; }
 
-    /* Панель зміни напрямку руху (⇅) */
-    .dir-switch-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); box-shadow: var(--pass-pill-shadow); }
-    .dir-switch-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-    .dir-switch-kicker { font-size: 9px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pass-muted); }
-    .dir-switch-text { font-size: 12px; font-weight: 600; color: var(--pass-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .dir-swap-btn { height: 32px; padding: 0 11px; border-radius: 9px; border: 1.5px solid var(--trolley-color); background: var(--trolley-soft); color: var(--trolley-color); font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 700; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; transition: transform 0.12s ease; }
-    .dir-swap-btn.bus { border-color: var(--bus-color); background: var(--bus-soft); color: var(--bus-color); }
-    .dir-swap-btn:active { transform: scale(0.94); }
+    /* =====================================================
+       ВАРІАНТ 1 (v14): Timeline «А → Б» + Кругла кнопка ⇅
+       ===================================================== */
+    .dir-timeline-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 13px;
+      border-radius: 16px;
+      background: var(--pass-pill-bg);
+      border: 1.5px solid var(--bus-border);
+      box-shadow: var(--pass-pill-shadow);
+      transition: border-color 0.2s ease, opacity 0.15s ease;
+    }
+    .dir-timeline-card.trolley { border-color: var(--trolley-border); }
+
+    .dir-tl-points {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+      position: relative;
+      padding-left: 18px;
+    }
+    .dir-tl-points::before {
+      content: "";
+      position: absolute;
+      left: 4.5px;
+      top: 10px;
+      bottom: 10px;
+      width: 1.5px;
+      border-left: 1.5px dashed var(--pass-muted);
+      opacity: 0.45;
+    }
+
+    .dir-tl-pt { display: flex; flex-direction: column; gap: 1px; position: relative; min-width: 0; }
+    .dir-tl-pt::before {
+      content: "";
+      position: absolute;
+      left: -17px;
+      top: 5px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--pass-pill-bg);
+      border: 2px solid var(--emerald);
+    }
+    .dir-tl-pt.end::before { background: var(--bus-color); border-color: var(--bus-color); }
+    .dir-timeline-card.trolley .dir-tl-pt.end::before { background: var(--trolley-color); border-color: var(--trolley-color); }
+
+    .dir-tl-lbl { font-size: 9px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pass-muted); }
+    .dir-tl-val { font-size: 13.5px; font-weight: 700; color: var(--pass-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .dir-tl-swap {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      background: var(--bus-color);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px -4px var(--bus-glow);
+      transition: transform 0.28s var(--ease-out), opacity 0.15s ease;
+    }
+    .dir-timeline-card.trolley .dir-tl-swap {
+      background: var(--trolley-color);
+      box-shadow: 0 6px 16px -4px var(--trolley-glow);
+    }
+    .dir-tl-swap:active { transform: scale(0.9); }
+    .dir-tl-swap.spun { transform: rotate(180deg); }
+    .dir-tl-swap.loading { opacity: 0.65; pointer-events: none; }
 
     .route-detail-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--pass-divider); }
     .back-link-btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 9px; border: 1px solid var(--pass-pill-border); background: var(--pass-pill-bg); color: var(--pass-text); font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -643,11 +720,11 @@
             <a href="https://if.rozklad.in.ua/" id="rdExternalLink" target="_blank" rel="noopener" class="official-sched-link">if.rozklad.in.ua ↗</a>
           </div>
 
-          <div class="stop-header" style="padding-bottom:8px;">
+          <div class="stop-header compact" id="rdHeader">
             <div>
               <span class="stop-kicker offline" id="rdKicker">● Завантаження…</span>
               <div class="stop-title" id="rdTitle">Маршрут</div>
-              <div class="stop-sub" id="rdSub">Завантаження даних…</div>
+              <div class="stop-sub" id="rdSub"></div>
             </div>
           </div>
 
@@ -656,13 +733,23 @@
             <div class="active-boards-wrap" id="rdBoardsList"></div>
           </div>
 
-          <!-- Панель зміни напрямку руху (⇅) — змінює розклад, заголовок і зупинки -->
-          <div id="rdDirBar" class="dir-switch-bar" style="display:none;">
-            <div class="dir-switch-info">
-              <span class="dir-switch-kicker">Напрямок руху</span>
-              <span class="dir-switch-text" id="rdDirText">—</span>
+          <!-- ВАРІАНТ 1: Timeline «А → Б» + Кругла кнопка ⇅ -->
+          <div id="rdDirCard" class="dir-timeline-card" style="display:none;">
+            <div class="dir-tl-points">
+              <div class="dir-tl-pt">
+                <span class="dir-tl-lbl">Відправлення</span>
+                <span class="dir-tl-val" id="rdDirFrom">—</span>
+              </div>
+              <div class="dir-tl-pt end">
+                <span class="dir-tl-lbl">Кінцева</span>
+                <span class="dir-tl-val" id="rdDirTo">—</span>
+              </div>
             </div>
-            <button type="button" id="rdDirBtn" class="dir-swap-btn" onclick="reverseCurrentRouteDirection()">⇅ Змінити</button>
+            <button type="button" id="rdDirBtn" class="dir-tl-swap" onclick="reverseCurrentRouteDirection()" title="Змінити напрямок руху" aria-label="Змінити напрямок руху">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/>
+              </svg>
+            </button>
           </div>
 
           <!-- Контрастний перемикач: Графік руху | Зупинки (N) -->
@@ -734,6 +821,7 @@
     let currentRouteDetail = null;
     let selectedDayIdx = 0;
     let routeDetailSubtab = 'schedule';
+    let dirSpun = false;
 
     let liveState = { scanning: false, stop: null, manualStopId: null, vehicles: [], arrivals: [], selectedVehicle: null, updatedAt: null };
     let scannerStream = null;
@@ -741,6 +829,49 @@
 
     function typeIcon(type) { return (type === 'trolleybus' || type === 'trolley') ? ICON_TROLLEY : ICON_BUS; }
     function isTrolleyType(type) { return type === 'trolleybus' || type === 'trolley'; }
+
+    // Акуратне форматування назв та розбір напрямку на «Відправлення» і «Кінцеву»
+    function prettifyStopName(raw) {
+      let s = String(raw || '').trim();
+      // Прибираємо зайві зовнішні лапки
+      s = s.replace(/^["'«»\s]+/, '').replace(/["'«»\s]+$/, '').trim();
+      // Парні лапки всередині перетворюємо на акуратні «...»
+      s = s.replace(/"([^"]+)"/g, '«$1»');
+      // Прибираємо поодинокі биті лапки, якщо залишились
+      s = s.replace(/"/g, '').trim();
+      // Пробіл після скорочень с. / вул. / пл.
+      s = s.replace(/\b(с|вул|пл|просп|бул)\.([А-ЯІЇЄҐA-Z])/gi, '$1. $2');
+      return s.replace(/\s+/g, ' ').trim();
+    }
+
+    function parseDirectionEndpoints(rawTitle) {
+      let s = String(rawTitle || '').trim();
+      // Знімаємо зовнішню пару лапок, якщо обгорнуто весь рядок
+      s = s.replace(/^["«]+/, '').replace(/["»]+$/, '').trim();
+      // Захищаємо дефіси у скороченнях (м-н, АС-2, с-ще, 1-а тощо)
+      const safe = s
+        .replace(/м-н/gi, 'м\u2011н')
+        .replace(/с-ще/gi, 'с\u2011ще')
+        .replace(/АС-(\d)/gi, 'АС\u2011$1');
+
+      let parts = [];
+      if (/[→—–]/.test(safe)) {
+        parts = safe.split(/\s*[→—–]\s*/);
+      } else {
+        // Розбиваємо по дефісу (включно з битим варіантом типу 'с.Крихівці-"м-н "Каскад"')
+        parts = safe.split(/\s*-\s*"?|\s*"-\s*/);
+      }
+
+      const cleaned = parts
+        .map(p => prettifyStopName(p.replace(/\u2011/g, '-')))
+        .filter(Boolean);
+
+      if (cleaned.length >= 2) {
+        return { from: cleaned[0], to: cleaned.slice(1).join(' — ') };
+      }
+      const single = prettifyStopName(s);
+      return { from: single || 'Початкова зупинка', to: '' };
+    }
 
     function syncStopInputActions() {
       const hasVal = document.getElementById('stopSearchInput').value.trim().length > 0;
@@ -871,12 +1002,13 @@
         btn.type = 'button';
         btn.className = 'arrival-row';
         const tr = isTrolleyType(r.type);
+        const cleanTitle = prettifyStopName(r.title || `Маршрут №${r.ref}`);
         const statusBadge = r.badgeNote ? `<span class="route-status-pill">${escapeHtml(r.badgeNote)}</span>` : '';
         btn.innerHTML = `
           <div class="arr-left">
             <span class="arr-badge ${tr ? 'trolley' : ''}">${typeIcon(r.type)}${escapeHtml(r.ref)}</span>
             <div class="arr-info">
-              <span class="arr-dir">${escapeHtml(r.title || `Маршрут №${r.ref}`)}</span>
+              <span class="arr-dir">${escapeHtml(cleanTitle)}</span>
               <span class="arr-meta"><span>${tr ? 'Тролейбус' : 'Автобус'} · Будні / Вихідні</span>${statusBadge}</span>
             </div>
           </div>
@@ -916,6 +1048,8 @@
     function reverseCurrentRouteDirection() {
       const rev = currentRouteDetail?.schedule?.reversePath;
       if (!rev) return;
+      dirSpun = !dirSpun;
+      document.getElementById('rdDirBtn').classList.toggle('spun', dirSpun);
       loadStopScheduleOnRoute(rev, true);
     }
 
@@ -988,19 +1122,23 @@
       const activeDay = days[selectedDayIdx];
       const hours = activeDay.hours || [];
 
-      const dirBar = document.getElementById('rdDirBar');
-      const dirText = document.getElementById('rdDirText');
-      const dirBtn = document.getElementById('rdDirBtn');
-      if (sched.reversePath) {
-        dirBar.style.display = 'flex';
-        dirText.textContent = sched.directionTitle || rt.title || `Маршрут №${rt.ref}`;
-        dirBtn.className = `dir-swap-btn${tr ? '' : ' bus'}`;
-      } else {
-        dirBar.style.display = 'none';
-      }
+      // ВАРІАНТ 1: Timeline «Відправлення → Кінцева» + Кругла кнопка ⇅
+      const dirCard = document.getElementById('rdDirCard');
+      const subEl = document.getElementById('rdSub');
+      const rawDirTitle = sched.directionTitle || rt.title || '';
 
-      if (sched.directionTitle) {
-        document.getElementById('rdSub').textContent = sched.directionTitle;
+      if (sched.reversePath) {
+        const ep = parseDirectionEndpoints(rawDirTitle);
+        dirCard.style.display = 'flex';
+        dirCard.classList.toggle('trolley', tr);
+        document.getElementById('rdDirFrom').textContent = ep.from;
+        document.getElementById('rdDirTo').textContent = ep.to || ep.from;
+        // Прибираємо дублювання назви під заголовком «Автобус №40»
+        subEl.style.display = 'none';
+      } else {
+        dirCard.style.display = 'none';
+        subEl.style.display = rawDirTitle ? 'block' : 'none';
+        subEl.textContent = prettifyStopName(rawDirTitle);
       }
 
       let specialNoticeHtml = '';
@@ -1092,10 +1230,14 @@
       vibrate(8);
       const wrap = document.getElementById('rdTimetableWrap');
       const stopsWrap = document.getElementById('rdStopsWrap');
+      const dirCard = document.getElementById('rdDirCard');
       const dirBtn = document.getElementById('rdDirBtn');
       wrap.style.opacity = '0.5';
       stopsWrap.style.opacity = '0.5';
-      if (isDirectionSwap && dirBtn) dirBtn.textContent = '…';
+      if (isDirectionSwap) {
+        dirCard.style.opacity = '0.75';
+        dirBtn.classList.add('loading');
+      }
       try {
         const qs = new URLSearchParams({ action: 'schedule', type: currentRouteDetail.type, ref: currentRouteDetail.ref, path: schedPath });
         const res = await fetch(`${getWorkerUrl()}?${qs.toString()}`);
@@ -1108,7 +1250,8 @@
       } catch {}
       wrap.style.opacity = '1';
       stopsWrap.style.opacity = '1';
-      if (dirBtn) dirBtn.textContent = '⇅ Змінити';
+      dirCard.style.opacity = '1';
+      dirBtn.classList.remove('loading');
     }
 
     async function openRouteDetail(routeSummary) {
@@ -1121,9 +1264,14 @@
       kickerEl.textContent = '● Завантаження графіка…';
 
       document.getElementById('rdTitle').textContent = `${tr ? 'Тролейбус' : 'Автобус'} №${routeSummary.ref}`;
-      document.getElementById('rdSub').textContent = routeSummary.title || 'Завантаження…';
+      const subEl = document.getElementById('rdSub');
+      subEl.style.display = 'block';
+      subEl.textContent = prettifyStopName(routeSummary.title || 'Завантаження…');
+
+      dirSpun = false;
+      document.getElementById('rdDirBtn').classList.remove('spun', 'loading');
       document.getElementById('rdBoardsSection').style.display = 'none';
-      document.getElementById('rdDirBar').style.display = 'none';
+      document.getElementById('rdDirCard').style.display = 'none';
       document.getElementById('rdSubtabs').style.display = 'none';
       document.getElementById('rdStopsWrap').style.display = 'none';
       document.getElementById('rdTimetableWrap').style.display = 'flex';
@@ -1139,7 +1287,6 @@
         if (!res.ok || !data.ok || !data.route) throw new Error('Error');
         const rt = data.route;
         currentRouteDetail = rt;
-        document.getElementById('rdSub').textContent = rt.schedule?.directionTitle || rt.title || routeSummary.title || '';
 
         const vCount = (rt.vehicles || []).length;
         if (vCount > 0) { kickerEl.className = 'stop-kicker'; kickerEl.textContent = `● На лінії зараз: ${vCount} борт.`; }

@@ -1,10 +1,11 @@
 /**
- * Cloudflare Worker v13:
+ * Cloudflare Worker v14 (ідентичний v13.2):
  *  - Живий GPS-радар бортів + Табло прибуття на зупинку (city.dozor.tech, місто: iv-frankivsk)
  *  - Ручний пошук зупинок КП «ЕАТ»
  *  - Погодинний розклад з https://if.rozklad.in.ua/:
  *      * Декодування HEX/DEC сутностей (&#x410; -> А, &#x412; -> В) одразу при завантаженні HTML
- *      * Надійний пошук кнопки зміни напрямку (⇅) + синхронізація зупинок і назви напрямку
+ *      * Роздільний парсинг таблиць «Робочі дні» та «Вихідні» без змішування
+ *      * Парсинг кнопки зміни напрямку <button onclick="GetSchedule(97, null)">⇅</button>
  *      * Прив'язка зупинок if.rozklad.in.ua до DozoR stopId для переходу на живе Табло
  */
 
@@ -575,7 +576,6 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     }
   ];
 
-  // Витягуємо всі посилання, щоб надійно знайти кнопку зміни напрямку (⇅) та зупинки маршруту
   let reversePath = '';
   const rozkladStops = [];
   const seenPaths = new Set();
@@ -613,29 +613,20 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     const fullPath = u.pathname + u.search;
     const label = stripTagsToText(innerRaw);
 
-    // 1. Пошук кнопки зміни напрямку (⇅):
-    //    - явні ключові слова в attrs/href/innerRaw
-    //    - або посилання в шапці на інший /schedule/ без текстового підпису (тільки іконка/img/svg/span)
-    //    - або посилання з текстом "зворот" / "напрям"
-    const isScheduleLink = /\/(?:home\/)?schedule\/|\/route\//i.test(u.pathname) || /[?&](?:dir|direction|route|id)=/i.test(u.search);
+    const otherSchedMatch = u.pathname.match(/^\/(?:home\/)?schedule\/(\d+)\/?$/i);
+    if (!reversePath && otherSchedMatch && otherSchedMatch[1] !== curScheduleId) {
+      reversePath = fullPath;
+      continue;
+    }
+
     const isDifferentPath = fullPath !== curPathname && u.pathname !== '/';
     const hasReverseHint =
-      /reverse|direction|change|swap|invert|back|зворот|напрям|dir=/i.test(attrs + ' ' + fullPath + ' ' + label) ||
-      /[⇅↑↓⇄⇆]/.test(innerRaw) ||
-      /fa-exchange|fa-arrows|glyphicon-transfer|bi-arrow-down-up|arrow|swap|change|revert/i.test(innerRaw);
-    const isHeaderIconScheduleLink =
-      am.index < headerLimit &&
-      isScheduleLink &&
-      isDifferentPath &&
-      !label &&
-      /<(?:img|svg|i|span|div)\b/i.test(innerRaw);
+      /reverse|direction|change|swap|invert|зворот|напрям|dir=/i.test(attrs + ' ' + fullPath + ' ' + label) ||
+      /[⇅↑↓⇄⇆]/.test(innerRaw);
 
-    if (!reversePath && isDifferentPath && (hasReverseHint || isHeaderIconScheduleLink)) {
-      // Переконуємося, що це не кнопка «← назад» на головну
-      if (!/^назад$/i.test(label) && u.pathname !== '/home' && u.pathname !== '/home/index') {
-        reversePath = fullPath;
-        continue;
-      }
+    if (!reversePath && isDifferentPath && hasReverseHint && !/^назад$/i.test(label)) {
+      reversePath = fullPath;
+      continue;
     }
 
     if (!label || label.length < 2 || label.length > 85) continue;
@@ -661,14 +652,24 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     });
   }
 
-  // Запасний пошук кнопки напрямку через onclick="location.href='...'" або data-url
+  // Пошук кнопки зміни напрямку: <button class="view-more js-sort-route" onclick="GetSchedule(97, null)">⇅</button>
   if (!reversePath) {
-    const onclickRe = /(?:onclick|data-url|data-href)=["'][^"']*?(\/(?:home\/)?schedule\/[^"' \)]+)/gi;
+    const getSchedRe = /GetSchedule\(\s*(\d+)\s*,\s*null\s*\)/gi;
+    let gm;
+    while ((gm = getSchedRe.exec(bodyHtml)) !== null) {
+      if (gm[1] && gm[1] !== curScheduleId) {
+        reversePath = `/home/schedule/${gm[1]}`;
+        break;
+      }
+    }
+  }
+
+  if (!reversePath) {
+    const anySchedRe = /\/(?:home\/)?schedule\/(\d+)/gi;
     let om;
-    while ((om = onclickRe.exec(bodyHtml.slice(0, headerLimit))) !== null) {
-      const p = om[1];
-      if (p && p !== curPathname) {
-        reversePath = p;
+    while ((om = anySchedRe.exec(bodyHtml.slice(0, headerLimit))) !== null) {
+      if (om[1] && om[1] !== curScheduleId) {
+        reversePath = `/home/schedule/${om[1]}`;
         break;
       }
     }
@@ -678,7 +679,6 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     activeStopName = rozkladStops[0].name;
   }
 
-  // Формуємо назву поточного напрямку (з першої та останньої зупинки або заголовка сторінки)
   let directionTitle = '';
   if (rozkladStops.length >= 2) {
     directionTitle = `${rozkladStops[0].name} → ${rozkladStops[rozkladStops.length - 1].name}`;
