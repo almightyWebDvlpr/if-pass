@@ -1,12 +1,13 @@
 /**
- * Cloudflare Worker v14 (ідентичний v13.2):
+ * Cloudflare Worker v15:
  *  - Живий GPS-радар бортів + Табло прибуття на зупинку (city.dozor.tech, місто: iv-frankivsk)
  *  - Ручний пошук зупинок КП «ЕАТ»
  *  - Погодинний розклад з https://if.rozklad.in.ua/:
  *      * Декодування HEX/DEC сутностей (&#x410; -> А, &#x412; -> В) одразу при завантаженні HTML
  *      * Роздільний парсинг таблиць «Робочі дні» та «Вихідні» без змішування
- *      * Парсинг кнопки зміни напрямку <button onclick="GetSchedule(97, null)">⇅</button>
- *      * Прив'язка зупинок if.rozklad.in.ua до DozoR stopId для переходу на живе Табло
+ *      * Парсинг кнопки зміни напрямку <button onclick="... GetSchedule(97, null)">⇅</button>
+ *      * Парсинг зупинок напрямку <li onclick="... GetSchedule(174, 7592)"><span>2'</span><p>Назва</p></li>
+ *        для оновлення розкладу під обрану вулицю/зупинку + прив'язка до DozoR stopId
  */
 
 const CITY_SLUG = 'iv-frankivsk';
@@ -198,7 +199,7 @@ async function fetchRozkladHtml(pathOrUrl) {
   const html = decodeHtmlEntities(await res.text());
   const finalUrl = res.url || targetUrl;
 
-  if (cachedRozkladPages.size > 140) cachedRozkladPages.clear();
+  if (cachedRozkladPages.size > 160) cachedRozkladPages.clear();
   cachedRozkladPages.set(targetUrl, { html, finalUrl, exp: Date.now() + 20 * 60 * 1000 });
   return { html, url: finalUrl };
 }
@@ -584,17 +585,60 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
   let curPathname = '';
   let baseRoutePrefix = '';
   let curScheduleId = '';
+  let curStopId = '';
   try {
     const curU = new URL(pageUrl);
     curPathname = curU.pathname + curU.search;
-    const mPref = curU.pathname.match(/^(\/home\/schedule\/(\d+)|\/schedule\/(\d+)|\/route\/(\d+))/i);
+    const mPref = curU.pathname.match(/^(\/(?:home\/)?schedule\/(\d+)(?:\/(\d+))?|\/route\/(\d+))/i);
     if (mPref) {
-      baseRoutePrefix = mPref[1];
-      curScheduleId = mPref[2] || mPref[3] || mPref[4] || '';
+      curScheduleId = mPref[2] || mPref[4] || '';
+      curStopId = mPref[3] || '';
+      baseRoutePrefix = curScheduleId ? `/home/schedule/${curScheduleId}` : mPref[1];
     }
   } catch {}
 
   const headerLimit = workIdxMatch ? workIdxMatch.index : Math.min(bodyHtml.length, 6000);
+
+  // 1. Парсимо зупинки маршруту з <li> з onclick="... GetSchedule(schedId, stopId)"
+  const liRe = /<li\b([^>]*)>([\s\S]*?)<\/li>/gi;
+  let lm;
+  while ((lm = liRe.exec(bodyHtml)) !== null) {
+    const liAttrs = lm[1];
+    const liInner = lm[2];
+    const gsMatch = (liAttrs + ' ' + liInner).match(/GetSchedule\(\s*(\d+)\s*,\s*(\d+)\s*\)/i);
+    if (!gsMatch) continue;
+
+    const sId = gsMatch[1];
+    const stId = gsMatch[2];
+    const fullPath = `/home/schedule/${sId}/${stId}`;
+    if (seenPaths.has(fullPath)) continue;
+    seenPaths.add(fullPath);
+
+    const pMatch = liInner.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+    const spanMatch = liInner.match(/<span\b[^>]*>([\s\S]*?)<\/span>/i);
+    const rawOffset = spanMatch ? stripTagsToText(spanMatch[1]) : '';
+    const offsetMatch = rawOffset.match(/(\d{1,2}\s*['′’])/);
+    const offset = offsetMatch ? offsetMatch[1].replace(/\s+/g, '') : '';
+
+    let cleanStopLabel = pMatch ? stripTagsToText(pMatch[1]) : stripTagsToText(liInner);
+    cleanStopLabel = cleanStopLabel.replace(/^\d{1,2}\s*['′’]\s*/, '').trim();
+    if (!cleanStopLabel) continue;
+
+    const isActive =
+      /\bcurrent-stop\b|\bactive\b|\bselected\b|\bcurrent\b/i.test(liAttrs) ||
+      (curStopId && stId === curStopId);
+
+    if (isActive && !activeStopName) activeStopName = cleanStopLabel;
+
+    rozkladStops.push({
+      name: cleanStopLabel,
+      path: fullPath,
+      offset,
+      active: isActive
+    });
+  }
+
+  // 2. Fallback: посилання <a> (для зворотної сумісності та пошуку reversePath)
   const aRe = /<a\b([^>]*?)href=["']([^"'#]+)["']([^>]*)>([\s\S]*?)<\/a>/gi;
   let am;
   while ((am = aRe.exec(bodyHtml)) !== null) {
@@ -629,11 +673,11 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
       continue;
     }
 
+    if (rozkladStops.length > 0) continue;
     if (!label || label.length < 2 || label.length > 85) continue;
     if (/^(назад|головна|робочі|будні|вихідні)/i.test(label)) continue;
 
     const cleanStopLabel = label.replace(/^\d{1,2}\s*['′’]\s*/, '').trim();
-
     const isSubStop =
       (baseRoutePrefix && u.pathname.startsWith(baseRoutePrefix)) ||
       /[?&](?:stop|stop_id|station)=/i.test(u.search) ||
@@ -648,11 +692,12 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     rozkladStops.push({
       name: cleanStopLabel,
       path: fullPath,
+      offset: '',
       active: isActive
     });
   }
 
-  // Пошук кнопки зміни напрямку: <button class="view-more js-sort-route" onclick="GetSchedule(97, null)">⇅</button>
+  // Пошук кнопки зміни напрямку: <button class="view-more js-sort-route" onclick="... GetSchedule(97, null)">⇅</button>
   if (!reversePath) {
     const getSchedRe = /GetSchedule\(\s*(\d+)\s*,\s*null\s*\)/gi;
     let gm;
@@ -677,6 +722,7 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
 
   if (!activeStopName && rozkladStops.length > 0) {
     activeStopName = rozkladStops[0].name;
+    rozkladStops[0].active = true;
   }
 
   let directionTitle = '';
@@ -698,7 +744,7 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     bannerNote: rule?.bannerNote || '',
     linkedRef: rule?.linkedRef || '',
     days,
-    rozkladStops: rozkladStops.slice(0, 65)
+    rozkladStops: rozkladStops.slice(0, 80)
   };
 }
 
