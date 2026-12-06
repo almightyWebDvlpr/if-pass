@@ -1,5 +1,5 @@
 /**
- * Cloudflare Worker v10/v11:
+ * Cloudflare Worker v10/v12:
  *  - Живий GPS-радар бортів + Табло прибуття на зупинку (city.dozor.tech, місто: iv-frankivsk)
  *  - Ручний пошук зупинок КП «ЕАТ»
  *  - Погодинний розклад з https://if.rozklad.in.ua/:
