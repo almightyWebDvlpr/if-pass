@@ -1,11 +1,11 @@
 /**
- * Cloudflare Worker v10:
+ * Cloudflare Worker v10/v11:
  *  - Живий GPS-радар бортів + Табло прибуття на зупинку (city.dozor.tech, місто: iv-frankivsk)
  *  - Ручний пошук зупинок КП «ЕАТ»
  *  - Погодинний розклад з https://if.rozklad.in.ua/:
  *      * Декодування HEX/DEC сутностей (&#x410; -> А, &#x412; -> В) одразу при завантаженні HTML
  *      * НЕЗАЛЕЖНИЙ парсинг кожної таблиці/блоку графіка (leaf-table + детекція скидання години 21 -> 6)
- *      * Точне розділення «Робочі дні» та «Вихідні» навіть коли обидва заголовки стоять в одному верхньому рядку над таблицями
+ *      * Точне розділення «Робочі дні» та «Вихідні»
  */
 
 const CITY_SLUG = 'iv-frankivsk';
@@ -170,10 +170,6 @@ function stripTagsToText(html) {
     .trim();
 }
 
-/* =========================================================================
-   ПАРСЕР ПОГОДИННИХ РОЗКЛАДІВ З https://if.rozklad.in.ua/
-   ========================================================================= */
-
 async function fetchRozkladHtml(pathOrUrl) {
   const targetUrl = pathOrUrl.startsWith('http')
     ? pathOrUrl
@@ -330,10 +326,6 @@ function finalizeHoursMap(hoursMap) {
   }));
 }
 
-/**
- * Розбиває фрагмент HTML на ОКРЕМІ незалежні таблиці/блоки розкладу (НІКОЛИ не зливає 2 таблиці в одну!).
- * Повертає масив [{ hours: [{hour, mins}], index: number }, ...].
- */
 function extractScheduleBlocks(htmlChunk) {
   const prepped = String(htmlChunk || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -341,7 +333,6 @@ function extractScheduleBlocks(htmlChunk) {
     .replace(/(\b[0-5]\d)\s*(?:<[^>]+>\s*)*\*(?:\s*<\/[^>]+>)*/gi, '$1*')
     .replace(/(\b\d{1,2})\s*<sup[^>]*>\s*([0-5]\d\*?)\s*<\/sup>/gi, ' $1:$2 ');
 
-  // Спосіб 1: Шукаємо ВСІ внутрішні (leaf) <table>...</table>, які НЕ містять всередині іншого <table
   const tableBlocks = [];
   const leafTableRe = /<table\b[^>]*>((?:(?!<table\b)[\s\S])*?)<\/table>/gi;
   let tm;
@@ -386,7 +377,6 @@ function extractScheduleBlocks(htmlChunk) {
     return tableBlocks;
   }
 
-  // Спосіб 2: div/flex верстка БЕЗ <table> — читаємо рядки по порядку і автоматично ріжемо на новий блок, коли година падає (напр. 21 -> 6)
   const linesRaw = prepped
     .replace(/<\/?(?:tr|li|div|p|br|section|article|table|tbody|thead|tfoot)\b[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
@@ -510,7 +500,6 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
         if (!workHours.length) workNote = extractNoteFromChunk(afterSlice);
       }
     } else if (afterBlocks.length >= 2) {
-      // Обидва заголовки «Робочі дні» та «Вихідні» стоять вгорі, а під ними йдуть ДВІ окремі таблиці!
       if (firstIsWork) {
         workHours = afterBlocks[0].hours;
         wkndHours = afterBlocks[1].hours;
@@ -730,10 +719,6 @@ async function getRouteScheduleFromRozklad(type, ref, customPath = '') {
     };
   }
 }
-
-/* =========================================================================
-   DOZOR КАТАЛОГ ТА ЖИВІ БОРТИ (city.dozor.tech)
-   ========================================================================= */
 
 async function ensureCookie(forceRefresh = false) {
   if (!forceRefresh && sessionCookie && Date.now() < sessionExp) return sessionCookie;

@@ -47,6 +47,7 @@
       --switch-bg: #eef1f8;
       --switch-active-bg: #ffffff;
       --switch-active-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+      --subtab-bg: rgba(15, 23, 42, 0.055);
       --key-bg: #ffffff;
       --key-border: rgba(15, 23, 42, 0.09);
       --key-shadow: 0 2px 0 rgba(15, 23, 42, 0.06), 0 3px 6px rgba(15, 23, 42, 0.03);
@@ -102,6 +103,7 @@
       --switch-bg: #07080a;
       --switch-active-bg: #1a1c22;
       --switch-active-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.11);
+      --subtab-bg: rgba(255, 255, 255, 0.05);
       --key-bg: linear-gradient(180deg, #18191f 0%, #131419 100%);
       --key-border: rgba(255, 255, 255, 0.09);
       --key-shadow: 0 2px 0 rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -250,9 +252,54 @@
     .stop-search-wrap { position: relative; display: flex; align-items: center; gap: 6px; }
     .stop-search-box { flex: 1; position: relative; display: flex; align-items: center; }
     .stop-search-icon { position: absolute; left: 11px; color: var(--pass-muted); pointer-events: none; display: grid; place-items: center; }
-    .stop-search-input { width: 100%; height: 38px; padding: 0 32px 0 33px; border-radius: 12px; border: 1px solid var(--pass-pill-border); background: var(--input-bg); box-shadow: var(--pass-pill-shadow); color: var(--pass-text); font-family: 'Inter', sans-serif; font-size: 12.5px; outline: none; user-select: text; -webkit-user-select: text; }
+
+    .stop-search-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 34px 0 33px;
+      border-radius: 12px;
+      border: 1px solid var(--pass-pill-border);
+      background: var(--input-bg);
+      box-shadow: var(--pass-pill-shadow);
+      color: var(--pass-text);
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    /* Повністю приховуємо стандартний системний хрестик браузера, щоб не було двох хрестиків */
+    .stop-search-input::-webkit-search-decoration,
+    .stop-search-input::-webkit-search-cancel-button,
+    .stop-search-input::-webkit-search-results-button,
+    .stop-search-input::-webkit-search-results-decoration {
+      -webkit-appearance: none;
+      appearance: none;
+      display: none;
+    }
+
     .stop-search-input::placeholder { color: var(--pass-muted); }
-    .stop-search-clear { position: absolute; right: 7px; width: 22px; height: 22px; border-radius: 50%; border: none; background: var(--switch-bg); color: var(--text-main); font-size: 11px; display: none; place-items: center; cursor: pointer; }
+
+    .stop-search-clear {
+      position: absolute;
+      right: 7px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: none;
+      background: var(--switch-bg);
+      color: var(--text-main);
+      font-size: 11px;
+      line-height: 1;
+      display: none;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .stop-search-clear:active { transform: scale(0.9); }
     .stop-search-clear.visible { display: grid; }
 
     .stop-results { display: none; flex-direction: column; gap: 5px; max-height: 215px; overflow-y: auto; padding: 5px; border-radius: 14px; background: var(--dropdown-bg); border: 1px solid var(--pass-pill-border); scrollbar-width: none; }
@@ -301,6 +348,46 @@
     .f-pill.active { background: var(--cta-bg); color: var(--cta-text); border-color: transparent; }
     .f-pill .cnt { font-family: 'Space Grotesk', sans-serif; font-size: 10px; opacity: 0.75; }
 
+    /* Інтуїтивний верхній перемикач всередині маршруту: [ Графік руху | Зупинки (N) ] */
+    .rd-subtabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--subtab-bg);
+    }
+
+    .rd-subtab {
+      height: 32px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--pass-muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: all 0.18s var(--ease-out);
+    }
+
+    .rd-subtab.active {
+      background: var(--pass-pill-bg);
+      color: var(--pass-text);
+      box-shadow: var(--pass-pill-shadow);
+    }
+
+    .rd-subtab .cnt {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 10.5px;
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
     .route-detail-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--pass-divider); }
     .back-link-btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 9px; border: 1px solid var(--pass-pill-border); background: var(--pass-pill-bg); color: var(--pass-text); font-size: 12px; font-weight: 600; cursor: pointer; }
     .official-sched-link { font-size: 11px; font-weight: 600; color: var(--trolley-color); text-decoration: none; }
@@ -337,12 +424,11 @@
     .tt-min.next { background: var(--bus-color); color: #ffffff; font-weight: 700; }
     .tt-row.trolley .tt-min.next { background: var(--trolley-color); color: #ffffff; }
 
-    details.stops-collapsible { border-top: 1px solid var(--pass-divider); padding-top: 8px; }
-    details.stops-collapsible summary { list-style: none; display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border-radius: 10px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); font-size: 12px; font-weight: 600; color: var(--pass-text); cursor: pointer; }
-    details.stops-collapsible summary::-webkit-details-marker { display: none; }
+    .stops-view-wrap { display: flex; flex-direction: column; gap: 7px; }
+    .stops-view-hint { font-size: 11px; color: var(--pass-muted); padding: 0 2px; }
 
     .stop-timeline-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: 12px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); color: var(--pass-text); font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; }
-    .stop-timeline-row .st-num { font-family: 'Space Grotesk', sans-serif; font-size: 11px; color: var(--pass-muted); min-width: 20px; }
+    .stop-timeline-row .st-num { font-family: 'Space Grotesk', sans-serif; font-size: 11px; color: var(--pass-muted); min-width: 22px; }
     .stop-timeline-row .st-go { font-size: 11px; color: var(--emerald); font-weight: 600; flex-shrink: 0; }
 
     .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -486,7 +572,7 @@
             <span class="stop-search-icon" aria-hidden="true">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
             </span>
-            <input type="search" id="stopSearchInput" class="stop-search-input" placeholder="Введіть зупинку (ЦУМ, Вокзал, Каскад…)" autocomplete="off" oninput="onStopSearchInput()" onfocus="onStopSearchFocus()" />
+            <input type="text" inputmode="search" enterkeyhint="search" id="stopSearchInput" class="stop-search-input" placeholder="Введіть зупинку (ЦУМ, Вокзал, Каскад…)" autocomplete="off" oninput="onStopSearchInput()" onfocus="onStopSearchFocus()" />
             <button type="button" id="stopSearchClear" class="stop-search-clear" onclick="clearStopSearch()" aria-label="Очистити пошук">✕</button>
           </div>
         </div>
@@ -521,7 +607,8 @@
             <span class="stop-search-icon" aria-hidden="true">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
             </span>
-            <input type="search" id="routeFilterInput" class="stop-search-input" placeholder="Пошук маршруту (41, 41(В), 55*, Каскад…)" autocomplete="off" oninput="renderRoutesCatalog()" />
+            <input type="text" inputmode="search" enterkeyhint="search" id="routeFilterInput" class="stop-search-input" placeholder="Пошук маршруту (41, 41(В), 55*, Каскад…)" autocomplete="off" oninput="onRouteFilterInput()" />
+            <button type="button" id="routeFilterClear" class="stop-search-clear" onclick="clearRouteFilter()" aria-label="Очистити пошук маршруту">✕</button>
           </div>
 
           <div class="filter-pills">
@@ -558,15 +645,18 @@
             <div class="active-boards-wrap" id="rdBoardsList"></div>
           </div>
 
+          <!-- Помітний верхній перемикач: Графік руху | Зупинки (N) -->
+          <div class="rd-subtabs" id="rdSubtabs" style="display:none;" role="tablist" aria-label="Розділ маршруту">
+            <button type="button" class="rd-subtab active" id="rdTabSched" onclick="switchRouteSubtab('schedule')">Графік руху</button>
+            <button type="button" class="rd-subtab" id="rdTabStops" onclick="switchRouteSubtab('stops')">Зупинки <span class="cnt" id="rdStopsCnt">(0)</span></button>
+          </div>
+
           <div id="rdTimetableWrap" style="display:flex;flex-direction:column;gap:9px;"></div>
 
-          <details class="stops-collapsible" id="rdStopsDetails">
-            <summary>
-              <span id="rdStopsSummaryTitle">Зупинки маршруту (живе табло)</span>
-              <span style="color:var(--pass-muted);font-size:11px;">▾</span>
-            </summary>
-            <div class="arrivals-list" id="rdStopsList" style="margin-top:8px;max-height:220px;"></div>
-          </details>
+          <div id="rdStopsWrap" class="stops-view-wrap" style="display:none;">
+            <div class="stops-view-hint">Натисніть на будь-яку зупинку, щоб відкрити її живе табло прибуття:</div>
+            <div class="arrivals-list" id="rdStopsList" style="max-height:none;"></div>
+          </div>
         </div>
       </section>
     </div>
@@ -622,6 +712,7 @@
     let routeTypeFilter = 'all';
     let currentRouteDetail = null;
     let selectedDayIdx = 0;
+    let routeDetailSubtab = 'schedule';
 
     let liveState = { scanning: false, stop: null, manualStopId: null, vehicles: [], arrivals: [], selectedVehicle: null, updatedAt: null };
     let scannerStream = null;
@@ -692,6 +783,28 @@
       }
     }
 
+    function switchRouteSubtab(tab) {
+      vibrate(6);
+      routeDetailSubtab = tab;
+      const isStops = tab === 'stops';
+      document.getElementById('rdTabSched').classList.toggle('active', !isStops);
+      document.getElementById('rdTabStops').classList.toggle('active', isStops);
+      document.getElementById('rdTimetableWrap').style.display = isStops ? 'none' : 'flex';
+      document.getElementById('rdStopsWrap').style.display = isStops ? 'flex' : 'none';
+    }
+
+    function onRouteFilterInput() {
+      const val = document.getElementById('routeFilterInput').value.trim();
+      document.getElementById('routeFilterClear').classList.toggle('visible', val.length > 0);
+      renderRoutesCatalog();
+    }
+
+    function clearRouteFilter() {
+      document.getElementById('routeFilterInput').value = '';
+      document.getElementById('routeFilterClear').classList.remove('visible');
+      renderRoutesCatalog();
+    }
+
     async function loadRoutesCatalog() {
       const workerUrl = getWorkerUrl();
       const list = document.getElementById('routesCatalogList');
@@ -704,7 +817,7 @@
         routesCatalog = data.routes;
         renderRoutesCatalog();
       } catch {
-        list.innerHTML = '<div class="board-empty">Не вдалося завантажити каталог. Оновіть Cloudflare Worker до v10.</div>';
+        list.innerHTML = '<div class="board-empty">Не вдалося завантажити каталог.</div>';
       }
     }
 
@@ -911,9 +1024,12 @@
       document.getElementById('rdTitle').textContent = `${tr ? 'Тролейбус' : 'Автобус'} №${routeSummary.ref}`;
       document.getElementById('rdSub').textContent = routeSummary.title || 'Завантаження…';
       document.getElementById('rdBoardsSection').style.display = 'none';
+      document.getElementById('rdSubtabs').style.display = 'none';
+      document.getElementById('rdStopsWrap').style.display = 'none';
+      document.getElementById('rdTimetableWrap').style.display = 'flex';
       document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Завантажуємо розклад Робочі / Вихідні з if.rozklad.in.ua…</div>';
-      document.getElementById('rdStopsDetails').open = false;
       document.getElementById('rdStopsList').innerHTML = '';
+      routeDetailSubtab = 'schedule';
 
       try {
         const qs = new URLSearchParams({ action: 'route', routeId: String(routeSummary.id) });
@@ -946,10 +1062,14 @@
         selectedDayIdx = pickDefaultDayIndex(rt.schedule?.days || []);
         renderScheduleBlock();
 
-        const stopsArr = rt.stops || [], stopsDetailsEl = document.getElementById('rdStopsDetails');
+        const stopsArr = rt.stops || [];
+        const subtabsEl = document.getElementById('rdSubtabs');
         if (stopsArr.length > 0) {
-          stopsDetailsEl.style.display = 'block';
-          document.getElementById('rdStopsSummaryTitle').textContent = `Зупинки маршруту та живе табло (${stopsArr.length})`;
+          subtabsEl.style.display = 'grid';
+          document.getElementById('rdStopsCnt').textContent = `(${stopsArr.length})`;
+          document.getElementById('rdTabSched').classList.add('active');
+          document.getElementById('rdTabStops').classList.remove('active');
+
           const stopsList = document.getElementById('rdStopsList');
           stopsList.innerHTML = '';
           stopsArr.forEach((st, idx) => {
@@ -961,10 +1081,10 @@
             stopsList.appendChild(row);
           });
         } else {
-          stopsDetailsEl.style.display = 'none';
+          subtabsEl.style.display = 'none';
         }
       } catch {
-        document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту. Оновіть Cloudflare Worker до v10.</div>';
+        document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту.</div>';
       }
     }
 
