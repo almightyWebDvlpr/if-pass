@@ -765,8 +765,8 @@
     .bus-marker.trolley { border-color: var(--trolley); }
     .bus-marker.selected { transform: translate(-50%, -50%) scale(1.16); z-index: 900 !important; background: var(--cta-bg); color: var(--cta-text); }
     .bus-dir-arrow {
-      width: 14px;
-      height: 14px;
+      width: 16px;
+      height: 16px;
       border-radius: 50%;
       background: var(--bus);
       color: #ffffff;
@@ -774,6 +774,7 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      transition: transform 0.6s ease;
     }
     .bus-marker.trolley .bus-dir-arrow { background: var(--trolley); }
     .bus-marker .bm-board { opacity: 0.75; font-size: 10px; font-weight: 600; }
@@ -1101,6 +1102,29 @@
     let routePolyline = null;
     let livePollTimer = null;
     let allCityVehicles = [];
+    let prevVehiclePositions = new Map();
+
+    function calcGeoBearing(lat1, lon1, lat2, lon2) {
+      const toRad = d => (d * Math.PI) / 180;
+      const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+      const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+                Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+      return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    }
+
+    function distMetersSimple(lat1, lon1, lat2, lon2) {
+      const R = 6371000, toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(a));
+    }
+
+    function clearRouteFromMap() {
+      if (liveMap && routePolyline) {
+        liveMap.removeLayer(routePolyline);
+        routePolyline = null;
+      }
+    }
 
     function initRealMap() {
       if (liveMap || typeof L === 'undefined') return;
@@ -1142,7 +1166,38 @@
 
     function renderRealMapMarkers() {
       if (!liveMap || typeof L === 'undefined') return;
-      const sourceList = allCityVehicles.length ? allCityVehicles : liveState.vehicles;
+      let sourceList = allCityVehicles.length ? allCityVehicles : liveState.vehicles;
+
+      // Якщо відкрито конкретний маршрут у вкладці Розклад — показуємо всі машини саме цього маршруту
+      if (activeMode === 'schedule' && currentRouteDetail) {
+        const targetRef = String(currentRouteDetail.ref || '').toUpperCase().replace(/[^0-9А-ЯІЇЄҐA-Z]/g, '');
+        const baseNum = String(parseInt(targetRef, 10) || '');
+        const routeVehiclesMap = new Map();
+
+        sourceList.forEach(v => {
+          const vRef = String(v.route || '').toUpperCase().replace(/[^0-9А-ЯІЇЄҐA-Z]/g, '');
+          if (v.type === currentRouteDetail.type && (vRef === targetRef || (baseNum && vRef === baseNum))) {
+            routeVehiclesMap.set(String(v.board), v);
+          }
+        });
+
+        (currentRouteDetail.vehicles || []).forEach(v => {
+          if (typeof v.lat === 'number' && typeof v.lon === 'number' && !routeVehiclesMap.has(String(v.board))) {
+            routeVehiclesMap.set(String(v.board), {
+              board: v.board,
+              route: currentRouteDetail.ref,
+              type: currentRouteDetail.type,
+              title: currentRouteDetail.title,
+              lat: v.lat,
+              lon: v.lon,
+              spd: v.spd || 0,
+              azi: v.azi ?? null
+            });
+          }
+        });
+        sourceList = Array.from(routeVehiclesMap.values());
+      }
+
       const activeIds = new Set();
 
       sourceList.forEach(v => {
@@ -1151,7 +1206,19 @@
         activeIds.add(key);
         const tr = isTrolleyType(v.type);
         const isSel = liveState.selectedVehicle && liveState.selectedVehicle.board === v.board;
-        const deg = typeof v.azi === 'number' ? v.azi : 0;
+
+        // Реальний напрямок руху: спочатку беремо фактичний вектор переміщення між оновленнями, інакше azi з DozoR
+        const prev = prevVehiclePositions.get(key);
+        let deg = (typeof v.azi === 'number' && !Number.isNaN(v.azi)) ? v.azi : (prev?.bearing ?? 0);
+        if (prev) {
+          const moved = distMetersSimple(prev.lat, prev.lon, v.lat, v.lon);
+          if (moved >= 8) {
+            deg = Math.round(calcGeoBearing(prev.lat, prev.lon, v.lat, v.lon));
+          } else if ((v.azi == null || v.azi === 0) && prev.bearing != null) {
+            deg = prev.bearing;
+          }
+        }
+        prevVehiclePositions.set(key, { lat: v.lat, lon: v.lon, bearing: deg });
 
         const html = `
           <div class="bus-marker${tr ? ' trolley' : ''}${isSel ? ' selected' : ''}">
@@ -1356,6 +1423,7 @@
       document.getElementById('viewSchedule').classList.toggle('hidden', mode !== 'schedule');
 
       setSheetSnap(mode === 'pay' ? 'half' : 'full');
+      if (mode !== 'schedule') { clearRouteFromMap(); renderRealMapMarkers(); } else if (currentRouteDetail) { drawRouteOnMap(currentRouteDetail.stops, isTrolleyType(currentRouteDetail.type)); renderRealMapMarkers(); }
 
       if (mode === 'board') {
         if (liveState.updatedAt) renderStopBoard();
@@ -1759,12 +1827,13 @@
         renderScheduleBlock();
         renderRouteStopsList();
         drawRouteOnMap(rt.stops, tr);
+        renderRealMapMarkers();
       } catch {
         document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту.</div>';
       }
     }
 
-    function closeRouteDetail() { currentRouteDetail = null; document.getElementById('scheduleDetailWrap').style.display = 'none'; document.getElementById('scheduleListWrap').style.display = 'flex'; }
+    function closeRouteDetail() { currentRouteDetail = null; clearRouteFromMap(); renderRealMapMarkers(); document.getElementById('scheduleDetailWrap').style.display = 'none'; document.getElementById('scheduleListWrap').style.display = 'flex'; }
 
     function normalizeBoard(raw) {
       if (!raw) return '';

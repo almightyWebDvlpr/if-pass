@@ -965,18 +965,61 @@ async function fetchStopArrivalsByStop(cookie, stopIds) {
   return results.flat();
 }
 
-function resolveArrivalDirection(rt, stopId) {
+function calcBearingDeg(lat1, lon1, lat2, lon2) {
+  const toRad = d => (d * Math.PI) / 180;
+  const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+  const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+            Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+function resolveArrivalDirection(rt, stopId, dev = null) {
   const stops = Array.isArray(rt?.stops) ? rt.stops : [];
   if (stops.length < 2) return rt?.title || '';
-  const idx = stops.findIndex(s => s.id === stopId);
-  if (idx === -1) return rt.title || '';
-  const total = stops.length;
-  const half = Math.floor(total / 2);
-  // In DozoR, circular/bidirectional routes list forward stops (0..half) then return stops (half..total-1)
-  const targetStop = idx < half ? stops[half] : stops[total - 1];
-  const nextStop = stops[idx + 1] || targetStop;
-  const destName = (targetStop?.name || nextStop?.name || '').trim();
-  if (destName) return `→ ${destName}`;
+
+  // Find true turnaround terminus (farthest stop from stops[0])
+  const startStop = stops[0];
+  let turnIdx = Math.floor(stops.length / 2);
+  let maxDist = -1;
+  for (let i = 1; i < stops.length; i++) {
+    const d = haversineMeters(startStop.lat, startStop.lon, stops[i].lat, stops[i].lon);
+    if (d > maxDist) {
+      maxDist = d;
+      turnIdx = i;
+    }
+  }
+
+  const endStop = stops[stops.length - 1];
+  const turnStop = stops[turnIdx];
+  const isLoop = haversineMeters(startStop.lat, startStop.lon, endStop.lat, endStop.lon) < 900;
+
+  let idx = stops.findIndex(s => s.id === stopId);
+
+  // If stopId appears or matches by position in forward vs return leg
+  if (idx !== -1) {
+    if (isLoop) {
+      const dest = idx < turnIdx ? turnStop : endStop;
+      if (dest?.name) return `→ ${dest.name}`;
+    } else {
+      // Non-loop: check if dev azimuth points toward startStop or endStop
+      if (dev && typeof dev.lat === 'number' && typeof dev.lon === 'number' && typeof dev.azi === 'number' && dev.spd > 1) {
+        const bToEnd = calcBearingDeg(dev.lat, dev.lon, endStop.lat, endStop.lon);
+        const bToStart = calcBearingDeg(dev.lat, dev.lon, startStop.lat, startStop.lon);
+        const dest = angleDiff(dev.azi, bToEnd) <= angleDiff(dev.azi, bToStart) ? endStop : startStop;
+        if (dest?.name) return `→ ${dest.name}`;
+      }
+      if (endStop?.name) return `→ ${endStop.name}`;
+    }
+  }
+
+  // Fallback using vehicle azimuth if stopId wasn't found in rt.stops
+  if (dev && typeof dev.lat === 'number' && typeof dev.lon === 'number' && typeof dev.azi === 'number') {
+    const bToTurn = calcBearingDeg(dev.lat, dev.lon, turnStop.lat, turnStop.lon);
+    const bToStart = calcBearingDeg(dev.lat, dev.lon, startStop.lat, startStop.lon);
+    const dest = angleDiff(dev.azi, bToTurn) <= angleDiff(dev.azi, bToStart) ? turnStop : startStop;
+    if (dest?.name) return `→ ${dest.name}`;
+  }
+
   return rt.title || '';
 }
 
@@ -1142,7 +1185,7 @@ export default {
         const etaMin = parseInt(item.t, 10);
         if (!Number.isFinite(etaMin) || etaMin < 0 || etaMin > 90) continue;
         const dev = (item.dId != null ? deviceById.get(item.dId) : null) || closestByRoute.get(rId) || null;
-        const dirLabel = resolveArrivalDirection(rt, item._stopId);
+        const dirLabel = resolveArrivalDirection(rt, item._stopId, dev);
         const dedupKey = `${rId}:${item._stopId}:${etaMin}:${dev?.board || ''}`;
         if (seenArr.has(dedupKey)) continue;
         seenArr.add(dedupKey);
