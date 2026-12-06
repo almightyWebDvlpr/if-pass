@@ -1586,8 +1586,11 @@
       if (mode !== 'schedule') { clearRouteFromMap(); }
       if (mode !== 'board') { clearBoardMapLayers(); }
 
-      if (mode === 'schedule' && currentRouteDetail) {
-        drawRouteOnMap(currentRouteDetail.stops, isTrolleyType(currentRouteDetail.type));
+     if (mode === 'schedule') {
+        if (!routesCatalog.length) loadRoutesCatalog();
+        if (currentRouteDetail) {
+          drawRouteOnMap(currentRouteDetail.stops, isTrolleyType(currentRouteDetail.type));
+        }
         renderRealMapMarkers();
       } else if (mode === 'board') {
         if (liveState.updatedAt) {
@@ -1602,8 +1605,6 @@
         }
       } else {
         renderRealMapMarkers();
-      } else if (mode === 'schedule') {
-        if (!routesCatalog.length) loadRoutesCatalog();
       }
     }
 
