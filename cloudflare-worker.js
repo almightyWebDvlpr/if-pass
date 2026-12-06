@@ -1267,7 +1267,9 @@ export default {
               const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
               if (!board) continue;
               const dist = (Number.isFinite(latParam) && Number.isFinite(lonParam)) ? haversineMeters(latParam, lonParam, vLat, vLon) : null;
-              allVehicles.push({ id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null });
+              const liveDev = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null };
+              liveDev.dirLabel = resolveArrivalDirection(rt, null, liveDev);
+              allVehicles.push(liveDev);
             }
           }
         }
@@ -1292,7 +1294,7 @@ export default {
             getRouteScheduleFromRozklad(vType, vRef, schedPath, catalog.groupedStops)
           ]);
           const activeVehicles = [];
-          for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) activeVehicles.push({ board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null }); }
+          for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null }; av.dirLabel = baseDozorRoute ? resolveArrivalDirection(baseDozorRoute, null, av) : ''; activeVehicles.push(av); } }
           let title = vRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : vRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище (вихідні дні)' : `Маршрут №${vRef}`;
           try { const idx = await getRozkladRouteIndex(); const hit = idx.byTypeAndRef.get(`${vType}:${vRef}`) || idx.byRefOnly.get(vRef); if (hit?.title) title = decodeHtmlEntities(hit.title); } catch {}
           return new Response(JSON.stringify({ ok: true, route: { id: routeIdParam, ref: vRef, type: vType, title, stops: [], vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
@@ -1306,7 +1308,7 @@ export default {
           getRouteScheduleFromRozklad(rt.type, rt.ref, schedPath, catalog.groupedStops)
         ]);
         const activeVehicles = [];
-        for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) activeVehicles.push({ board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null }); }
+        for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null }; av.dirLabel = resolveArrivalDirection(rt, null, av); activeVehicles.push(av); } }
         const seenStopNames = new Set(), uniqueStops = [];
         for (const s of rt.stops) { const k = normText(s.name); if (!s.name || seenStopNames.has(k)) continue; seenStopNames.add(k); uniqueStops.push({ id: s.id, name: s.name, lat: s.lat, lon: s.lon }); }
         return new Response(JSON.stringify({ ok: true, route: { id: rt.id, ref: rt.ref, type: rt.type, title: rt.title, stops: uniqueStops, vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
@@ -1371,6 +1373,7 @@ export default {
             const dist = haversineMeters(lat, lon, vLat, vLon), gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
             if (!board) continue;
             const vObj = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null };
+            vObj.dirLabel = resolveArrivalDirection(rt, null, vObj);
             if (dev.id != null) deviceById.set(dev.id, vObj);
             const rKeyStr = String(rId); if (!routeDevicesMap.has(rKeyStr)) routeDevicesMap.set(rKeyStr, []); routeDevicesMap.get(rKeyStr).push(vObj);
             if (!closestByRoute.has(rId) || dist < closestByRoute.get(rId).dist) closestByRoute.set(rId, vObj);

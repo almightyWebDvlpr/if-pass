@@ -352,6 +352,7 @@
     .route-pill-top .r-num { display: inline-flex; align-items: center; gap: 3px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; color: var(--bus); flex-shrink: 0; }
     .route-pill-top.trolley .r-num { color: var(--trolley); }
     .route-pill-top .r-sep { opacity: 0.35; flex-shrink: 0; }
+    .route-pill-top .r-dir { color: var(--text-main); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
     .route-pill-top .r-stop { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
     .route-pill-top .r-dist { color: var(--emerald); font-family: 'Space Grotesk', sans-serif; font-weight: 700; flex-shrink: 0; }
 
@@ -1055,6 +1056,7 @@
     const ACTIVE_TICKET_KEY = 'if_active_ticket_v2';
     const QR_MAP_KEY = 'if_qr_code_map_v1';
     const MANUAL_STOP_KEY = 'if_manual_stop_v1';
+    const LAST_COORDS_KEY = 'if_last_coords_v1';
     const MIN_LEN = 3;
     const MAX_LEN = 4;
 
@@ -1159,6 +1161,15 @@
         const data = await res.json();
         if (res.ok && data.ok && Array.isArray(data.vehicles)) {
           allCityVehicles = data.vehicles;
+          if (liveState.selectedVehicle) {
+            const fresh = allCityVehicles.find(x => x.board === liveState.selectedVehicle.board);
+            if (fresh) {
+              if (fresh.dirLabel) liveState.selectedVehicle.dirLabel = fresh.dirLabel;
+              if (fresh.title && !liveState.selectedVehicle.title) liveState.selectedVehicle.title = fresh.title;
+              if (fresh.dist != null) liveState.selectedVehicle.dist = fresh.dist;
+              updateUI(false);
+            }
+          }
           renderRealMapMarkers();
         }
       } catch {}
@@ -1816,7 +1827,7 @@
             b.type = 'button';
             b.className = `vehicle-chip ${tr ? 'trolley' : 'bus'}`;
             b.innerHTML = `<span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span><span class="v-board">${escapeHtml(v.board)}</span><span class="v-dist">${v.spd > 0 ? v.spd + ' км/год' : 'стоїть'}</span>`;
-            b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dist: null }); switchMode('pay'); };
+            b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dirLabel: v.dirLabel || '', dist: null }); switchMode('pay'); };
             boardsList.appendChild(b);
           });
         }
@@ -1853,7 +1864,7 @@
     function saveRecent(normalizedBoard, meta = null) {
       try {
         let list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-        list = [{ board: normalizedBoard, route: meta?.route || '', type: meta?.type || '', ts: Date.now() }, ...list.filter(x => (typeof x === 'string' ? x : x.board) !== normalizedBoard)].slice(0, 8);
+        list = [{ board: normalizedBoard, route: meta?.route || '', type: meta?.type || '', dirLabel: meta?.dirLabel || '', title: meta?.title || '', ts: Date.now() }, ...list.filter(x => (typeof x === 'string' ? x : x.board) !== normalizedBoard)].slice(0, 8);
         localStorage.setItem(RECENT_KEY, JSON.stringify(list));
       } catch {}
     }
@@ -1941,11 +1952,150 @@
 
     function refreshCurrentBoard() { vibrate(8); if (liveState.manualStopId) loadBoardByStopId(liveState.manualStopId); else triggerGpsScan(); }
 
-    function triggerGpsScan() {
+    function loadSavedCoords() {
+      try {
+        const raw = localStorage.getItem(LAST_COORDS_KEY);
+        if (!raw) return null;
+        const p = JSON.parse(raw);
+        if (typeof p.lat === 'number' && typeof p.lon === 'number') return p;
+      } catch {}
+      return null;
+    }
+
+    function saveCoords(lat, lon) {
+      try { localStorage.setItem(LAST_COORDS_KEY, JSON.stringify({ lat, lon, ts: Date.now() })); } catch {}
+    }
+
+    function getHighAccuracyFix(maxWaitMs = 9000) {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) { reject(new Error('no_geo')); return; }
+        let settled = false;
+        let bestPos = null;
+        let watchId = null;
+        let settleTimer = null;
+
+        const finish = (pos, err) => {
+          if (settled) return;
+          settled = true;
+          if (watchId != null) { try { navigator.geolocation.clearWatch(watchId); } catch {} }
+          if (hardTimer) clearTimeout(hardTimer);
+          if (settleTimer) clearTimeout(settleTimer);
+          if (pos) {
+            resolve({
+              lat: pos.coords.latitude,
+              lon: pos.coords.longitude,
+              heading: pos.coords.heading,
+              speed: pos.coords.speed,
+              accuracy: pos.coords.accuracy,
+              source: 'gps'
+            });
+          } else {
+            reject(err || new Error('gps_timeout'));
+          }
+        };
+
+        const hardTimer = setTimeout(() => {
+          if (bestPos) finish(bestPos, null);
+          else finish(null, new Error('gps_timeout'));
+        }, maxWaitMs);
+
+        // watchPosition з enableHighAccuracy: true + maximumAge: 0 не падає миттєво
+        // на тимчасовому kCLErrorLocationUnknown (code 2), а чекає реального фіксу GPS
+        watchId = navigator.geolocation.watchPosition(
+          pos => {
+            const acc = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 9999;
+            if (!bestPos || acc <= (bestPos.coords.accuracy || 9999)) bestPos = pos;
+            if (acc <= 55) {
+              finish(bestPos, null);
+            } else if (!settleTimer) {
+              // Даємо ще 2 сек на уточнення координат до високої точності
+              settleTimer = setTimeout(() => finish(bestPos, null), 2000);
+            }
+          },
+          err => {
+            if (err && err.code === 1) {
+              finish(null, err); // PERMISSION_DENIED — зупиняємо одразу
+            }
+            // code 2 (kCLErrorLocationUnknown / POSITION_UNAVAILABLE) та code 3 ігноруємо до кінця hardTimer,
+            // щоб CoreLocation встиг прогріти GPS і видати точну позицію
+          },
+          { enableHighAccuracy: true, timeout: maxWaitMs, maximumAge: 0 }
+        );
+      });
+    }
+
+    function getGeoPositionSafe() {
+      // 1. ЗАВЖДИ спочатку висока точність (enableHighAccuracy: true, maximumAge: 0)
+      return getHighAccuracyFix(9000).catch(err => {
+        if (err && err.code === 1) throw err; // PERMISSION_DENIED
+        // 2. Лише якщо висока точність не встигла дати фікс — резервний запит по мережі
+        return new Promise((resolve, reject) => {
+          if (!navigator.geolocation) { reject(new Error('no_geo')); return; }
+          navigator.geolocation.getCurrentPosition(
+            pos2 => resolve({
+              lat: pos2.coords.latitude,
+              lon: pos2.coords.longitude,
+              heading: pos2.coords.heading,
+              speed: pos2.coords.speed,
+              accuracy: pos2.coords.accuracy,
+              source: 'net'
+            }),
+            err2 => reject(err2),
+            { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
+          );
+        });
+      });
+    }
+
+    async function fetchNearbyByCoords(lat, lon, heading, speed, sourceLabel) {
+      const workerUrl = getWorkerUrl();
+      const gpsBtn = document.getElementById('gpsBtn'), gpsBtnText = document.getElementById('gpsBtnText'), passScreen = document.getElementById('passScreen'), metaText = document.getElementById('metaText');
+
+      lastCoords = { lat, lon };
+      if (sourceLabel === 'gps' || sourceLabel === 'net') {
+        saveCoords(lat, lon);
+        updateUserLocationOnMap(lat, lon, true);
+      } else if (liveMap) {
+        liveMap.setView([lat, lon], 14, { animate: true });
+      }
+
+      const qs = new URLSearchParams({ lat: lat.toFixed(6), lon: lon.toFixed(6), r: sourceLabel === 'fallback' ? '900' : '550' });
+      if (Number.isFinite(heading)) qs.set('hdg', Math.round(heading));
+      if (Number.isFinite(speed)) qs.set('spd', speed.toFixed(1));
+
+      try {
+        const resp = await fetch(`${workerUrl}?${qs.toString()}`);
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) throw new Error('DozoR error');
+        liveState.scanning = false; liveState.updatedAt = Date.now(); passScreen.classList.remove('scanning');
+        liveState.stop = data.stop || null; liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : []; liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
+        renderStopBoard();
+        if (liveState.vehicles.length > 0) {
+          gpsBtn.className = sourceLabel === 'fallback' ? 'glass-pill gps-pill-btn' : 'glass-pill gps-pill-btn locked';
+          gpsBtnText.textContent = sourceLabel === 'fallback' ? 'Карта' : `${liveState.vehicles[0].dist} м`;
+          selectLiveVehicle(liveState.vehicles[0]);
+          if (sourceLabel === 'fallback') metaText.textContent = 'GPS недоступний · Показано транспорт за центром карти';
+          vibrate(14);
+        } else {
+          liveState.selectedVehicle = null;
+          gpsBtn.className = 'glass-pill gps-pill-btn';
+          gpsBtnText.textContent = liveState.stop && sourceLabel !== 'fallback' ? `${liveState.stop.dist} м` : 'GPS';
+          renderLiveVehicles(); updateUI(false);
+          metaText.textContent = sourceLabel === 'fallback'
+            ? 'GPS недоступний · Оберіть зупинку вручну або борт на карті'
+            : 'Поруч машин не знайдено · Введіть номер вручну';
+        }
+      } catch {
+        liveState.scanning = false; passScreen.classList.remove('scanning');
+        gpsBtn.className = 'glass-pill gps-pill-btn'; gpsBtnText.textContent = 'GPS';
+        metaText.textContent = 'Не вдалося з’єднатися з DozoR Worker';
+      }
+    }
+
+    async function triggerGpsScan() {
       if (liveState.scanning) return;
       const workerUrl = getWorkerUrl();
       if (!workerUrl) { openWorkerModal(); return; }
-      if (!navigator.geolocation) { document.getElementById('metaText').textContent = 'Геолокація не підтримується'; return; }
 
       vibrate(10);
       liveState.scanning = true;
@@ -1954,31 +2104,19 @@
 
       const gpsBtn = document.getElementById('gpsBtn'), gpsBtnText = document.getElementById('gpsBtnText'), passScreen = document.getElementById('passScreen'), metaText = document.getElementById('metaText');
       gpsBtn.className = 'glass-pill gps-pill-btn scanning'; gpsBtnText.textContent = '…'; passScreen.classList.add('scanning'); metaText.textContent = 'Шукаємо транспорт КП «ЕАТ» поруч…';
-      if (activeMode === 'board') document.getElementById('boardUpdated').textContent = 'Визначаємо найближчу зупинку по GPS…';
+      if (activeMode === 'board') document.getElementById('boardUpdated').textContent = 'Визначаємо найближчу зупинку…';
 
-      navigator.geolocation.getCurrentPosition(
-        async pos => {
-          const { latitude: lat, longitude: lon, heading, speed } = pos.coords;
-          lastCoords = { lat, lon }; updateUserLocationOnMap(lat, lon, true);
-          const qs = new URLSearchParams({ lat: lat.toFixed(6), lon: lon.toFixed(6), r: '550' });
-          if (Number.isFinite(heading)) qs.set('hdg', Math.round(heading));
-          if (Number.isFinite(speed)) qs.set('spd', speed.toFixed(1));
-          try {
-            const resp = await fetch(`${workerUrl}?${qs.toString()}`);
-            const data = await resp.json();
-            if (!resp.ok || !data.ok) throw new Error('DozoR error');
-            liveState.scanning = false; liveState.updatedAt = Date.now(); passScreen.classList.remove('scanning');
-            liveState.stop = data.stop || null; liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : []; liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
-            renderStopBoard();
-            if (liveState.vehicles.length > 0) { gpsBtn.className = 'glass-pill gps-pill-btn locked'; gpsBtnText.textContent = `${liveState.vehicles[0].dist} м`; selectLiveVehicle(liveState.vehicles[0]); vibrate(14); }
-            else { liveState.selectedVehicle = null; gpsBtn.className = 'glass-pill gps-pill-btn'; gpsBtnText.textContent = liveState.stop ? `${liveState.stop.dist} м` : 'GPS'; renderLiveVehicles(); updateUI(false); metaText.textContent = 'Поруч машин не знайдено · Введіть номер вручну'; }
-          } catch {
-            liveState.scanning = false; passScreen.classList.remove('scanning'); gpsBtn.className = 'glass-pill gps-pill-btn'; gpsBtnText.textContent = 'GPS'; metaText.textContent = 'Не вдалося з’єднатися з DozoR Worker';
-          }
-        },
-        () => { liveState.scanning = false; passScreen.classList.remove('scanning'); gpsBtn.className = 'glass-pill gps-pill-btn'; gpsBtnText.textContent = 'GPS'; metaText.textContent = 'Слабкий сигнал GPS · Введіть борт або зупинку вручну'; },
-        { enableHighAccuracy: true, timeout: 8500, maximumAge: 5000 }
-      );
+      try {
+        const geo = await getGeoPositionSafe();
+        await fetchNearbyByCoords(geo.lat, geo.lon, geo.heading, geo.speed, geo.source);
+      } catch {
+        // Повний обхід kCLErrorLocationUnknown: беремо останні збережені координати або центр карти (Івано-Франківськ)
+        const saved = loadSavedCoords();
+        const center = liveMap ? liveMap.getCenter() : null;
+        const fbLat = saved ? saved.lat : (center ? center.lat : 48.9226);
+        const fbLon = saved ? saved.lon : (center ? center.lng : 24.7111);
+        await fetchNearbyByCoords(fbLat, fbLon, null, null, 'fallback');
+      }
     }
 
     function selectLiveVehicle(v) {
@@ -2004,7 +2142,8 @@
         btn.type = 'button';
         const trolley = isTrolleyType(v.type), isSel = liveState.selectedVehicle && liveState.selectedVehicle.board === v.board;
         btn.className = `vehicle-chip ${trolley ? 'trolley' : 'bus'}${isSel ? ' selected' : ''}`;
-        btn.innerHTML = `<span class="v-tag">${typeIcon(v.type)}${escapeHtml(v.route)}</span><span class="v-board">${escapeHtml(v.board)}</span><span class="v-dist">${v.dist} м</span>`;
+        const shortDir = v.dirLabel ? ` · ${prettifyStopName(v.dirLabel)}` : '';
+        btn.innerHTML = `<span class="v-tag">${typeIcon(v.type)}${escapeHtml(v.route)}</span><span class="v-board">${escapeHtml(v.board)}</span><span class="v-dist">${v.dist} м${escapeHtml(shortDir)}</span>`;
         btn.onclick = () => selectLiveVehicle(v);
         list.appendChild(btn);
       });
@@ -2063,7 +2202,7 @@
         const boardMeta = `${boardPart}${distStr ? ` · ${distStr}` : ''}${srcTag}`;
         const dirText = prettifyStopName(item.dirLabel || item.title || `Маршрут №${item.route}`);
         btn.innerHTML = `<div class="arr-left"><span class="arr-badge ${trolley ? 'trolley' : ''}">${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span><div class="arr-info"><span class="arr-dir">${escapeHtml(dirText)}</span><span class="arr-meta">${boardMeta}</span></div></div><div class="arr-eta"><span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span><span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span></div>`;
-        btn.onclick = () => { if (!item.board) return; selectLiveVehicle({ board: item.board, route: item.route, type: item.type, title: item.title, dist: item.dist }); switchMode('pay'); };
+        btn.onclick = () => { if (!item.board) return; selectLiveVehicle({ board: item.board, route: item.route, type: item.type, title: item.fullTitle || item.title, dirLabel: item.dirLabel || item.title || '', dist: item.dist }); switchMode('pay'); };
         list.appendChild(btn);
       });
     }
@@ -2133,10 +2272,13 @@
       const contextHeader = document.getElementById('contextHeader'), readout = document.getElementById('readout'), metaText = document.getElementById('metaText'), auxBtn = document.getElementById('auxBtn'), payBtn = document.getElementById('payBtn'), ticketBtn = document.getElementById('ticketBtn'), ticketBtnLabel = document.getElementById('ticketBtnLabel');
       const v = liveState.selectedVehicle, inferredTrolley = digits.length >= 3 && (digits.length === 3 || (digits.startsWith('0') && Number(digits) < 300)), isTrolley = v ? isTrolleyType(v.type) : inferredTrolley;
 
+      const vDirText = v ? prettifyStopName(v.dirLabel || v.title || '') : '';
       if (v) {
-        const stopPart = liveState.stop ? `<span class="r-sep">·</span><span class="r-stop">${escapeHtml(liveState.stop.name)}</span>` : '';
-        const distPart = v.dist != null ? `<span class="r-sep">·</span><span class="r-dist">${v.dist} м</span>` : '';
-        contextHeader.innerHTML = `<span class="route-pill-top ${isTrolley ? 'trolley' : ''}"><span class="r-num">${typeIcon(v.type)}№${escapeHtml(v.route)}</span>${stopPart}${distPart}</span>`;
+        const dirPart = vDirText
+          ? `<span class="r-sep">·</span><span class="r-dir">${escapeHtml(vDirText)}</span>`
+          : (liveState.stop ? `<span class="r-sep">·</span><span class="r-stop">${escapeHtml(liveState.stop.name)}</span>` : '');
+        const distPart = v.dist != null ? `<span class="r-sep">·</span><span class="r-dist">${v.dist < 1000 ? v.dist + ' м' : (v.dist / 1000).toFixed(1) + ' км'}</span>` : '';
+        contextHeader.innerHTML = `<span class="route-pill-top ${isTrolley ? 'trolley' : ''}"><span class="r-num">${typeIcon(v.type)}№${escapeHtml(v.route)}</span>${dirPart}${distPart}</span>`;
       } else if (digits.length >= 3) {
         const tType = isTrolley ? 'trolley' : 'bus';
         contextHeader.innerHTML = `<span class="route-pill-top ${tType}"><span class="r-num">${typeIcon(tType)}${isTrolley ? 'Тролейбус' : 'Автобус'}</span><span class="r-sep">·</span><span class="r-stop">КП «ЕАТ»</span></span>`;
@@ -2157,7 +2299,7 @@
       if (digits.length < MIN_LEN) { const rem = MIN_LEN - digits.length; metaText.textContent = rem === 1 ? 'Ще щонайменше 1 цифра' : `Ще щонайменше ${rem} цифри`; setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Продовжуйте набір'); return; }
       if (!normalized) { metaText.textContent = 'Введіть дійсний номер борту'; setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Недійсний номер'); return; }
 
-      metaText.textContent = v ? `${isTrolley ? 'Тролейбус' : 'Автобус'} №${v.route} · готово до оплати` : `Борт № ${normalized} · готово до оплати`;
+      metaText.textContent = v ? `${isTrolley ? 'Тролейбус' : 'Автобус'} №${v.route}${vDirText ? ' · ' + vDirText : ''}${liveState.stop ? ' · ' + liveState.stop.name : ' · готово до оплати'}` : `Борт № ${normalized} · готово до оплати`;
       const routeBadge = v ? `<span class="b-route ${isTrolley ? 'trolley' : ''}">${typeIcon(v.type)}${escapeHtml(v.route)}</span>` : '';
       payBtn.classList.remove('disabled'); payBtn.setAttribute('aria-disabled', 'false'); payBtn.href = buildPayUrl(normalized);
       payBtn.innerHTML = `<span class="cta-label">Оплатити проїзд</span><span class="cta-badge">${routeBadge}<span>${normalized}</span>${ARROW_SVG}</span>`;
@@ -2178,7 +2320,14 @@
           const tagHtml = obj.route ? `<span class="v-tag ${tr ? 'trolley' : ''}">${typeIcon(obj.type)}${escapeHtml(obj.route)}</span>` : '';
           const timeHtml = obj.ts ? `<span class="c-time">${formatShortTime(obj.ts)}</span>` : '';
           btn.innerHTML = `${tagHtml}<span>${escapeHtml(obj.board)}</span>${timeHtml}`;
-          btn.onclick = () => { vibrate(8); liveState.selectedVehicle = obj.route ? { board: obj.board, route: obj.route, type: obj.type, dist: null } : null; digits = obj.board; renderLiveVehicles(); updateUI(true); };
+          btn.onclick = () => {
+            vibrate(8);
+            const liveMatch = (allCityVehicles || []).find(x => x.board === obj.board) || (liveState.vehicles || []).find(x => x.board === obj.board);
+            liveState.selectedVehicle = liveMatch
+              ? { ...liveMatch }
+              : (obj.route ? { board: obj.board, route: obj.route, type: obj.type, dirLabel: obj.dirLabel || '', title: obj.title || '', dist: null } : null);
+            digits = obj.board; renderLiveVehicles(); updateUI(true);
+          };
           wrap.appendChild(btn);
         });
       } catch {}
