@@ -14,6 +14,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>
     :root { --ease: cubic-bezier(0.16, 1, 0.3, 1); }
 
@@ -725,61 +727,77 @@
     .modal-hint { font-size: 12px; line-height: 1.45; color: var(--text-muted); text-align: left; }
     .url-input { width: 100%; height: 42px; padding: 0 13px; border-radius: 12px; border: 1px solid var(--glass-border); background: var(--glass-card-strong); color: var(--text-main); font-family: 'Space Grotesk', monospace; font-size: 12px; outline: none; user-select: text; }
     .save-worker-btn { height: 42px; border-radius: 12px; border: none; background: var(--cta-bg); color: var(--cta-text); font-size: 13px; font-weight: 600; cursor: pointer; }
+
+    /* Реальна карта Leaflet */
+    #liveMap { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; background: var(--map-base); }
+    .leaflet-control-attribution { display: none !important; }
+    .leaflet-container { background: var(--map-base) !important; font-family: 'Inter', sans-serif; }
+
+    /* Маркери транспорту в реальному часі зі стрілкою напрямку */
+    .bus-marker-wrap { background: transparent !important; border: none !important; }
+    .bus-marker {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px 4px 6px;
+      border-radius: 999px;
+      background: var(--glass-hud);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid var(--bus);
+      box-shadow: 0 6px 16px -4px rgba(0,0,0,0.45);
+      color: var(--text-main);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .bus-marker.trolley { border-color: var(--trolley); }
+    .bus-marker.selected { transform: translate(-50%, -50%) scale(1.16); z-index: 900 !important; background: var(--cta-bg); color: var(--cta-text); }
+    .bus-dir-arrow {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--bus);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .bus-marker.trolley .bus-dir-arrow { background: var(--trolley); }
+    .bus-marker .bm-board { opacity: 0.75; font-size: 10px; font-weight: 600; }
+
+    .user-loc-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--emerald);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 0 6px var(--emerald-soft);
+    }
+
+    /* Повноцінний свайп панелі (translateY) */
+    .radar-sheet {
+      top: calc(max(12px, env(safe-area-inset-top)) + 48px) !important;
+      bottom: calc(max(12px, env(safe-area-inset-bottom)) + 68px);
+      transform: translateY(var(--sheet-y, 26%));
+      transition: transform 0.34s var(--ease);
+      will-change: transform;
+      touch-action: none;
+    }
+    .radar-sheet.dragging { transition: none !important; }
+    .sheet-handle-bar { touch-action: none; cursor: grab; height: 34px; }
+    .sheet-handle-bar:active { cursor: grabbing; }
+    .sheet-body { touch-action: pan-y; }
   </style>
 </head>
 <body>
   <div class="app-shell">
-    <div class="radar-bg" aria-hidden="true">
-      <svg class="radar-svg" viewBox="0 0 420 900" preserveAspectRatio="xMidYMid slice">
-        <rect width="420" height="900" fill="var(--map-base)"/>
-        <g fill="var(--map-block)">
-          <rect x="22" y="40" width="94" height="68" rx="10"/>
-          <rect x="132" y="28" width="110" height="84" rx="10"/>
-          <rect x="258" y="45" width="138" height="72" rx="10"/>
-          <rect x="18" y="132" width="82" height="96" rx="10"/>
-          <rect x="118" y="132" width="128" height="82" rx="10"/>
-          <rect x="266" y="138" width="126" height="92" rx="10"/>
-          <rect x="26" y="252" width="102" height="106" rx="12"/>
-          <rect x="148" y="236" width="114" height="118" rx="12"/>
-          <rect x="280" y="248" width="116" height="110" rx="12"/>
-          <rect x="20" y="382" width="118" height="122" rx="12"/>
-          <rect x="156" y="378" width="110" height="124" rx="12"/>
-          <rect x="284" y="380" width="118" height="116" rx="12"/>
-          <rect x="24" y="528" width="108" height="118" rx="12"/>
-          <rect x="150" y="522" width="124" height="126" rx="12"/>
-          <rect x="292" y="520" width="110" height="128" rx="12"/>
-          <rect x="18" y="668" width="122" height="132" rx="12"/>
-          <rect x="158" y="672" width="112" height="128" rx="12"/>
-          <rect x="288" y="668" width="116" height="132" rx="12"/>
-        </g>
-        <path d="M-15 110 C 48 165, 58 245, 22 330 C -8 402, 42 520, 14 640 C -4 720, 26 815, 10 915" fill="none" stroke="var(--map-river)" stroke-width="26" stroke-linecap="round"/>
-        <g stroke="var(--map-road-sec)" stroke-width="5" fill="none" stroke-linecap="round">
-          <path d="M0 120 L420 128"/>
-          <path d="M0 232 L420 242"/>
-          <path d="M0 368 L420 362"/>
-          <path d="M0 512 L420 506"/>
-          <path d="M0 656 L420 654"/>
-          <path d="M108 0 L138 900"/>
-          <path d="M254 0 L274 900"/>
-        </g>
-        <g stroke="var(--map-road-main)" stroke-width="10" fill="none" stroke-linecap="round">
-          <path d="M74 -10 L176 220 L236 460 L212 910"/>
-          <path d="M-10 296 L176 220 L430 156"/>
-          <path d="M176 220 L430 344"/>
-        </g>
-        <circle cx="210" cy="198" r="64" fill="none" stroke="var(--map-ring)" stroke-width="1.2" stroke-dasharray="4 4"/>
-        <circle cx="210" cy="198" r="126" fill="none" stroke="var(--map-ring)" stroke-width="1"/>
-        <g fill="var(--map-label)" font-family="Inter, sans-serif" font-size="9" font-weight="600" letter-spacing="0.12em">
-          <text x="18" y="218" transform="rotate(-70 18 218)">Р. БИСТРИЦЯ</text>
-          <text x="112" y="96" transform="rotate(64 112 96)">ВУЛ. ГАЛИЦЬКА</text>
-          <text x="274" y="190" transform="rotate(-14 274 190)">НЕЗАЛЕЖНОСТІ</text>
-          <text x="292" y="286" transform="rotate(26 292 286)">ВОВЧИНЕЦЬКА</text>
-        </g>
-      </svg>
-      <div class="user-beacon"></div>
-    </div>
-
-    <div class="map-pins-layer" id="mapPinsLayer"></div>
+    <div id="liveMap" aria-label="Жива карта транспорту Івано-Франківська"></div>
 
     <header class="hud-top">
       <div class="hud-row">
@@ -813,7 +831,7 @@
     <main class="radar-sheet" id="radarSheet">
       <div class="sheet-handle-bar" onclick="toggleSheetHeight()" title="Згорнути / розгорнути карту">
         <span class="sheet-grip"></span>
-        <span class="sheet-toggle-hint" id="sheetHint">Карта ↕</span>
+        <span class="sheet-toggle-hint" id="sheetHint">Свайп ↕</span>
       </div>
 
       <div class="sheet-body">
@@ -1064,19 +1082,204 @@
     function typeIcon(type) { return (type === 'trolleybus' || type === 'trolley') ? ICON_TROLLEY : ICON_BUS; }
     function isTrolleyType(type) { return type === 'trolleybus' || type === 'trolley'; }
 
-    function toggleSheetHeight() {
+
+    // =========================================================================
+    // РЕАЛЬНА КАРТА LEAFLET + ТРАНСПОРТ У РЕАЛЬНОМУ ЧАСІ + СВАЙП ПАНЕЛІ (v17)
+    // =========================================================================
+    let liveMap = null;
+    let mapTileLayer = null;
+    let vehicleMarkers = new Map();
+    let userMarker = null;
+    let routePolyline = null;
+    let livePollTimer = null;
+    let allCityVehicles = [];
+
+    function initRealMap() {
+      if (liveMap || typeof L === 'undefined') return;
+      liveMap = L.map('liveMap', {
+        center: [48.9226, 24.7111],
+        zoom: 14,
+        zoomControl: false,
+        attributionControl: false
+      });
+      updateMapTiles(document.documentElement.getAttribute('data-theme') || 'dark');
+      fetchAllCityVehicles();
+      if (livePollTimer) clearInterval(livePollTimer);
+      livePollTimer = setInterval(fetchAllCityVehicles, 12000);
+    }
+
+    function updateMapTiles(theme) {
+      if (!liveMap || typeof L === 'undefined') return;
+      if (mapTileLayer) liveMap.removeLayer(mapTileLayer);
+      const url = theme === 'dark'
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+      mapTileLayer = L.tileLayer(url, { maxZoom: 19, subdomains: 'abcd' }).addTo(liveMap);
+    }
+
+    async function fetchAllCityVehicles() {
+      const workerUrl = getWorkerUrl();
+      if (!workerUrl || !liveMap) return;
+      try {
+        const qs = new URLSearchParams({ action: 'live' });
+        if (lastCoords) { qs.set('lat', lastCoords.lat.toFixed(6)); qs.set('lon', lastCoords.lon.toFixed(6)); }
+        const res = await fetch(`${workerUrl}?${qs.toString()}`);
+        const data = await res.json();
+        if (res.ok && data.ok && Array.isArray(data.vehicles)) {
+          allCityVehicles = data.vehicles;
+          renderRealMapMarkers();
+        }
+      } catch {}
+    }
+
+    function renderRealMapMarkers() {
+      if (!liveMap || typeof L === 'undefined') return;
+      const sourceList = allCityVehicles.length ? allCityVehicles : liveState.vehicles;
+      const activeIds = new Set();
+
+      sourceList.forEach(v => {
+        if (typeof v.lat !== 'number' || typeof v.lon !== 'number') return;
+        const key = String(v.board);
+        activeIds.add(key);
+        const tr = isTrolleyType(v.type);
+        const isSel = liveState.selectedVehicle && liveState.selectedVehicle.board === v.board;
+        const deg = typeof v.azi === 'number' ? v.azi : 0;
+
+        const html = `
+          <div class="bus-marker${tr ? ' trolley' : ''}${isSel ? ' selected' : ''}">
+            <span class="bus-dir-arrow" style="transform:rotate(${deg}deg)">
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>
+            </span>
+            <span>${tr ? 'Тр' : 'А'}${escapeHtml(v.route)}</span>
+            <span class="bm-board">${escapeHtml(v.board)}</span>
+          </div>`;
+
+        const icon = L.divIcon({ className: 'bus-marker-wrap', html, iconSize: [0, 0], iconAnchor: [0, 0] });
+
+        if (vehicleMarkers.has(key)) {
+          const mk = vehicleMarkers.get(key);
+          mk.setLatLng([v.lat, v.lon]);
+          mk.setIcon(icon);
+          mk.setZIndexOffset(isSel ? 1000 : 100);
+        } else {
+          const mk = L.marker([v.lat, v.lon], { icon, zIndexOffset: isSel ? 1000 : 100 }).addTo(liveMap);
+          mk.on('click', () => {
+            selectLiveVehicle(v);
+            if (activeMode !== 'pay') switchMode('pay');
+            setSheetSnap('half');
+          });
+          vehicleMarkers.set(key, mk);
+        }
+      });
+
+      for (const [key, mk] of vehicleMarkers.entries()) {
+        if (!activeIds.has(key)) {
+          liveMap.removeLayer(mk);
+          vehicleMarkers.delete(key);
+        }
+      }
+    }
+
+    function updateUserLocationOnMap(lat, lon, pan = true) {
+      if (!liveMap || typeof L === 'undefined') return;
+      const icon = L.divIcon({ className: 'bus-marker-wrap', html: '<div class="user-loc-dot"></div>', iconSize: [14, 14], iconAnchor: [7, 7] });
+      if (userMarker) userMarker.setLatLng([lat, lon]);
+      else userMarker = L.marker([lat, lon], { icon, zIndexOffset: 500 }).addTo(liveMap);
+      if (pan) liveMap.setView([lat, lon], 15, { animate: true });
+    }
+
+    function drawRouteOnMap(stopsArr, isTrolley) {
+      if (!liveMap || typeof L === 'undefined') return;
+      if (routePolyline) { liveMap.removeLayer(routePolyline); routePolyline = null; }
+      const pts = (stopsArr || []).filter(s => typeof s.lat === 'number' && typeof s.lon === 'number').map(s => [s.lat, s.lon]);
+      if (pts.length >= 2) {
+        routePolyline = L.polyline(pts, {
+          color: isTrolley ? '#3b82f6' : '#f59e0b',
+          weight: 4,
+          opacity: 0.85,
+          dashArray: '6 6'
+        }).addTo(liveMap);
+        liveMap.fitBounds(routePolyline.getBounds(), { padding: [40, 40], maxZoom: 14 });
+      }
+    }
+
+    let sheetSnap = 'half';
+    let sheetDragStartY = 0;
+    let sheetStartPx = 0;
+    let isDraggingSheet = false;
+
+    function getSnapPx(snapName) {
+      const sheet = document.getElementById('radarSheet');
+      const h = sheet ? sheet.offsetHeight : 560;
+      if (snapName === 'full') return 0;
+      if (snapName === 'collapsed') return Math.max(h - 46, 200);
+      return Math.round(h * 0.28);
+    }
+
+    function setSheetSnap(snapName) {
+      sheetSnap = snapName;
       const sheet = document.getElementById('radarSheet');
       const hint = document.getElementById('sheetHint');
-      if (activeMode !== 'pay') {
-        sheet.classList.toggle('sheet-tall');
-        sheet.classList.remove('map-expanded');
-        hint.textContent = sheet.classList.contains('sheet-tall') ? 'Карта ↓' : 'Карта ↕';
-        return;
+      if (!sheet) return;
+      sheet.classList.remove('dragging');
+      sheet.style.setProperty('--sheet-y', getSnapPx(snapName) + 'px');
+      if (hint) {
+        hint.textContent = snapName === 'collapsed' ? 'Відкрити ↑' : (snapName === 'full' ? 'Сховати ↓' : 'Свайп ↕');
       }
-      sheetExpandedMap = !sheetExpandedMap;
-      sheet.classList.toggle('map-expanded', sheetExpandedMap);
-      sheet.classList.remove('sheet-tall');
-      hint.textContent = sheetExpandedMap ? 'Вгору ↑' : 'Карта ↕';
+    }
+
+    function initSheetSwipe() {
+      const sheet = document.getElementById('radarSheet');
+      const handle = sheet.querySelector('.sheet-handle-bar');
+      if (!sheet || !handle) return;
+
+      const onStart = clientY => {
+        isDraggingSheet = true;
+        sheetDragStartY = clientY;
+        sheetStartPx = getSnapPx(sheetSnap);
+        sheet.classList.add('dragging');
+      };
+
+      const onMove = clientY => {
+        if (!isDraggingSheet) return;
+        const maxPx = getSnapPx('collapsed');
+        const nextPx = Math.max(0, Math.min(maxPx, sheetStartPx + (clientY - sheetDragStartY)));
+        sheet.style.setProperty('--sheet-y', nextPx + 'px');
+      };
+
+      const onEnd = clientY => {
+        if (!isDraggingSheet) return;
+        isDraggingSheet = false;
+        const delta = clientY - sheetDragStartY;
+        const curPx = Math.max(0, sheetStartPx + delta);
+        const h = sheet.offsetHeight || 560;
+        if (delta > 55) {
+          setSheetSnap(sheetSnap === 'full' ? 'half' : 'collapsed');
+        } else if (delta < -55) {
+          setSheetSnap(sheetSnap === 'collapsed' ? 'half' : 'full');
+        } else {
+          if (curPx < h * 0.14) setSheetSnap('full');
+          else if (curPx > h * 0.56) setSheetSnap('collapsed');
+          else setSheetSnap('half');
+        }
+      };
+
+      handle.addEventListener('touchstart', e => onStart(e.touches[0].clientY), { passive: true });
+      window.addEventListener('touchmove', e => { if (isDraggingSheet) onMove(e.touches[0].clientY); }, { passive: true });
+      window.addEventListener('touchend', e => { if (isDraggingSheet) onEnd(e.changedTouches[0].clientY); }, { passive: true });
+
+      handle.addEventListener('mousedown', e => { e.preventDefault(); onStart(e.clientY); });
+      window.addEventListener('mousemove', e => { if (isDraggingSheet) onMove(e.clientY); });
+      window.addEventListener('mouseup', e => { if (isDraggingSheet) onEnd(e.clientY); });
+
+      setTimeout(() => setSheetSnap('half'), 60);
+      window.addEventListener('resize', () => setSheetSnap(sheetSnap));
+    }
+
+    function toggleSheetHeight() {
+      if (sheetSnap === 'collapsed') setSheetSnap('half');
+      else if (sheetSnap === 'half') setSheetSnap('full');
+      else setSheetSnap('collapsed');
     }
 
     function prettifyStopName(raw) {
@@ -1110,6 +1313,7 @@
       const meta = document.getElementById('metaThemeColor');
       if (meta) meta.setAttribute('content', theme === 'dark' ? '#090a0d' : '#dcdfe4');
       try { localStorage.setItem(THEME_KEY, theme); } catch {}
+      updateMapTiles(theme);
     }
 
     function toggleTheme() { vibrate(6); applyTheme((document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark'); }
@@ -1143,11 +1347,7 @@
       document.getElementById('viewBoard').classList.toggle('hidden', mode !== 'board');
       document.getElementById('viewSchedule').classList.toggle('hidden', mode !== 'schedule');
 
-      const sheet = document.getElementById('radarSheet');
-      sheetExpandedMap = false;
-      sheet.classList.remove('map-expanded');
-      sheet.classList.toggle('sheet-tall', mode !== 'pay');
-      document.getElementById('sheetHint').textContent = mode !== 'pay' ? 'Карта ↓' : 'Карта ↕';
+      setSheetSnap(mode === 'pay' ? 'half' : 'full');
 
       if (mode === 'board') {
         if (liveState.updatedAt) renderStopBoard();
@@ -1550,6 +1750,7 @@
         document.getElementById('rdTabStops').classList.remove('active');
         renderScheduleBlock();
         renderRouteStopsList();
+        drawRouteOnMap(rt.stops, tr);
       } catch {
         document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту.</div>';
       }
@@ -1681,7 +1882,7 @@
       navigator.geolocation.getCurrentPosition(
         async pos => {
           const { latitude: lat, longitude: lon, heading, speed } = pos.coords;
-          lastCoords = { lat, lon };
+          lastCoords = { lat, lon }; updateUserLocationOnMap(lat, lon, true);
           const qs = new URLSearchParams({ lat: lat.toFixed(6), lon: lon.toFixed(6), r: '550' });
           if (Number.isFinite(heading)) qs.set('hdg', Math.round(heading));
           if (Number.isFinite(speed)) qs.set('spd', speed.toFixed(1));
@@ -1711,22 +1912,7 @@
     }
 
     function renderMapPins() {
-      const layer = document.getElementById('mapPinsLayer');
-      layer.innerHTML = '';
-      if (!liveState.vehicles.length) return;
-      liveState.vehicles.slice(0, 4).forEach((v, idx) => {
-        const slot = MAP_PIN_SLOTS[idx];
-        const pin = document.createElement('button');
-        pin.type = 'button';
-        const tr = isTrolleyType(v.type);
-        const isSel = liveState.selectedVehicle && liveState.selectedVehicle.board === v.board;
-        pin.className = `map-pin${tr ? ' trolley' : ''}${isSel ? ' selected' : ''}`;
-        pin.style.left = slot.left;
-        pin.style.top = slot.top;
-        pin.innerHTML = `<span class="pin-dot"></span><span>${tr ? 'Тр' : 'А'} ${escapeHtml(v.route)}</span><span class="pin-board">· ${escapeHtml(v.board)}</span>`;
-        pin.onclick = () => { selectLiveVehicle(v); if (activeMode !== 'pay') switchMode('pay'); };
-        layer.appendChild(pin);
-      });
+      renderRealMapMarkers();
     }
 
     function renderLiveVehicles() {
@@ -1936,7 +2122,7 @@
         }
       }
 
-      renderRecent(); updateActiveTicketBar(); setInterval(updateActiveTicketBar, 1000);
+      initRealMap(); initSheetSwipe(); renderRecent(); updateActiveTicketBar(); setInterval(updateActiveTicketBar, 1000);
       if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
     })();
   </script>

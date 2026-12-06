@@ -981,6 +981,30 @@ export default {
         return new Response(JSON.stringify({ ok: true, schedule }), { headers: CORS_HEADERS });
       }
 
+      if (action === 'live') {
+        const cookie = await ensureCookie(false);
+        const ids = catalog.allDozorIds;
+        const chunks = [];
+        for (let i = 0; i < ids.length; i += 6) chunks.push(ids.slice(i, i + 6));
+        const batchResults = await Promise.all(chunks.map(ch => fetchDevicesBatch(cookie, ch)));
+        const allVehicles = [];
+        for (const groupList of batchResults) {
+          for (const grp of groupList) {
+            const rId = grp.rId ?? grp.aId ?? grp.id, rt = catalog.routes.get(String(rId));
+            if (!rt) continue;
+            for (const dev of (grp.dvs || [])) {
+              const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng;
+              if (typeof vLat !== 'number' || typeof vLon !== 'number') continue;
+              const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
+              if (!board) continue;
+              const dist = (Number.isFinite(latParam) && Number.isFinite(lonParam)) ? haversineMeters(latParam, lonParam, vLat, vLon) : null;
+              allVehicles.push({ id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null });
+            }
+          }
+        }
+        return new Response(JSON.stringify({ ok: true, vehicles: allVehicles }), { headers: CORS_HEADERS });
+      }
+
       if (action === 'routes') {
         return new Response(JSON.stringify({ ok: true, routes: await buildMergedRoutesList(catalog) }), { headers: CORS_HEADERS });
       }
@@ -999,7 +1023,7 @@ export default {
             getRouteScheduleFromRozklad(vType, vRef, schedPath, catalog.groupedStops)
           ]);
           const activeVehicles = [];
-          for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); if (board) activeVehicles.push({ board, plate: gNb, spd: typeof dev.spd === 'number' ? dev.spd : 0 }); }
+          for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) activeVehicles.push({ board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null }); }
           let title = vRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : vRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище (вихідні дні)' : `Маршрут №${vRef}`;
           try { const idx = await getRozkladRouteIndex(); const hit = idx.byTypeAndRef.get(`${vType}:${vRef}`) || idx.byRefOnly.get(vRef); if (hit?.title) title = decodeHtmlEntities(hit.title); } catch {}
           return new Response(JSON.stringify({ ok: true, route: { id: routeIdParam, ref: vRef, type: vType, title, stops: [], vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
@@ -1013,9 +1037,9 @@ export default {
           getRouteScheduleFromRozklad(rt.type, rt.ref, schedPath, catalog.groupedStops)
         ]);
         const activeVehicles = [];
-        for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); if (board) activeVehicles.push({ board, plate: gNb, spd: typeof dev.spd === 'number' ? dev.spd : 0 }); }
+        for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) activeVehicles.push({ board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null }); }
         const seenStopNames = new Set(), uniqueStops = [];
-        for (const s of rt.stops) { const k = normText(s.name); if (!s.name || seenStopNames.has(k)) continue; seenStopNames.add(k); uniqueStops.push({ id: s.id, name: s.name }); }
+        for (const s of rt.stops) { const k = normText(s.name); if (!s.name || seenStopNames.has(k)) continue; seenStopNames.add(k); uniqueStops.push({ id: s.id, name: s.name, lat: s.lat, lon: s.lon }); }
         return new Response(JSON.stringify({ ok: true, route: { id: rt.id, ref: rt.ref, type: rt.type, title: rt.title, stops: uniqueStops, vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
       }
 
@@ -1047,7 +1071,7 @@ export default {
       if (manualStop) {
         const grp = catalog.groupedStops.find(g => g.norm === manualStop.norm);
         stopIdsForBoard.push(...(grp ? grp.ids : [manualStop.id]));
-        nearestStop = { id: manualStop.id, name: manualStop.name, dist: (Number.isFinite(latParam) && Number.isFinite(lonParam)) ? haversineMeters(latParam, lonParam, manualStop.lat, manualStop.lon) : null, manual: true };
+        nearestStop = { id: manualStop.id, name: manualStop.name, lat: manualStop.lat, lon: manualStop.lon, dist: (Number.isFinite(latParam) && Number.isFinite(lonParam)) ? haversineMeters(latParam, lonParam, manualStop.lat, manualStop.lon) : null, manual: true };
         const routeSet = new Set();
         for (const rt of (grp ? grp.routes : manualStop.routes)) routeSet.add(rt.id);
         candidateIds = Array.from(routeSet);
@@ -1055,7 +1079,7 @@ export default {
         const stopsWithDist = catalog.stops.map(st => ({ ...st, dist: haversineMeters(lat, lon, st.lat, st.lon) })).sort((a, b) => a.dist - b.dist);
         const topStop = stopsWithDist[0] || null;
         if (topStop && topStop.dist <= 450) {
-          nearestStop = { id: topStop.id, name: topStop.name, dist: topStop.dist, manual: false };
+          nearestStop = { id: topStop.id, name: topStop.name, lat: topStop.lat, lon: topStop.lon, dist: topStop.dist, manual: false };
           stopIdsForBoard.push(topStop.id);
           for (const s of stopsWithDist.slice(1, 5)) if (s.dist <= topStop.dist + 55 && s.norm === topStop.norm) stopIdsForBoard.push(s.id);
         }
@@ -1077,7 +1101,7 @@ export default {
             if (typeof vLat !== 'number' || typeof vLon !== 'number') continue;
             const dist = haversineMeters(lat, lon, vLat, vLon), gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
             if (!board) continue;
-            const vObj = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null };
+            const vObj = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null };
             if (dev.id != null) deviceById.set(dev.id, vObj);
             if (!closestByRoute.has(rId) || dist < closestByRoute.get(rId).dist) closestByRoute.set(rId, vObj);
             if (dist > radius) continue;
@@ -1104,7 +1128,7 @@ export default {
       arrivals.sort((a, b) => a.eta - b.eta);
       if (!arrivals.length && vehicles.length) for (const v of vehicles.slice(0, 6)) arrivals.push({ route: v.route, type: v.type, title: v.title, eta: Math.max(1, Math.round(v.dist / 260)), board: v.board, dist: v.dist });
 
-      return new Response(JSON.stringify({ ok: true, city: CITY_SLUG, checkedRoutes: candidateIds.length, stop: nearestStop, vehicles: vehicles.slice(0, 8), arrivals: arrivals.slice(0, 12) }), { headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ ok: true, city: CITY_SLUG, checkedRoutes: candidateIds.length, stop: nearestStop, vehicles: vehicles.slice(0, 24), arrivals: arrivals.slice(0, 12) }), { headers: CORS_HEADERS });
     } catch (err) {
       return new Response(JSON.stringify({ ok: false, error: String(err.message || err) }), { status: 502, headers: CORS_HEADERS });
     }
