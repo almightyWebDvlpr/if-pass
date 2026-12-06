@@ -323,7 +323,6 @@
     .nd-eta.muted { background: var(--min-chip-bg); color: var(--pass-muted); }
     .nd-span { font-size: 10.5px; color: var(--pass-muted); font-family: 'Space Grotesk', sans-serif; }
 
-    /* Повна таблиця годин БЕЗ обрізання max-height */
     .timetable-grid { display: flex; flex-direction: column; gap: 5px; }
 
     .tt-row { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 11px; background: var(--pass-pill-bg); border: 1px solid var(--pass-pill-border); transition: opacity 0.15s ease, border-color 0.15s ease; }
@@ -514,7 +513,7 @@
       </section>
     </div>
 
-    <!-- РЕЖИМ 3: РОЗКЛАД РУХУ (if.rozklad.in.ua + спецмаршрути) -->
+    <!-- РЕЖИМ 3: РОЗКЛАД РУХУ -->
     <div class="view-section hidden" id="viewSchedule">
       <section class="board-card">
         <div id="scheduleListWrap" style="display:flex;flex-direction:column;gap:10px;">
@@ -705,7 +704,7 @@
         routesCatalog = data.routes;
         renderRoutesCatalog();
       } catch {
-        list.innerHTML = '<div class="board-empty">Не вдалося завантажити каталог. Оновіть Cloudflare Worker до v9.</div>';
+        list.innerHTML = '<div class="board-empty">Не вдалося завантажити каталог. Оновіть Cloudflare Worker до v10.</div>';
       }
     }
 
@@ -965,7 +964,7 @@
           stopsDetailsEl.style.display = 'none';
         }
       } catch {
-        document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту. Оновіть Cloudflare Worker до v9.</div>';
+        document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту. Оновіть Cloudflare Worker до v10.</div>';
       }
     }
 

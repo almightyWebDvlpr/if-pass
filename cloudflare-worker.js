@@ -1,12 +1,11 @@
 /**
- * Cloudflare Worker v9:
+ * Cloudflare Worker v10:
  *  - Живий GPS-радар бортів + Табло прибуття на зупинку (city.dozor.tech, місто: iv-frankivsk)
  *  - Ручний пошук зупинок КП «ЕАТ»
  *  - Погодинний розклад з https://if.rozklad.in.ua/:
- *      * Декодування HEX/DEC сутностей ASP.NET (&#x410; -> А, &#x412; -> В) одразу при завантаженні HTML
- *      * Суворе розділення колонок «Робочі дні» та «Вихідні» (жодного змішування рейсів!)
- *      * Парсинг усіх рядків таблиці/сітки включно з останнім (21 год, 15 год тощо) і зірочками (14*)
- *      * Підтримка спецправил №10, №56, №57, №41 / 41(В), №55 / 55*
+ *      * Декодування HEX/DEC сутностей (&#x410; -> А, &#x412; -> В) одразу при завантаженні HTML
+ *      * НЕЗАЛЕЖНИЙ парсинг кожної таблиці/блоку графіка (leaf-table + детекція скидання години 21 -> 6)
+ *      * Точне розділення «Робочі дні» та «Вихідні» навіть коли обидва заголовки стоять в одному верхньому рядку над таблицями
  */
 
 const CITY_SLUG = 'iv-frankivsk';
@@ -130,7 +129,6 @@ function normText(s) {
     .trim();
 }
 
-// Повне декодування всіх HTML-сутностей (включно з hex &#x410; та dec &#1040;)
 function decodeHtmlEntities(str) {
   return String(str || '')
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
@@ -199,7 +197,6 @@ async function fetchRozkladHtml(pathOrUrl) {
     throw new Error(`if.rozklad.in.ua HTTP ${res.status}`);
   }
 
-  // Декодуємо hex/dec сутності ОДРАЗУ, щоб уся кирилиця («Робочі дні», «Вихідні», «41(В)», назви) була чистою
   const html = decodeHtmlEntities(await res.text());
   const finalUrl = res.url || targetUrl;
 
@@ -333,20 +330,24 @@ function finalizeHoursMap(hoursMap) {
   }));
 }
 
-function extractHoursFromChunk(htmlChunk) {
+/**
+ * Розбиває фрагмент HTML на ОКРЕМІ незалежні таблиці/блоки розкладу (НІКОЛИ не зливає 2 таблиці в одну!).
+ * Повертає масив [{ hours: [{hour, mins}], index: number }, ...].
+ */
+function extractScheduleBlocks(htmlChunk) {
   const prepped = String(htmlChunk || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/(\b[0-5]\d)\s*(?:<[^>]+>\s*)*\*(?:\s*<\/[^>]+>)*/gi, '$1*')
     .replace(/(\b\d{1,2})\s*<sup[^>]*>\s*([0-5]\d\*?)\s*<\/sup>/gi, ' $1:$2 ');
 
-  // 1) Таблиці <table>: сплітимо по <tr ...> та <td|th ...>, щоб жоден останній рядок без </tr> не губився
-  const tableMap = new Map();
-  const tableParts = prepped.split(/<table\b[^>]*>/i).slice(1);
-
-  for (const rawTbl of tableParts) {
-    const tblEnd = rawTbl.search(/<\/table>/i);
-    const tblBody = tblEnd >= 0 ? rawTbl.slice(0, tblEnd) : rawTbl;
+  // Спосіб 1: Шукаємо ВСІ внутрішні (leaf) <table>...</table>, які НЕ містять всередині іншого <table
+  const tableBlocks = [];
+  const leafTableRe = /<table\b[^>]*>((?:(?!<table\b)[\s\S])*?)<\/table>/gi;
+  let tm;
+  while ((tm = leafTableRe.exec(prepped)) !== null) {
+    const tblBody = tm[1];
+    const tblMap = new Map();
     const trParts = tblBody.split(/<tr\b[^>]*>/i).slice(1);
 
     for (const rawTr of trParts) {
@@ -369,18 +370,23 @@ function extractHoursFromChunk(htmlChunk) {
         const tokens = cells[cIdx].split(/[\s,;]+/).filter(Boolean);
         for (const tk of tokens) {
           const hm = tk.match(/^(\d{1,2}):([0-5]\d\*?)$/i);
-          if (hm) addMinuteToMap(tableMap, parseInt(hm[1], 10), hm[2]);
-          else addMinuteToMap(tableMap, h, tk);
+          if (hm) addMinuteToMap(tblMap, parseInt(hm[1], 10), hm[2]);
+          else addMinuteToMap(tblMap, h, tk);
         }
       }
     }
+
+    const hours = finalizeHoursMap(tblMap);
+    if (hours.length >= 1) {
+      tableBlocks.push({ hours, index: tm.index });
+    }
   }
 
-  const fromTables = finalizeHoursMap(tableMap);
-  if (fromTables.length >= 1) return fromTables;
+  if (tableBlocks.length >= 1) {
+    return tableBlocks;
+  }
 
-  // 2) Блокова / div-верстка: перетворюємо блочні теги на переноси рядків і читаємо построково
-  const lineMap = new Map();
+  // Спосіб 2: div/flex верстка БЕЗ <table> — читаємо рядки по порядку і автоматично ріжемо на новий блок, коли година падає (напр. 21 -> 6)
   const linesRaw = prepped
     .replace(/<\/?(?:tr|li|div|p|br|section|article|table|tbody|thead|tfoot)\b[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
@@ -388,29 +394,44 @@ function extractHoursFromChunk(htmlChunk) {
     .map(l => l.replace(/(\b[0-5]\d)\s+\*/g, '$1*').replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 
+  const divBlocks = [];
+  let curMap = new Map();
+  let lastHour = -1;
   let pendingHour = null;
+
+  function flushBlock() {
+    const hrs = finalizeHoursMap(curMap);
+    if (hrs.length >= 1) divBlocks.push({ hours: hrs, index: divBlocks.length });
+    curMap = new Map();
+    lastHour = -1;
+  }
+
+  function pushRow(h, minsList) {
+    if (!minsList.length) return;
+    if (lastHour !== -1 && h <= lastHour && curMap.size >= 1) {
+      flushBlock();
+    }
+    for (const tk of minsList) addMinuteToMap(curMap, h, tk);
+    lastHour = h;
+  }
+
   for (const line of linesRaw) {
-    // Варіант А: рядок містить і годину, і хвилини ("15 19 36" або "9 14* 37")
     const bothMatch = line.match(/^(\d{1,2})\s+((?:[0-5]\d\*?(?:\s+|$)){1,20})/);
     if (bothMatch) {
       const h = parseInt(bothMatch[1], 10);
       if (h >= 4 && h <= 23) {
         pendingHour = null;
-        for (const tk of bothMatch[2].trim().split(/\s+/)) {
-          addMinuteToMap(lineMap, h, tk);
-        }
+        pushRow(h, bothMatch[2].trim().split(/\s+/));
         continue;
       }
     }
 
-    // Варіант Б: окремий рядок години ("15"), а наступний рядок — хвилини ("19 36")
     const hourOnly = line.match(/^(\d{1,2})(?::00)?$/);
     if (hourOnly) {
       const h = parseInt(hourOnly[1], 10);
       if (h >= 4 && h <= 23) {
-        // Якщо вже є pendingHour і це 2-значне число 00..59, це може бути одинока хвилина (напр. "19" о 10-й год!)
-        if (pendingHour !== null && line.length === 2 && h <= 59 && !lineMap.has(pendingHour)) {
-          addMinuteToMap(lineMap, pendingHour, line);
+        if (pendingHour !== null && line.length === 2 && h <= 59 && !curMap.has(pendingHour)) {
+          pushRow(pendingHour, [line]);
           pendingHour = null;
           continue;
         }
@@ -419,38 +440,20 @@ function extractHoursFromChunk(htmlChunk) {
       }
     }
 
-    // Якщо є pendingHour і поточний рядок складається з хвилин
     if (pendingHour !== null) {
       const minsTokens = line.split(/[\s,;]+/).filter(Boolean);
       const validMins = minsTokens.filter(tk => /^[0-5]\d\*?$/i.test(tk));
       if (validMins.length > 0 && validMins.length >= Math.ceil(minsTokens.length * 0.7)) {
-        for (const tk of validMins) addMinuteToMap(lineMap, pendingHour, tk);
+        pushRow(pendingHour, validMins);
         pendingHour = null;
         continue;
       }
       pendingHour = null;
     }
   }
+  flushBlock();
 
-  const fromLines = finalizeHoursMap(lineMap);
-  if (fromLines.length >= 1) return fromLines;
-
-  // 3) Fallback: часи формату HH:MM
-  const hhmmMap = new Map();
-  const plain = stripTagsToText(prepped);
-  const hhmmRe = /\b([01]?\d|2[0-3]):([0-5]\d\*?)\b/gi;
-  let tm;
-  let totalMatches = 0;
-  while ((tm = hhmmRe.exec(plain)) !== null) {
-    const h = parseInt(tm[1], 10);
-    if (h >= 4 && h <= 23) {
-      addMinuteToMap(hhmmMap, h, tm[2]);
-      totalMatches++;
-    }
-  }
-  if (totalMatches >= 3) return finalizeHoursMap(hhmmMap);
-
-  return [];
+  return divBlocks;
 }
 
 function extractNoteFromChunk(htmlChunk) {
@@ -465,7 +468,6 @@ function extractNoteFromChunk(htmlChunk) {
 }
 
 function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
-  // Обмежуємося тілом сторінки (без <head> і <footer>)
   const bodyStart = html.search(/<body\b/i);
   const footerStart = html.search(/<footer\b/i);
   const bodyHtml = html.slice(
@@ -473,46 +475,90 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     footerStart > (bodyStart >= 0 ? bodyStart : 0) ? footerStart : html.length
   );
 
-  // Гнучкий пошук заголовків «Робочі дні» та «Вихідні» (незалежно від тега h2/h3/div/span)
   const workIdxMatch = />\s*(?:Робочі\s*дні|Будні(?:\s*дні)?)\s*</i.exec(bodyHtml);
   const wkndIdxMatch = />\s*(?:Вихідні(?:\s*(?:та\s*святкові)?\s*дні)?)\s*</i.exec(bodyHtml);
 
+  const rule = getSpecialRouteRule(normRef);
   let workHours = [];
   let wkndHours = [];
   let workNote = '';
   let wkndNote = '';
 
   if (workIdxMatch && wkndIdxMatch) {
-    if (workIdxMatch.index < wkndIdxMatch.index) {
-      const workSlice = bodyHtml.slice(workIdxMatch.index + workIdxMatch[0].length, wkndIdxMatch.index);
-      const wkndSlice = bodyHtml.slice(wkndIdxMatch.index + wkndIdxMatch[0].length);
-      workHours = extractHoursFromChunk(workSlice);
-      wkndHours = extractHoursFromChunk(wkndSlice);
-      if (!workHours.length) workNote = extractNoteFromChunk(workSlice);
-      if (!wkndHours.length) wkndNote = extractNoteFromChunk(wkndSlice);
+    const workEnd = workIdxMatch.index + workIdxMatch[0].length;
+    const wkndEnd = wkndIdxMatch.index + wkndIdxMatch[0].length;
+
+    const firstIsWork = workIdxMatch.index < wkndIdxMatch.index;
+    const betweenSlice = firstIsWork
+      ? bodyHtml.slice(workEnd, wkndIdxMatch.index)
+      : bodyHtml.slice(wkndEnd, workIdxMatch.index);
+    const afterSlice = firstIsWork
+      ? bodyHtml.slice(wkndEnd)
+      : bodyHtml.slice(workEnd);
+
+    const betweenBlocks = extractScheduleBlocks(betweenSlice);
+    const afterBlocks = extractScheduleBlocks(afterSlice);
+
+    if (betweenBlocks.length >= 1) {
+      if (firstIsWork) {
+        workHours = betweenBlocks[0].hours;
+        wkndHours = afterBlocks[0]?.hours || [];
+        if (!wkndHours.length) wkndNote = extractNoteFromChunk(afterSlice);
+      } else {
+        wkndHours = betweenBlocks[0].hours;
+        workHours = afterBlocks[0]?.hours || [];
+        if (!workHours.length) workNote = extractNoteFromChunk(afterSlice);
+      }
+    } else if (afterBlocks.length >= 2) {
+      // Обидва заголовки «Робочі дні» та «Вихідні» стоять вгорі, а під ними йдуть ДВІ окремі таблиці!
+      if (firstIsWork) {
+        workHours = afterBlocks[0].hours;
+        wkndHours = afterBlocks[1].hours;
+      } else {
+        wkndHours = afterBlocks[0].hours;
+        workHours = afterBlocks[1].hours;
+      }
+    } else if (afterBlocks.length === 1) {
+      const beforeTableText = afterSlice.slice(0, afterBlocks[0].index);
+      const afterTableText = afterSlice.slice(afterBlocks[0].index);
+      const noticeBefore = extractNoteFromChunk(beforeTableText);
+      const noticeAfter = extractNoteFromChunk(afterTableText);
+
+      if (rule?.noWork && !rule?.noWeekend) {
+        workHours = [];
+        wkndHours = afterBlocks[0].hours;
+        workNote = noticeBefore || rule.workNote;
+      } else if (rule?.noWeekend && !rule?.noWork) {
+        workHours = afterBlocks[0].hours;
+        wkndHours = [];
+        wkndNote = noticeAfter || rule.weekendNote;
+      } else if (noticeBefore) {
+        workHours = [];
+        wkndHours = afterBlocks[0].hours;
+        workNote = noticeBefore;
+      } else if (noticeAfter) {
+        workHours = afterBlocks[0].hours;
+        wkndHours = [];
+        wkndNote = noticeAfter;
+      } else {
+        workHours = afterBlocks[0].hours;
+        wkndHours = afterBlocks[0].hours;
+      }
     } else {
-      const wkndSlice = bodyHtml.slice(wkndIdxMatch.index + wkndIdxMatch[0].length, workIdxMatch.index);
-      const workSlice = bodyHtml.slice(workIdxMatch.index + workIdxMatch[0].length);
-      wkndHours = extractHoursFromChunk(wkndSlice);
-      workHours = extractHoursFromChunk(workSlice);
-      if (!workHours.length) workNote = extractNoteFromChunk(workSlice);
-      if (!wkndHours.length) wkndNote = extractNoteFromChunk(wkndSlice);
+      workNote = extractNoteFromChunk(betweenSlice) || extractNoteFromChunk(afterSlice);
+      wkndNote = extractNoteFromChunk(afterSlice);
     }
-  } else if (workIdxMatch) {
-    const workSlice = bodyHtml.slice(workIdxMatch.index + workIdxMatch[0].length);
-    workHours = extractHoursFromChunk(workSlice);
-    if (!workHours.length) workNote = extractNoteFromChunk(workSlice);
-  } else if (wkndIdxMatch) {
-    const wkndSlice = bodyHtml.slice(wkndIdxMatch.index + wkndIdxMatch[0].length);
-    wkndHours = extractHoursFromChunk(wkndSlice);
-    if (!wkndHours.length) wkndNote = extractNoteFromChunk(wkndSlice);
   } else {
-    const singleHours = extractHoursFromChunk(bodyHtml);
-    workHours = singleHours;
-    wkndHours = singleHours;
+    const blocks = extractScheduleBlocks(bodyHtml);
+    if (blocks.length >= 2) {
+      workHours = blocks[0].hours;
+      wkndHours = blocks[1].hours;
+    } else if (blocks.length === 1) {
+      workHours = blocks[0].hours;
+      wkndHours = blocks[0].hours;
+    }
   }
 
-  const rule = getSpecialRouteRule(normRef);
   if (rule) {
     if (rule.noWork) {
       workHours = [];
@@ -649,18 +695,8 @@ async function getRouteScheduleFromRozklad(type, ref, customPath = '') {
         bannerNote: rule?.bannerNote || '',
         linkedRef: rule?.linkedRef || '',
         days: [
-          {
-            id: 'work',
-            label: 'Робочі дні',
-            hours: [],
-            note: rule?.workNote || 'Графік для робочих днів не знайдено на if.rozklad.in.ua.'
-          },
-          {
-            id: 'weekend',
-            label: 'Вихідні',
-            hours: [],
-            note: rule?.weekendNote || 'Графік для вихідних днів не знайдено на if.rozklad.in.ua.'
-          }
+          { id: 'work', label: 'Робочі дні', hours: [], note: rule?.workNote || 'Графік для робочих днів не знайдено на if.rozklad.in.ua.' },
+          { id: 'weekend', label: 'Вихідні', hours: [], note: rule?.weekendNote || 'Графік для вихідних днів не знайдено на if.rozklad.in.ua.' }
         ],
         rozkladStops: []
       };
@@ -700,29 +736,17 @@ async function getRouteScheduleFromRozklad(type, ref, customPath = '') {
    ========================================================================= */
 
 async function ensureCookie(forceRefresh = false) {
-  if (!forceRefresh && sessionCookie && Date.now() < sessionExp) {
-    return sessionCookie;
-  }
-
-  const initRes = await fetch(`${DOZOR_BASE}/ua`, {
-    headers: { 'User-Agent': UA }
-  });
-
+  if (!forceRefresh && sessionCookie && Date.now() < sessionExp) return sessionCookie;
+  const initRes = await fetch(`${DOZOR_BASE}/ua`, { headers: { 'User-Agent': UA } });
   let rawCookies = [];
-  if (typeof initRes.headers.getSetCookie === 'function') {
-    rawCookies = initRes.headers.getSetCookie();
-  } else {
-    const single = initRes.headers.get('set-cookie') || '';
-    rawCookies = single.split(/,(?=\s*[A-Za-z0-9_.-]+=)/);
-  }
-
+  if (typeof initRes.headers.getSetCookie === 'function') rawCookies = initRes.headers.getSetCookie();
+  else rawCookies = (initRes.headers.get('set-cookie') || '').split(/,(?=\s*[A-Za-z0-9_.-]+=)/);
   const jar = new Map();
   for (const c of rawCookies) {
     const pair = c.split(';')[0].trim();
     const eq = pair.indexOf('=');
     if (eq > 0) jar.set(pair.slice(0, eq), pair.slice(eq + 1));
   }
-
   jar.set('gts.web.city', CITY_SLUG);
   sessionCookie = Array.from(jar.entries()).map(([k, v]) => `${k}=${v}`).join('; ');
   sessionExp = Date.now() + 12 * 60 * 1000;
@@ -730,68 +754,36 @@ async function ensureCookie(forceRefresh = false) {
 }
 
 async function getMunicipalCatalog() {
-  if (cachedCatalog && Date.now() < catalogExp) {
-    return cachedCatalog;
-  }
-
+  if (cachedCatalog && Date.now() < catalogExp) return cachedCatalog;
   let cookie = await ensureCookie(false);
-  let res = await fetch(`${DOZOR_BASE}/data?t=1`, {
-    headers: {
-      'Cookie': cookie,
-      'Referer': `${DOZOR_BASE}/ua`,
-      'X-Requested-With': 'XMLHttpRequest',
-      'User-Agent': UA
-    }
-  });
-
+  let res = await fetch(`${DOZOR_BASE}/data?t=1`, { headers: { 'Cookie': cookie, 'Referer': `${DOZOR_BASE}/ua`, 'X-Requested-With': 'XMLHttpRequest', 'User-Agent': UA } });
   let text = await res.text();
   if (!text) {
     cookie = await ensureCookie(true);
-    res = await fetch(`${DOZOR_BASE}/data?t=1`, {
-      headers: {
-        'Cookie': cookie,
-        'Referer': `${DOZOR_BASE}/ua`,
-        'X-Requested-With': 'XMLHttpRequest',
-        'User-Agent': UA
-      }
-    });
+    res = await fetch(`${DOZOR_BASE}/data?t=1`, { headers: { 'Cookie': cookie, 'Referer': `${DOZOR_BASE}/ua`, 'X-Requested-With': 'XMLHttpRequest', 'User-Agent': UA } });
     text = await res.text();
   }
-
   const json = JSON.parse(text);
   const rawRoutes = Array.isArray(json?.data) ? json.data : [];
-
-  const routes = new Map();
-  const stopsMap = new Map();
+  const routes = new Map(), stopsMap = new Map();
 
   for (const r of rawRoutes) {
     const carriers = Array.isArray(r.crs) ? r.crs.join(' ') : '';
     const isEat = carriers.toLowerCase().includes('електроавтотранс') || r.inf === '{2}' || r.inf === '{1}';
     if (!isEat) continue;
-
     const ref = String(r.sNm || '').trim();
     const type = r.inf === '{2}' ? 'trolleybus' : 'bus';
     const title = cleanRouteTitle(r.nm);
     const routeStops = [];
-
     for (const z of (r.zns || [])) {
-      const sLat = z.ctr?.lat ?? z.pt?.lat;
-      const sLon = z.ctr?.lng ?? z.pt?.lng;
+      const sLat = z.ctr?.lat ?? z.pt?.lat, sLon = z.ctr?.lng ?? z.pt?.lng;
       if (typeof sLat !== 'number' || typeof sLon !== 'number') continue;
-      const sName = Array.isArray(z.nm) ? (z.nm[1] || z.nm[0] || '') : String(z.nm || '');
-      const cleanName = sName.trim();
+      const cleanName = (Array.isArray(z.nm) ? (z.nm[1] || z.nm[0] || '') : String(z.nm || '')).trim();
       routeStops.push({ id: z.id, name: cleanName, lat: sLat, lon: sLon });
-
-      if (!stopsMap.has(z.id)) {
-        stopsMap.set(z.id, { id: z.id, name: cleanName, norm: normText(cleanName), lat: sLat, lon: sLon, routes: [] });
-      }
-      const st = stopsMap.get(z.id);
-      const rKey = `${type}:${ref}`;
-      if (!st.routes.some(x => x.key === rKey)) {
-        st.routes.push({ key: rKey, type, ref, id: r.id });
-      }
+      if (!stopsMap.has(z.id)) stopsMap.set(z.id, { id: z.id, name: cleanName, norm: normText(cleanName), lat: sLat, lon: sLon, routes: [] });
+      const st = stopsMap.get(z.id), rKey = `${type}:${ref}`;
+      if (!st.routes.some(x => x.key === rKey)) st.routes.push({ key: rKey, type, ref, id: r.id });
     }
-
     routes.set(String(r.id), { id: String(r.id), dozorId: r.id, ref, type, title, stops: routeStops, schedPath: '' });
   }
 
@@ -799,79 +791,35 @@ async function getMunicipalCatalog() {
   for (const st of stopsMap.values()) {
     if (!st.name) continue;
     const key = st.norm;
-    if (!groupedByName.has(key)) {
-      groupedByName.set(key, {
-        id: st.id,
-        ids: [st.id],
-        name: st.name,
-        norm: st.norm,
-        lat: st.lat,
-        lon: st.lon,
-        routes: [...st.routes]
-      });
-    } else {
+    if (!groupedByName.has(key)) groupedByName.set(key, { id: st.id, ids: [st.id], name: st.name, norm: st.norm, lat: st.lat, lon: st.lon, routes: [...st.routes] });
+    else {
       const grp = groupedByName.get(key);
       grp.ids.push(st.id);
-      for (const rt of st.routes) {
-        if (!grp.routes.some(x => x.key === rt.key)) {
-          grp.routes.push(rt);
-        }
-      }
+      for (const rt of st.routes) if (!grp.routes.some(x => x.key === rt.key)) grp.routes.push(rt);
     }
   }
 
-  cachedCatalog = {
-    routes,
-    stops: Array.from(stopsMap.values()),
-    stopsById: stopsMap,
-    groupedStops: Array.from(groupedByName.values()),
-    allDozorIds: Array.from(routes.values()).map(r => r.dozorId).filter(Boolean)
-  };
+  cachedCatalog = { routes, stops: Array.from(stopsMap.values()), stopsById: stopsMap, groupedStops: Array.from(groupedByName.values()), allDozorIds: Array.from(routes.values()).map(r => r.dozorId).filter(Boolean) };
   catalogExp = Date.now() + 30 * 60 * 1000;
   return cachedCatalog;
 }
 
 async function buildMergedRoutesList(catalog) {
   const merged = new Map();
-
   for (const r of catalog.routes.values()) {
-    const nRef = normalizeRefKey(r.ref);
-    const key = `${r.type}:${nRef}`;
-    const rule = getSpecialRouteRule(nRef);
-    merged.set(key, {
-      id: String(r.id),
-      ref: nRef,
-      type: r.type,
-      title: decodeHtmlEntities(r.title),
-      stopsCount: r.stops.length,
-      schedPath: r.schedPath || '',
-      badgeNote: rule?.noWeekend && rule?.noWork ? 'Тимчасово не курсує' : (rule?.noWeekend ? 'Тільки будні' : '')
-    });
+    const nRef = normalizeRefKey(r.ref), key = `${r.type}:${nRef}`, rule = getSpecialRouteRule(nRef);
+    merged.set(key, { id: String(r.id), ref: nRef, type: r.type, title: decodeHtmlEntities(r.title), stopsCount: r.stops.length, schedPath: r.schedPath || '', badgeNote: rule?.noWeekend && rule?.noWork ? 'Тимчасово не курсує' : (rule?.noWeekend ? 'Тільки будні' : '') });
   }
-
   try {
     const rIdx = await getRozkladRouteIndex();
     for (const ex of rIdx.extraRoutes) {
-      const nRef = normalizeRefKey(ex.ref);
-      const key = `${ex.type}:${nRef}`;
+      const nRef = normalizeRefKey(ex.ref), key = `${ex.type}:${nRef}`;
       if (!merged.has(key)) {
         const baseNum = String(parseInt(nRef, 10));
-        const hasBaseEat =
-          ex.type === 'trolleybus' ||
-          merged.has(`bus:${baseNum}`) ||
-          ['23', '27', '29', '40', '40К', '41', '41(В)', '43', '45', '46', '47', '49', '50', '51', '52', '53', '54', '55', '55*', '56', '57', '58', '59', '60', '61'].includes(nRef);
-
+        const hasBaseEat = ex.type === 'trolleybus' || merged.has(`bus:${baseNum}`) || ['23', '27', '29', '40', '40К', '41', '41(В)', '43', '45', '46', '47', '49', '50', '51', '52', '53', '54', '55', '55*', '56', '57', '58', '59', '60', '61'].includes(nRef);
         if (hasBaseEat) {
           const rule = getSpecialRouteRule(nRef);
-          merged.set(key, {
-            id: `roz:${ex.type}:${nRef}`,
-            ref: nRef,
-            type: ex.type,
-            title: decodeHtmlEntities(ex.title || (nRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : nRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище' : `Маршрут №${nRef}`)),
-            stopsCount: 0,
-            schedPath: ex.path,
-            badgeNote: rule?.noWork && !rule?.noWeekend ? 'Тільки вихідні' : (rule?.noWork && rule?.noWeekend ? 'Не працює' : '')
-          });
+          merged.set(key, { id: `roz:${ex.type}:${nRef}`, ref: nRef, type: ex.type, title: decodeHtmlEntities(ex.title || (nRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : nRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище' : `Маршрут №${nRef}`)), stopsCount: 0, schedPath: ex.path, badgeNote: rule?.noWork && !rule?.noWeekend ? 'Тільки вихідні' : (rule?.noWork && rule?.noWeekend ? 'Не працює' : '') });
         }
       } else {
         const existing = merged.get(key);
@@ -880,87 +828,44 @@ async function buildMergedRoutesList(catalog) {
       }
     }
   } catch {}
-
-  const guaranteedSpecials = [
+  for (const sp of [
     { key: 'bus:41(В)', id: 'roz:bus:41(В)', ref: '41(В)', type: 'bus', title: 'Міське кладовище — м-н "Каскад"', badgeNote: 'Тільки вихідні' },
     { key: 'bus:55*', id: 'roz:bus:55*', ref: '55*', type: 'bus', title: 'АС-2 — с. Драгомирчани — Міське кладовище', badgeNote: 'Тільки вихідні' },
     { key: 'bus:57', id: 'roz:bus:57', ref: '57', type: 'bus', title: 'Маршрут №57 (тимчасово не курсує)', badgeNote: 'Не працює' }
-  ];
-
-  for (const sp of guaranteedSpecials) {
-    if (!merged.has(sp.key)) {
-      merged.set(sp.key, {
-        id: sp.id,
-        ref: sp.ref,
-        type: sp.type,
-        title: sp.title,
-        stopsCount: 0,
-        schedPath: '',
-        badgeNote: sp.badgeNote
-      });
-    }
+  ]) {
+    if (!merged.has(sp.key)) merged.set(sp.key, { id: sp.id, ref: sp.ref, type: sp.type, title: sp.title, stopsCount: 0, schedPath: '', badgeNote: sp.badgeNote });
   }
-
   return Array.from(merged.values()).sort((a, b) => {
     if (a.type !== b.type) return a.type === 'trolleybus' ? -1 : 1;
-    const na = parseInt(a.ref, 10) || 999;
-    const nb = parseInt(b.ref, 10) || 999;
-    if (na !== nb) return na - nb;
-    return a.ref.localeCompare(b.ref, 'uk');
+    const na = parseInt(a.ref, 10) || 999, nb = parseInt(b.ref, 10) || 999;
+    return na !== nb ? na - nb : a.ref.localeCompare(b.ref, 'uk');
   });
 }
 
 async function fetchDevicesBatch(cookie, idsBatch) {
   if (!idsBatch.length) return [];
-  const p = idsBatch.join(',');
-  const r = await fetch(`${DOZOR_BASE}/data?t=2&p=${p}`, {
-    headers: {
-      'Cookie': cookie,
-      'Referer': `${DOZOR_BASE}/ua`,
-      'X-Requested-With': 'XMLHttpRequest',
-      'User-Agent': UA
-    }
-  });
+  const r = await fetch(`${DOZOR_BASE}/data?t=2&p=${idsBatch.join(',')}`, { headers: { 'Cookie': cookie, 'Referer': `${DOZOR_BASE}/ua`, 'X-Requested-With': 'XMLHttpRequest', 'User-Agent': UA } });
   const txt = await r.text();
-  if (!txt) return [];
-  const j = JSON.parse(txt);
-  return Array.isArray(j?.data) ? j.data : [];
+  return txt ? (Array.isArray(JSON.parse(txt)?.data) ? JSON.parse(txt).data : []) : [];
 }
 
 async function fetchStopArrivals(cookie, stopIds) {
   if (!stopIds.length) return [];
   try {
-    const r = await fetch(`${DOZOR_BASE}/data?t=3&p=${stopIds.join(',')}`, {
-      headers: {
-        'Cookie': cookie,
-        'Referer': `${DOZOR_BASE}/ua`,
-        'X-Requested-With': 'XMLHttpRequest',
-        'User-Agent': UA
-      }
-    });
+    const r = await fetch(`${DOZOR_BASE}/data?t=3&p=${stopIds.join(',')}`, { headers: { 'Cookie': cookie, 'Referer': `${DOZOR_BASE}/ua`, 'X-Requested-With': 'XMLHttpRequest', 'User-Agent': UA } });
     const txt = await r.text();
     if (!txt) return [];
-    const j = JSON.parse(txt);
-    const d = j?.data;
+    const d = JSON.parse(txt)?.data;
     if (!d) return [];
     const list = [];
-    for (const key of ['a1', 'a2', 'a3']) {
-      if (Array.isArray(d[key])) {
-        for (const item of d[key]) list.push(item);
-      }
-    }
+    for (const key of ['a1', 'a2', 'a3']) if (Array.isArray(d[key])) for (const item of d[key]) list.push(item);
     return list;
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
 export default {
   async fetch(request) {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { headers: CORS_HEADERS });
-    }
-
+    if (request.method === 'OPTIONS') return new Response(null, { headers: CORS_HEADERS });
     try {
       const url = new URL(request.url);
       const action = url.searchParams.get('action') || '';
@@ -970,361 +875,132 @@ export default {
       const lonParam = parseFloat(url.searchParams.get('lon'));
 
       if (action === 'schedule') {
-        const rType = url.searchParams.get('type') || 'trolleybus';
-        const rRef = url.searchParams.get('ref') || '';
-        const customPath = url.searchParams.get('path') || '';
-        const schedule = await getRouteScheduleFromRozklad(rType, rRef, customPath);
+        const schedule = await getRouteScheduleFromRozklad(url.searchParams.get('type') || 'trolleybus', url.searchParams.get('ref') || '', url.searchParams.get('path') || '');
         return new Response(JSON.stringify({ ok: true, schedule }), { headers: CORS_HEADERS });
       }
 
       const catalog = await getMunicipalCatalog();
 
       if (action === 'routes') {
-        const list = await buildMergedRoutesList(catalog);
-        return new Response(JSON.stringify({ ok: true, routes: list }), { headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ ok: true, routes: await buildMergedRoutesList(catalog) }), { headers: CORS_HEADERS });
       }
 
       if (action === 'route' && routeIdParam) {
         const schedPath = url.searchParams.get('schedPath') || '';
-
         if (routeIdParam.startsWith('roz:')) {
           const parts = routeIdParam.split(':');
-          const vType = parts[1] || 'bus';
-          const vRef = normalizeRefKey(parts.slice(2).join(':'));
-
+          const vType = parts[1] || 'bus', vRef = normalizeRefKey(parts.slice(2).join(':'));
           const baseNum = String(parseInt(vRef, 10));
           let baseDozorRoute = null;
-          for (const r of catalog.routes.values()) {
-            if (r.type === vType && normalizeRefKey(r.ref) === baseNum) {
-              baseDozorRoute = r;
-              break;
-            }
-          }
-
+          for (const r of catalog.routes.values()) if (r.type === vType && normalizeRefKey(r.ref) === baseNum) { baseDozorRoute = r; break; }
           const cookie = await ensureCookie(false);
-          const [rawGroups, schedule] = await Promise.all([
-            baseDozorRoute ? fetchDevicesBatch(cookie, [baseDozorRoute.dozorId]) : Promise.resolve([]),
-            getRouteScheduleFromRozklad(vType, vRef, schedPath)
-          ]);
-
+          const [rawGroups, schedule] = await Promise.all([baseDozorRoute ? fetchDevicesBatch(cookie, [baseDozorRoute.dozorId]) : Promise.resolve([]), getRouteScheduleFromRozklad(vType, vRef, schedPath)]);
           const activeVehicles = [];
-          for (const grp of rawGroups) {
-            for (const dev of (grp.dvs || [])) {
-              const gNb = String(dev.gNb || dev.bNb || '').trim();
-              const board = extractBoardNumber(gNb);
-              if (!board) continue;
-              activeVehicles.push({
-                board,
-                plate: gNb,
-                spd: typeof dev.spd === 'number' ? dev.spd : 0
-              });
-            }
-          }
-
-          let title = vRef === '41(В)'
-            ? 'Міське кладовище — м-н "Каскад"'
-            : vRef === '55*'
-              ? 'АС-2 — с. Драгомирчани — Міське кладовище (вихідні дні)'
-              : `Маршрут №${vRef}`;
-
-          try {
-            const idx = await getRozkladRouteIndex();
-            const hit = idx.byTypeAndRef.get(`${vType}:${vRef}`) || idx.byRefOnly.get(vRef);
-            if (hit?.title) title = decodeHtmlEntities(hit.title);
-          } catch {}
-
-          return new Response(JSON.stringify({
-            ok: true,
-            route: {
-              id: routeIdParam,
-              ref: vRef,
-              type: vType,
-              title,
-              stops: [],
-              vehicles: activeVehicles,
-              schedule
-            }
-          }), { headers: CORS_HEADERS });
+          for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); if (board) activeVehicles.push({ board, plate: gNb, spd: typeof dev.spd === 'number' ? dev.spd : 0 }); }
+          let title = vRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : vRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище (вихідні дні)' : `Маршрут №${vRef}`;
+          try { const idx = await getRozkladRouteIndex(); const hit = idx.byTypeAndRef.get(`${vType}:${vRef}`) || idx.byRefOnly.get(vRef); if (hit?.title) title = decodeHtmlEntities(hit.title); } catch {}
+          return new Response(JSON.stringify({ ok: true, route: { id: routeIdParam, ref: vRef, type: vType, title, stops: [], vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
         }
 
         const rt = catalog.routes.get(String(routeIdParam));
-        if (!rt) {
-          return new Response(JSON.stringify({ ok: false, error: 'Маршрут не знайдено' }), {
-            status: 404,
-            headers: CORS_HEADERS
-          });
-        }
-
+        if (!rt) return new Response(JSON.stringify({ ok: false, error: 'Маршрут не знайдено' }), { status: 404, headers: CORS_HEADERS });
         const cookie = await ensureCookie(false);
-        const [rawGroups, schedule] = await Promise.all([
-          fetchDevicesBatch(cookie, [rt.dozorId]),
-          getRouteScheduleFromRozklad(rt.type, rt.ref, schedPath)
-        ]);
-
+        const [rawGroups, schedule] = await Promise.all([fetchDevicesBatch(cookie, [rt.dozorId]), getRouteScheduleFromRozklad(rt.type, rt.ref, schedPath)]);
         const activeVehicles = [];
-        for (const grp of rawGroups) {
-          for (const dev of (grp.dvs || [])) {
-            const gNb = String(dev.gNb || dev.bNb || '').trim();
-            const board = extractBoardNumber(gNb);
-            if (!board) continue;
-            activeVehicles.push({
-              board,
-              plate: gNb,
-              spd: typeof dev.spd === 'number' ? dev.spd : 0
-            });
-          }
-        }
-
-        const seenStopNames = new Set();
-        const uniqueStops = [];
-        for (const s of rt.stops) {
-          const k = normText(s.name);
-          if (!s.name || seenStopNames.has(k)) continue;
-          seenStopNames.add(k);
-          uniqueStops.push({ id: s.id, name: s.name });
-        }
-
-        return new Response(JSON.stringify({
-          ok: true,
-          route: {
-            id: rt.id,
-            ref: rt.ref,
-            type: rt.type,
-            title: rt.title,
-            stops: uniqueStops,
-            vehicles: activeVehicles,
-            schedule
-          }
-        }), { headers: CORS_HEADERS });
+        for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); if (board) activeVehicles.push({ board, plate: gNb, spd: typeof dev.spd === 'number' ? dev.spd : 0 }); }
+        const seenStopNames = new Set(), uniqueStops = [];
+        for (const s of rt.stops) { const k = normText(s.name); if (!s.name || seenStopNames.has(k)) continue; seenStopNames.add(k); uniqueStops.push({ id: s.id, name: s.name }); }
+        return new Response(JSON.stringify({ ok: true, route: { id: rt.id, ref: rt.ref, type: rt.type, title: rt.title, stops: uniqueStops, vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
       }
 
       if (action === 'stops') {
-        const q = normText(url.searchParams.get('q') || '');
-        const hasCoords = Number.isFinite(latParam) && Number.isFinite(lonParam);
+        const q = normText(url.searchParams.get('q') || ''), hasCoords = Number.isFinite(latParam) && Number.isFinite(lonParam);
         let matches = catalog.groupedStops;
-
         if (q) {
           const tokens = q.split(' ').filter(Boolean);
-          matches = matches
-            .filter(st => tokens.every(t => st.norm.includes(t)))
-            .sort((a, b) => {
-              const aStarts = a.norm.startsWith(q) ? 0 : 1;
-              const bStarts = b.norm.startsWith(q) ? 0 : 1;
-              if (aStarts !== bStarts) return aStarts - bStarts;
-              return b.routes.length - a.routes.length;
-            });
-        } else if (hasCoords) {
-          matches = [...matches].sort(
-            (a, b) => haversineMeters(latParam, lonParam, a.lat, a.lon) - haversineMeters(latParam, lonParam, b.lat, b.lon)
-          );
-        } else {
-          matches = [...matches].sort((a, b) => b.routes.length - a.routes.length);
-        }
-
-        const out = matches.slice(0, 18).map(st => ({
-          id: st.id,
-          name: st.name,
-          dist: hasCoords ? haversineMeters(latParam, lonParam, st.lat, st.lon) : null,
-          routes: st.routes
-            .slice()
-            .sort((a, b) => (a.type === b.type ? Number(a.ref) - Number(b.ref) : a.type === 'trolleybus' ? -1 : 1))
-            .map(r => ({ type: r.type, ref: r.ref }))
-        }));
-
+          matches = matches.filter(st => tokens.every(t => st.norm.includes(t))).sort((a, b) => { const d = (a.norm.startsWith(q) ? 0 : 1) - (b.norm.startsWith(q) ? 0 : 1); return d || (b.routes.length - a.routes.length); });
+        } else if (hasCoords) matches = [...matches].sort((a, b) => haversineMeters(latParam, lonParam, a.lat, a.lon) - haversineMeters(latParam, lonParam, b.lat, b.lon));
+        else matches = [...matches].sort((a, b) => b.routes.length - a.routes.length);
+        const out = matches.slice(0, 18).map(st => ({ id: st.id, name: st.name, dist: hasCoords ? haversineMeters(latParam, lonParam, st.lat, st.lon) : null, routes: st.routes.slice().sort((a, b) => (a.type === b.type ? Number(a.ref) - Number(b.ref) : a.type === 'trolleybus' ? -1 : 1)).map(r => ({ type: r.type, ref: r.ref })) }));
         return new Response(JSON.stringify({ ok: true, stops: out }), { headers: CORS_HEADERS });
       }
 
-      let lat = latParam;
-      let lon = lonParam;
-      let manualStop = null;
-
+      let lat = latParam, lon = lonParam, manualStop = null;
       if (stopIdParam) {
-        const sid = parseInt(stopIdParam, 10);
-        const found = catalog.stopsById.get(sid);
-        if (!found) {
-          return new Response(JSON.stringify({ ok: false, error: 'Зупинку не знайдено' }), {
-            status: 404,
-            headers: CORS_HEADERS
-          });
-        }
-        manualStop = found;
-        lat = found.lat;
-        lon = found.lon;
+        const found = catalog.stopsById.get(parseInt(stopIdParam, 10));
+        if (!found) return new Response(JSON.stringify({ ok: false, error: 'Зупинку не знайдено' }), { status: 404, headers: CORS_HEADERS });
+        manualStop = found; lat = found.lat; lon = found.lon;
       }
-
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-        return new Response(JSON.stringify({ ok: false, error: 'Передайте ?lat=...&lon=... або ?stopId=... або ?action=routes' }), {
-          status: 400,
-          headers: CORS_HEADERS
-        });
-      }
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return new Response(JSON.stringify({ ok: false, error: 'Передайте ?lat=...&lon=... або ?stopId=... або ?action=routes' }), { status: 400, headers: CORS_HEADERS });
 
       const radius = Math.min(1500, Math.max(80, parseInt(url.searchParams.get('r') || '550', 10)));
-      const userHdg = parseFloat(url.searchParams.get('hdg'));
-      const userSpd = parseFloat(url.searchParams.get('spd'));
+      const userHdg = parseFloat(url.searchParams.get('hdg')), userSpd = parseFloat(url.searchParams.get('spd'));
       const cookie = await ensureCookie(false);
-
-      let nearestStop = null;
-      const stopIdsForBoard = [];
-      let candidateIds = [];
+      let nearestStop = null, stopIdsForBoard = [], candidateIds = [];
 
       if (manualStop) {
         const grp = catalog.groupedStops.find(g => g.norm === manualStop.norm);
-        const ids = grp ? grp.ids : [manualStop.id];
-        stopIdsForBoard.push(...ids);
-        nearestStop = {
-          id: manualStop.id,
-          name: manualStop.name,
-          dist: (Number.isFinite(latParam) && Number.isFinite(lonParam))
-            ? haversineMeters(latParam, lonParam, manualStop.lat, manualStop.lon)
-            : null,
-          manual: true
-        };
+        stopIdsForBoard.push(...(grp ? grp.ids : [manualStop.id]));
+        nearestStop = { id: manualStop.id, name: manualStop.name, dist: (Number.isFinite(latParam) && Number.isFinite(lonParam)) ? haversineMeters(latParam, lonParam, manualStop.lat, manualStop.lon) : null, manual: true };
         const routeSet = new Set();
-        for (const rt of (grp ? grp.routes : manualStop.routes)) {
-          routeSet.add(rt.id);
-        }
+        for (const rt of (grp ? grp.routes : manualStop.routes)) routeSet.add(rt.id);
         candidateIds = Array.from(routeSet);
       } else {
-        const stopsWithDist = catalog.stops
-          .map(st => ({ ...st, dist: haversineMeters(lat, lon, st.lat, st.lon) }))
-          .sort((a, b) => a.dist - b.dist);
-
+        const stopsWithDist = catalog.stops.map(st => ({ ...st, dist: haversineMeters(lat, lon, st.lat, st.lon) })).sort((a, b) => a.dist - b.dist);
         const topStop = stopsWithDist[0] || null;
         if (topStop && topStop.dist <= 450) {
           nearestStop = { id: topStop.id, name: topStop.name, dist: topStop.dist, manual: false };
           stopIdsForBoard.push(topStop.id);
-          for (const s of stopsWithDist.slice(1, 5)) {
-            if (s.dist <= topStop.dist + 55 && s.norm === topStop.norm) {
-              stopIdsForBoard.push(s.id);
-            }
-          }
+          for (const s of stopsWithDist.slice(1, 5)) if (s.dist <= topStop.dist + 55 && s.norm === topStop.norm) stopIdsForBoard.push(s.id);
         }
-
-        for (const rt of catalog.routes.values()) {
-          if (rt.stops.some(s => haversineMeters(lat, lon, s.lat, s.lon) <= 650)) {
-            candidateIds.push(rt.dozorId);
-          }
-        }
+        for (const rt of catalog.routes.values()) if (rt.stops.some(s => haversineMeters(lat, lon, s.lat, s.lon) <= 650)) candidateIds.push(rt.dozorId);
       }
 
       if (!candidateIds.length) candidateIds = catalog.allDozorIds;
-
       const chunks = [];
-      for (let i = 0; i < candidateIds.length; i += 5) {
-        chunks.push(candidateIds.slice(i, i + 5));
-      }
+      for (let i = 0; i < candidateIds.length; i += 5) chunks.push(candidateIds.slice(i, i + 5));
+      const [batchResults, rawArrivals] = await Promise.all([Promise.all(chunks.map(ch => fetchDevicesBatch(cookie, ch))), fetchStopArrivals(cookie, stopIdsForBoard)]);
 
-      const [batchResults, rawArrivals] = await Promise.all([
-        Promise.all(chunks.map(ch => fetchDevicesBatch(cookie, ch))),
-        fetchStopArrivals(cookie, stopIdsForBoard)
-      ]);
-
-      const vehicles = [];
-      const deviceById = new Map();
-      const closestByRoute = new Map();
-
+      const vehicles = [], deviceById = new Map(), closestByRoute = new Map();
       for (const groupList of batchResults) {
         for (const grp of groupList) {
-          const rId = grp.rId ?? grp.aId ?? grp.id;
-          const rt = catalog.routes.get(String(rId));
+          const rId = grp.rId ?? grp.aId ?? grp.id, rt = catalog.routes.get(String(rId));
           if (!rt) continue;
-
           for (const dev of (grp.dvs || [])) {
-            const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat;
-            const vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng;
+            const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng;
             if (typeof vLat !== 'number' || typeof vLon !== 'number') continue;
-
-            const dist = haversineMeters(lat, lon, vLat, vLon);
-            const gNb = String(dev.gNb || dev.bNb || '').trim();
-            const board = extractBoardNumber(gNb);
+            const dist = haversineMeters(lat, lon, vLat, vLon), gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
             if (!board) continue;
-
-            const vObj = {
-              id: dev.id,
-              rId,
-              board,
-              plate: gNb,
-              route: rt.ref,
-              type: rt.type,
-              title: rt.title,
-              dist,
-              spd: typeof dev.spd === 'number' ? dev.spd : 0,
-              azi: typeof dev.azi === 'number' ? dev.azi : null
-            };
-
+            const vObj = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null };
             if (dev.id != null) deviceById.set(dev.id, vObj);
-            if (!closestByRoute.has(rId) || dist < closestByRoute.get(rId).dist) {
-              closestByRoute.set(rId, vObj);
-            }
-
+            if (!closestByRoute.has(rId) || dist < closestByRoute.get(rId).dist) closestByRoute.set(rId, vObj);
             if (dist > radius) continue;
-
             let rankDist = dist;
-            if (!manualStop && Number.isFinite(userHdg) && userSpd > 2.2 && vObj.azi !== null) {
-              if (angleDiff(userHdg, vObj.azi) > 110) rankDist += 120;
-            }
+            if (!manualStop && Number.isFinite(userHdg) && userSpd > 2.2 && vObj.azi !== null && angleDiff(userHdg, vObj.azi) > 110) rankDist += 120;
             vehicles.push({ ...vObj, rankDist });
           }
         }
       }
-
       vehicles.sort((a, b) => a.rankDist - b.rankDist);
 
-      const arrivals = [];
-      const seenArr = new Set();
-
+      const arrivals = [], seenArr = new Set();
       for (const item of rawArrivals) {
-        const rId = item.rId ?? item.aId;
-        const rt = catalog.routes.get(String(rId));
+        const rId = item.rId ?? item.aId, rt = catalog.routes.get(String(rId));
         if (!rt) continue;
-
         const etaMin = parseInt(item.t, 10);
         if (!Number.isFinite(etaMin) || etaMin < 0 || etaMin > 90) continue;
-
         const dev = (item.dId != null ? deviceById.get(item.dId) : null) || closestByRoute.get(rId) || null;
         const dedupKey = `${rId}:${etaMin}:${dev?.board || ''}`;
         if (seenArr.has(dedupKey)) continue;
         seenArr.add(dedupKey);
-
-        arrivals.push({
-          route: rt.ref,
-          type: rt.type,
-          title: rt.title,
-          eta: etaMin,
-          board: dev?.board || '',
-          dist: dev?.dist ?? null
-        });
+        arrivals.push({ route: rt.ref, type: rt.type, title: rt.title, eta: etaMin, board: dev?.board || '', dist: dev?.dist ?? null });
       }
-
       arrivals.sort((a, b) => a.eta - b.eta);
+      if (!arrivals.length && vehicles.length) for (const v of vehicles.slice(0, 6)) arrivals.push({ route: v.route, type: v.type, title: v.title, eta: Math.max(1, Math.round(v.dist / 260)), board: v.board, dist: v.dist });
 
-      if (!arrivals.length && vehicles.length) {
-        for (const v of vehicles.slice(0, 6)) {
-          arrivals.push({
-            route: v.route,
-            type: v.type,
-            title: v.title,
-            eta: Math.max(1, Math.round(v.dist / 260)),
-            board: v.board,
-            dist: v.dist
-          });
-        }
-      }
-
-      return new Response(JSON.stringify({
-        ok: true,
-        city: CITY_SLUG,
-        checkedRoutes: candidateIds.length,
-        stop: nearestStop,
-        vehicles: vehicles.slice(0, 8),
-        arrivals: arrivals.slice(0, 12)
-      }), { headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ ok: true, city: CITY_SLUG, checkedRoutes: candidateIds.length, stop: nearestStop, vehicles: vehicles.slice(0, 8), arrivals: arrivals.slice(0, 12) }), { headers: CORS_HEADERS });
     } catch (err) {
-      return new Response(JSON.stringify({ ok: false, error: String(err.message || err) }), {
-        status: 502,
-        headers: CORS_HEADERS
-      });
+      return new Response(JSON.stringify({ ok: false, error: String(err.message || err) }), { status: 502, headers: CORS_HEADERS });
     }
   }
 };
