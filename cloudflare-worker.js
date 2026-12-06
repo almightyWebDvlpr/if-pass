@@ -1440,6 +1440,7 @@ export default {
         else seenFallback.add(fKey);
 
         arrivals.push({
+          rId: String(rId),
           route: rt.ref,
           type: rt.type,
           title: dirLabel || rt.title,
@@ -1450,6 +1451,9 @@ export default {
           dozorEta,
           etaSource,
           spd: dev?.spd ?? null,
+          azi: dev?.azi ?? null,
+          lat: dev?.lat ?? null,
+          lon: dev?.lon ?? null,
           board: dev?.board || '',
           dist: routeDist
         });
@@ -1469,6 +1473,7 @@ export default {
             seenBoardStop.add(bKey);
             const dirLabel = resolveArrivalDirection(rt, sid, dev);
             arrivals.push({
+              rId: rIdStr,
               route: rt.ref,
               type: rt.type,
               title: dirLabel || rt.title,
@@ -1479,6 +1484,9 @@ export default {
               dozorEta: null,
               etaSource: 'gps',
               spd: dev.spd ?? null,
+              azi: dev.azi ?? null,
+              lat: dev.lat ?? null,
+              lon: dev.lon ?? null,
               board: dev.board,
               dist: gpsCalc.routeDistMeters
             });
@@ -1491,11 +1499,24 @@ export default {
         for (const v of vehicles.slice(0, 6)) {
           const rt = catalog.routes.get(String(v.rId));
           const dirLabel = rt ? resolveArrivalDirection(rt, stopIdsForBoard[0] || null, v) : v.title;
-          arrivals.push({ route: v.route, type: v.type, title: dirLabel || v.title, fullTitle: v.title, stopId: null, dirLabel, eta: Math.max(1, Math.round(v.dist / 330)), dozorEta: null, etaSource: 'gps', spd: v.spd ?? null, board: v.board, dist: v.dist });
+          arrivals.push({ rId: String(v.rId), route: v.route, type: v.type, title: dirLabel || v.title, fullTitle: v.title, stopId: null, dirLabel, eta: Math.max(1, Math.round(v.dist / 330)), dozorEta: null, etaSource: 'gps', spd: v.spd ?? null, azi: v.azi ?? null, lat: v.lat ?? null, lon: v.lon ?? null, board: v.board, dist: v.dist });
         }
       }
 
-      return new Response(JSON.stringify({ ok: true, city: CITY_SLUG, checkedRoutes: candidateIds.length, stop: nearestStop, vehicles: vehicles.slice(0, 24), arrivals: arrivals.slice(0, 12) }), { headers: CORS_HEADERS });
+      const finalArrivals = arrivals.slice(0, 12);
+      const boardRouteIds = new Set();
+      for (const a of finalArrivals) if (a.rId) boardRouteIds.add(String(a.rId));
+      const boardRoutes = [];
+      for (const brId of boardRouteIds) {
+        const brt = catalog.routes.get(brId);
+        if (!brt || !Array.isArray(brt.stops) || brt.stops.length < 2) continue;
+        boardRoutes.push({
+          route: brt.ref,
+          type: brt.type,
+          pts: brt.stops.map(s => [Number(s.lat.toFixed(5)), Number(s.lon.toFixed(5))])
+        });
+      }
+      return new Response(JSON.stringify({ ok: true, city: CITY_SLUG, checkedRoutes: candidateIds.length, stop: nearestStop, vehicles: vehicles.slice(0, 24), arrivals: finalArrivals, boardRoutes }), { headers: CORS_HEADERS });
     } catch (err) {
       return new Response(JSON.stringify({ ok: false, error: String(err.message || err) }), { status: 502, headers: CORS_HEADERS });
     }

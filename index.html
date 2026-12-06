@@ -788,6 +788,37 @@
       border: 2.5px solid #ffffff;
       box-shadow: 0 0 0 6px var(--emerald-soft);
     }
+    .stop-loc-pin {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px 3px 6px;
+      border-radius: 999px;
+      background: var(--cta-bg);
+      color: var(--cta-text);
+      border: 1.5px solid var(--emerald);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+    }
+    .stop-loc-pin .sp-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      flex-shrink: 0;
+    }
+    .bus-marker .bm-eta {
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      font-size: 9.5px;
+      font-weight: 700;
+    }
 
     /* Повноцінний свайп панелі (translateY) */
     .radar-sheet {
@@ -1086,7 +1117,7 @@
     let dirSpun = false;
     let sheetExpandedMap = false;
 
-    let liveState = { scanning: false, stop: null, manualStopId: null, vehicles: [], arrivals: [], selectedVehicle: null, updatedAt: null, boardDirFilter: 'all' };
+    let liveState = { scanning: false, stop: null, manualStopId: null, vehicles: [], arrivals: [], boardRoutes: [], selectedVehicle: null, updatedAt: null, boardDirFilter: 'all' };
     let scannerStream = null;
     let scannerRaf = null;
 
@@ -1101,7 +1132,9 @@
     let mapTileLayer = null;
     let vehicleMarkers = new Map();
     let userMarker = null;
+    let stopMarker = null;
     let routePolyline = null;
+    let boardPolylines = [];
     let livePollTimer = null;
     let allCityVehicles = [];
     let prevVehiclePositions = new Map();
@@ -1128,6 +1161,60 @@
       }
     }
 
+    function clearBoardMapLayers() {
+      if (!liveMap) return;
+      boardPolylines.forEach(pl => { try { liveMap.removeLayer(pl); } catch {} });
+      boardPolylines = [];
+      if (stopMarker) {
+        try { liveMap.removeLayer(stopMarker); } catch {}
+        stopMarker = null;
+      }
+    }
+
+    function getVisibleBoardArrivals() {
+      if (!Array.isArray(liveState.arrivals) || !liveState.arrivals.length) return [];
+      return liveState.boardDirFilter === 'all'
+        ? liveState.arrivals
+        : liveState.arrivals.filter(a => a.dirLabel === liveState.boardDirFilter);
+    }
+
+    function syncBoardMapLayers(fitView = false) {
+      if (!liveMap || typeof L === 'undefined') return;
+      clearBoardMapLayers();
+      if (activeMode !== 'board') return;
+
+      const visArrivals = getVisibleBoardArrivals();
+      const activeRouteKeys = new Set(visArrivals.map(a => `${a.type}:${String(a.route || '').toUpperCase()}`));
+
+      // Малюємо траси маршрутів, які зараз є на Табло
+      (liveState.boardRoutes || []).forEach(br => {
+        const rKey = `${br.type}:${String(br.route || '').toUpperCase()}`;
+        if (activeRouteKeys.size > 0 && !activeRouteKeys.has(rKey)) return;
+        if (!Array.isArray(br.pts) || br.pts.length < 2) return;
+        const tr = isTrolleyType(br.type);
+        const pl = L.polyline(br.pts, {
+          color: tr ? '#3b82f6' : '#f59e0b',
+          weight: 3.5,
+          opacity: 0.72,
+          dashArray: '5 6'
+        }).addTo(liveMap);
+        boardPolylines.push(pl);
+      });
+
+      // Ставимо маркер самої зупинки Табло
+      const st = liveState.stop;
+      if (st && typeof st.lat === 'number' && typeof st.lon === 'number') {
+        const shortStop = escapeHtml(prettifyStopName(st.name));
+        const pinHtml = `<div class="stop-loc-pin"><span class="sp-dot"></span><span>${shortStop}</span></div>`;
+        const icon = L.divIcon({ className: 'bus-marker-wrap', html: pinHtml, iconSize: [0, 0], iconAnchor: [0, 0] });
+        stopMarker = L.marker([st.lat, st.lon], { icon, zIndexOffset: 850 }).addTo(liveMap);
+        if (fitView) {
+          liveMap.setView([st.lat, st.lon], 14, { animate: true });
+        }
+      }
+      renderRealMapMarkers();
+    }
+
     function initRealMap() {
       if (liveMap || typeof L === 'undefined') return;
       liveMap = L.map('liveMap', {
@@ -1139,7 +1226,15 @@
       updateMapTiles(document.documentElement.getAttribute('data-theme') || 'dark');
       fetchAllCityVehicles();
       if (livePollTimer) clearInterval(livePollTimer);
-      livePollTimer = setInterval(fetchAllCityVehicles, 12000);
+      let pollTickCount = 0;
+      livePollTimer = setInterval(() => {
+        pollTickCount++;
+        fetchAllCityVehicles();
+        if (activeMode === 'board' && pollTickCount % 2 === 0 && !liveState.scanning) {
+          if (liveState.manualStopId) loadBoardByStopId(liveState.manualStopId);
+          else if (lastCoords) fetchNearbyByCoords(lastCoords.lat, lastCoords.lon, null, null, 'gps');
+        }
+      }, 12000);
     }
 
     function updateMapTiles(theme) {
@@ -1207,6 +1302,48 @@
           }
         });
         sourceList = Array.from(routeVehiclesMap.values());
+      } else if (activeMode === 'board' && liveState.arrivals && liveState.arrivals.length > 0) {
+        // У вкладці «Табло» показуємо на карті в реальному часі саме ті маршрути й борти, які є на табло зупинки
+        const visArrivals = getVisibleBoardArrivals();
+        const allowedRoutes = new Set(visArrivals.map(a => `${a.type}:${String(a.route || '').toUpperCase().replace(/[^0-9А-ЯІЇЄҐA-Z]/g, '')}`));
+        const etaByBoard = new Map();
+        visArrivals.forEach(a => {
+          if (a.board && (!etaByBoard.has(String(a.board)) || a.eta < etaByBoard.get(String(a.board)))) {
+            etaByBoard.set(String(a.board), a.eta);
+          }
+        });
+
+        const boardVehiclesMap = new Map();
+        sourceList.forEach(v => {
+          const rKey = `${v.type}:${String(v.route || '').toUpperCase().replace(/[^0-9А-ЯІЇЄҐA-Z]/g, '')}`;
+          if (allowedRoutes.has(rKey) || etaByBoard.has(String(v.board))) {
+            boardVehiclesMap.set(String(v.board), {
+              ...v,
+              _boardEta: etaByBoard.has(String(v.board)) ? etaByBoard.get(String(v.board)) : null
+            });
+          }
+        });
+
+        // Додаємо борти з самого табло, якщо вони ще не прийшли в фоновому опитуванні action=live
+        visArrivals.forEach(a => {
+          if (a.board && typeof a.lat === 'number' && typeof a.lon === 'number' && !boardVehiclesMap.has(String(a.board))) {
+            boardVehiclesMap.set(String(a.board), {
+              board: a.board,
+              route: a.route,
+              type: a.type,
+              title: a.fullTitle || a.title,
+              dirLabel: a.dirLabel || '',
+              lat: a.lat,
+              lon: a.lon,
+              spd: a.spd || 0,
+              azi: a.azi ?? null,
+              dist: a.dist ?? null,
+              _boardEta: a.eta
+            });
+          }
+        });
+
+        sourceList = Array.from(boardVehiclesMap.values());
       }
 
       const activeIds = new Set();
@@ -1231,13 +1368,16 @@
         }
         prevVehiclePositions.set(key, { lat: v.lat, lon: v.lon, bearing: deg });
 
+        const etaBadge = (activeMode === 'board' && v._boardEta != null)
+          ? `<span class="bm-eta">${v._boardEta === 0 ? '<1' : v._boardEta} хв</span>`
+          : `<span class="bm-board">${escapeHtml(v.board)}</span>`;
         const html = `
           <div class="bus-marker${tr ? ' trolley' : ''}${isSel ? ' selected' : ''}">
             <span class="bus-dir-arrow" style="transform:rotate(${deg}deg)">
               <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>
             </span>
             <span>${tr ? 'Тр' : 'А'}${escapeHtml(v.route)}</span>
-            <span class="bm-board">${escapeHtml(v.board)}</span>
+            ${etaBadge}
           </div>`;
 
         const icon = L.divIcon({ className: 'bus-marker-wrap', html, iconSize: [0, 0], iconAnchor: [0, 0] });
@@ -1403,7 +1543,15 @@
     }
 
     function toggleTheme() { vibrate(6); applyTheme((document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark'); }
-    function vibrate(ms = 8) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch {} } }
+    let userHasInteracted = false;
+    window.addEventListener('pointerdown', () => { userHasInteracted = true; }, { once: true, passive: true });
+    window.addEventListener('touchstart', () => { userHasInteracted = true; }, { once: true, passive: true });
+    function vibrate(ms = 8) {
+      if (!userHasInteracted) return;
+      if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) {
+        try { navigator.vibrate(ms); } catch {}
+      }
+    }
 
     function escapeHtml(str) {
       return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -1433,13 +1581,27 @@
       document.getElementById('viewBoard').classList.toggle('hidden', mode !== 'board');
       document.getElementById('viewSchedule').classList.toggle('hidden', mode !== 'schedule');
 
-      setSheetSnap(mode === 'pay' ? 'half' : 'full');
-      if (mode !== 'schedule') { clearRouteFromMap(); renderRealMapMarkers(); } else if (currentRouteDetail) { drawRouteOnMap(currentRouteDetail.stops, isTrolleyType(currentRouteDetail.type)); renderRealMapMarkers(); }
+      // У вкладках «Оплата» та «Табло» відкриваємо шторку наполовину ('half'), щоб одразу було видно живу карту зверху!
+      setSheetSnap(mode === 'schedule' ? 'full' : 'half');
+      if (mode !== 'schedule') { clearRouteFromMap(); }
+      if (mode !== 'board') { clearBoardMapLayers(); }
 
-      if (mode === 'board') {
-        if (liveState.updatedAt) renderStopBoard();
-        else if (liveState.manualStopId) loadBoardByStopId(liveState.manualStopId);
-        else if (!liveState.scanning) triggerGpsScan();
+      if (mode === 'schedule' && currentRouteDetail) {
+        drawRouteOnMap(currentRouteDetail.stops, isTrolleyType(currentRouteDetail.type));
+        renderRealMapMarkers();
+      } else if (mode === 'board') {
+        if (liveState.updatedAt) {
+          renderStopBoard();
+          syncBoardMapLayers(true);
+        } else if (liveState.manualStopId) {
+          loadBoardByStopId(liveState.manualStopId);
+        } else if (!liveState.scanning) {
+          triggerGpsScan();
+        } else {
+          renderRealMapMarkers();
+        }
+      } else {
+        renderRealMapMarkers();
       } else if (mode === 'schedule') {
         if (!routesCatalog.length) loadRoutesCatalog();
       }
@@ -1885,7 +2047,7 @@
       document.getElementById('stopSearchInput').value = '';
       document.getElementById('stopResults').classList.remove('open');
       syncStopInputActions();
-      liveState.manualStopId = null; liveState.stop = null; liveState.arrivals = []; liveState.updatedAt = null;
+      liveState.manualStopId = null; liveState.stop = null; liveState.arrivals = []; liveState.boardRoutes = []; liveState.updatedAt = null; clearBoardMapLayers(); renderRealMapMarkers();
       try { localStorage.removeItem(MANUAL_STOP_KEY); } catch {}
       const kicker = document.getElementById('boardKicker');
       kicker.className = 'stop-kicker offline'; kicker.textContent = '○ Зупинку не обрано';
@@ -1944,7 +2106,8 @@
         liveState.stop = data.stop || null;
         liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
         liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
-        renderStopBoard(); renderLiveVehicles();
+        liveState.boardRoutes = Array.isArray(data.boardRoutes) ? data.boardRoutes : [];
+        renderStopBoard(); renderLiveVehicles(); if (activeMode === 'board') syncBoardMapLayers(true);
       } catch {
         document.getElementById('arrivalsList').innerHTML = '<div class="board-empty">Не вдалося завантажити дані зупинки.</div>';
       }
@@ -2068,8 +2231,8 @@
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error('DozoR error');
         liveState.scanning = false; liveState.updatedAt = Date.now(); passScreen.classList.remove('scanning');
-        liveState.stop = data.stop || null; liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : []; liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
-        renderStopBoard();
+        liveState.stop = data.stop || null; liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : []; liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : []; liveState.boardRoutes = Array.isArray(data.boardRoutes) ? data.boardRoutes : [];
+        renderStopBoard(); if (activeMode === 'board') syncBoardMapLayers(true);
         if (liveState.vehicles.length > 0) {
           gpsBtn.className = sourceLabel === 'fallback' ? 'glass-pill gps-pill-btn' : 'glass-pill gps-pill-btn locked';
           gpsBtnText.textContent = sourceLabel === 'fallback' ? 'Карта' : `${liveState.vehicles[0].dist} м`;
@@ -2149,7 +2312,7 @@
       });
     }
 
-    function setBoardDirFilter(dir) { vibrate(6); liveState.boardDirFilter = dir; renderStopBoard(); }
+    function setBoardDirFilter(dir) { vibrate(6); liveState.boardDirFilter = dir; renderStopBoard(); if (activeMode === 'board') syncBoardMapLayers(false); }
 
     function renderStopBoard() {
       const kicker = document.getElementById('boardKicker'), title = document.getElementById('boardStopName'), updated = document.getElementById('boardUpdated'), list = document.getElementById('arrivalsList');
