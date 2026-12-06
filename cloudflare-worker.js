@@ -1,5 +1,5 @@
 /**
- * Cloudflare Worker v15:
+ * Cloudflare Worker v15/v16:
  *  - Живий GPS-радар бортів + Табло прибуття на зупинку (city.dozor.tech, місто: iv-frankivsk)
  *  - Ручний пошук зупинок КП «ЕАТ»
  *  - Погодинний розклад з https://if.rozklad.in.ua/:
@@ -599,7 +599,6 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
 
   const headerLimit = workIdxMatch ? workIdxMatch.index : Math.min(bodyHtml.length, 6000);
 
-  // 1. Парсимо зупинки маршруту з <li> з onclick="... GetSchedule(schedId, stopId)"
   const liRe = /<li\b([^>]*)>([\s\S]*?)<\/li>/gi;
   let lm;
   while ((lm = liRe.exec(bodyHtml)) !== null) {
@@ -638,7 +637,6 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     });
   }
 
-  // 2. Fallback: посилання <a> (для зворотної сумісності та пошуку reversePath)
   const aRe = /<a\b([^>]*?)href=["']([^"'#]+)["']([^>]*)>([\s\S]*?)<\/a>/gi;
   let am;
   while ((am = aRe.exec(bodyHtml)) !== null) {
@@ -697,7 +695,6 @@ function parseRozkladSchedulePage(html, pageUrl, normRef = '') {
     });
   }
 
-  // Пошук кнопки зміни напрямку: <button class="view-more js-sort-route" onclick="... GetSchedule(97, null)">⇅</button>
   if (!reversePath) {
     const getSchedRe = /GetSchedule\(\s*(\d+)\s*,\s*null\s*\)/gi;
     let gm;
