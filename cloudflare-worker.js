@@ -973,11 +973,81 @@ function calcBearingDeg(lat1, lon1, lat2, lon2) {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
-function resolveArrivalDirection(rt, stopId, dev = null) {
-  const stops = Array.isArray(rt?.stops) ? rt.stops : [];
-  if (stops.length < 2) return rt?.title || '';
+function cleanTerminusLabel(raw) {
+  let s = String(raw || '').trim();
+  s = s.replace(/^["'«»\s]+|["'«»\s]+$/g, '').trim();
+  s = s.replace(/"([^"]+)"/g, '«$1»');
+  s = s.replace(/"/g, '').trim();
+  s = s.replace(/\b(с|вул|пл|просп|бул)\.([А-ЯІЇЄҐA-Z])/gi, '$1. $2');
+  return s.replace(/\s+/g, ' ').trim();
+}
 
-  // Find true turnaround terminus (farthest stop from stops[0])
+function parseOfficialTermini(rawTitle) {
+  let s = String(rawTitle || '').trim();
+  s = s.replace(/^["'«»\s]+|["'«»\s]+$/g, '').trim();
+  const NBH = '\u2011';
+  let safe = s
+    .replace(/м-н/gi, `м${NBH}н`)
+    .replace(/с-ще/gi, `с${NBH}ще`)
+    .replace(/АС-(\d)/gi, (_, d) => `АС${NBH}${d}`)
+    .replace(/Івано-Франківськ/gi, `Івано${NBH}Франківськ`)
+    .replace(/Дністровська\s*-\s*ЦУМ/gi, `Дністровська${NBH}ЦУМ`);
+
+  let parts = [];
+  if (/[→—–]/.test(safe)) {
+    parts = safe.split(/\s*[→—–]\s*/);
+  } else if (/\s+-\s+|\s+-|-\s+/.test(safe)) {
+    parts = safe.split(/\s+-\s+|\s+-\s*(?=[А-ЯІЇЄҐа-яіїєґ"«])|(?<=[А-ЯІЇЄҐа-яіїєґ"»])-\s+/);
+  } else {
+    parts = safe.split(/\s*-\s*/);
+  }
+
+  const cleaned = parts
+    .map(p => cleanTerminusLabel(p.replace(/\u2011/g, '-')))
+    .filter(Boolean);
+
+  if (cleaned.length >= 2) return [cleaned[0], cleaned[cleaned.length - 1]];
+  return cleaned;
+}
+
+function tokenOverlapScore(label, stopNames) {
+  const tokens = normText(label).split(' ').filter(t => t.length >= 2);
+  if (!tokens.length || !stopNames.length) return 0;
+  let best = 0;
+  for (const sName of stopNames) {
+    const sn = normText(sName);
+    if (!sn) continue;
+    let sc = 0;
+    for (const tk of tokens) {
+      if (sn.includes(tk)) sc += tk.length >= 4 ? 3 : 2;
+      else if (tk.length >= 5 && sn.includes(tk.slice(0, 5))) sc += 1.5;
+    }
+    if (sc > best) best = sc;
+  }
+  return best;
+}
+
+function pickNamedStopNear(stops, centerIdx) {
+  const isBad = name => !name || /на\s*вимогу/i.test(name);
+  for (let delta = 0; delta <= 4; delta++) {
+    const cands = delta === 0 ? [centerIdx] : [centerIdx - delta, centerIdx + delta];
+    for (const idx of cands) {
+      if (idx >= 0 && idx < stops.length && !isBad(stops[idx]?.name)) {
+        return cleanTerminusLabel(stops[idx].name);
+      }
+    }
+  }
+  return cleanTerminusLabel(stops[centerIdx]?.name || '');
+}
+
+function getRouteGeometry(rt) {
+  if (rt._geoCache) return rt._geoCache;
+  const stops = Array.isArray(rt?.stops) ? rt.stops : [];
+  if (stops.length < 2) {
+    rt._geoCache = { turnIdx: 0, startLabel: cleanTerminusLabel(rt?.title || ''), turnLabel: cleanTerminusLabel(rt?.title || ''), isLoop: false };
+    return rt._geoCache;
+  }
+
   const startStop = stops[0];
   let turnIdx = Math.floor(stops.length / 2);
   let maxDist = -1;
@@ -990,37 +1060,171 @@ function resolveArrivalDirection(rt, stopId, dev = null) {
   }
 
   const endStop = stops[stops.length - 1];
-  const turnStop = stops[turnIdx];
-  const isLoop = haversineMeters(startStop.lat, startStop.lon, endStop.lat, endStop.lon) < 900;
+  const isLoop = haversineMeters(startStop.lat, startStop.lon, endStop.lat, endStop.lon) < 1200;
 
-  let idx = stops.findIndex(s => s.id === stopId);
+  let startLabel = pickNamedStopNear(stops, 0);
+  let turnLabel = pickNamedStopNear(stops, turnIdx);
 
-  // If stopId appears or matches by position in forward vs return leg
-  if (idx !== -1) {
+  const official = parseOfficialTermini(rt.title || '');
+  if (official.length === 2) {
+    const [endA, endB] = official;
+    const span = Math.max(2, Math.min(5, Math.floor(stops.length * 0.14)));
+    const startCluster = [];
+    for (let i = 0; i < Math.min(stops.length, span); i++) startCluster.push(stops[i].name);
     if (isLoop) {
-      const dest = idx < turnIdx ? turnStop : endStop;
-      if (dest?.name) return `→ ${dest.name}`;
+      for (let i = Math.max(0, stops.length - span); i < stops.length; i++) startCluster.push(stops[i].name);
+    }
+    const turnCluster = [];
+    for (let i = Math.max(0, turnIdx - span); i <= Math.min(stops.length - 1, turnIdx + span); i++) {
+      turnCluster.push(stops[i].name);
+    }
+
+    const scoreAB = tokenOverlapScore(endA, startCluster) + tokenOverlapScore(endB, turnCluster);
+    const scoreBA = tokenOverlapScore(endB, startCluster) + tokenOverlapScore(endA, turnCluster);
+
+    if (scoreAB >= scoreBA && scoreAB > 0) {
+      startLabel = endA;
+      turnLabel = endB;
+    } else if (scoreBA > scoreAB) {
+      startLabel = endB;
+      turnLabel = endA;
     } else {
-      // Non-loop: check if dev azimuth points toward startStop or endStop
-      if (dev && typeof dev.lat === 'number' && typeof dev.lon === 'number' && typeof dev.azi === 'number' && dev.spd > 1) {
-        const bToEnd = calcBearingDeg(dev.lat, dev.lon, endStop.lat, endStop.lon);
-        const bToStart = calcBearingDeg(dev.lat, dev.lon, startStop.lat, startStop.lon);
-        const dest = angleDiff(dev.azi, bToEnd) <= angleDiff(dev.azi, bToStart) ? endStop : startStop;
-        if (dest?.name) return `→ ${dest.name}`;
-      }
-      if (endStop?.name) return `→ ${endStop.name}`;
+      startLabel = endA;
+      turnLabel = endB;
     }
   }
 
-  // Fallback using vehicle azimuth if stopId wasn't found in rt.stops
-  if (dev && typeof dev.lat === 'number' && typeof dev.lon === 'number' && typeof dev.azi === 'number') {
-    const bToTurn = calcBearingDeg(dev.lat, dev.lon, turnStop.lat, turnStop.lon);
-    const bToStart = calcBearingDeg(dev.lat, dev.lon, startStop.lat, startStop.lon);
-    const dest = angleDiff(dev.azi, bToTurn) <= angleDiff(dev.azi, bToStart) ? turnStop : startStop;
-    if (dest?.name) return `→ ${dest.name}`;
+  rt._geoCache = { turnIdx, startLabel, turnLabel, isLoop };
+  return rt._geoCache;
+}
+
+function projectVehicleOnRoute(rt, dev) {
+  const stops = Array.isArray(rt?.stops) ? rt.stops : [];
+  if (!stops.length || !dev || typeof dev.lat !== 'number' || typeof dev.lon !== 'number') return null;
+
+  let bestIdx = 0;
+  let bestScore = Infinity;
+  let bestRawDist = Infinity;
+  const hasHeading = typeof dev.azi === 'number' && !Number.isNaN(dev.azi) && (dev.spd || 0) >= 2;
+
+  for (let i = 0; i < stops.length; i++) {
+    const st = stops[i];
+    const d = haversineMeters(dev.lat, dev.lon, st.lat, st.lon);
+    let penalty = 0;
+    if (hasHeading) {
+      const nextSt = stops[(i + 1) % stops.length];
+      if (nextSt && (nextSt.lat !== st.lat || nextSt.lon !== st.lon)) {
+        const segBearing = calcBearingDeg(st.lat, st.lon, nextSt.lat, nextSt.lon);
+        const diff = angleDiff(dev.azi, segBearing);
+        if (diff > 105) penalty = 450;
+        else if (diff > 70) penalty = 160;
+      }
+    }
+    const score = d + penalty;
+    if (score < bestScore) {
+      bestScore = score;
+      bestIdx = i;
+      bestRawDist = d;
+    }
+  }
+  return { vIdx: bestIdx, distToNearestStop: bestRawDist };
+}
+
+function computeLiveGpsEta(rt, dev, targetStopId) {
+  const stops = Array.isArray(rt?.stops) ? rt.stops : [];
+  if (stops.length < 2 || !dev || typeof dev.lat !== 'number' || typeof dev.lon !== 'number') return null;
+  const sIdx = stops.findIndex(s => s.id === targetStopId);
+  if (sIdx === -1) return null;
+
+  const proj = projectVehicleOnRoute(rt, dev);
+  if (!proj || proj.distToNearestStop > 1200) return null;
+
+  const N = stops.length;
+  const vIdx = proj.vIdx;
+  const targetStop = stops[sIdx];
+  const directDist = haversineMeters(dev.lat, dev.lon, targetStop.lat, targetStop.lon);
+
+  let stepsForward = (sIdx - vIdx + N) % N;
+  // If vehicle is just 1 stop past targetStop (stepsForward === N - 1) and moving away, ignore unless very close
+  if (stepsForward > Math.floor(N * 0.72) && directDist > 150) return null;
+
+  let routeDistMeters = 0;
+  if (stepsForward === 0) {
+    routeDistMeters = directDist;
+  } else {
+    const nextIdx = (vIdx + 1) % N;
+    routeDistMeters = haversineMeters(dev.lat, dev.lon, stops[nextIdx].lat, stops[nextIdx].lon);
+    let cur = nextIdx;
+    let guard = 0;
+    while (cur !== sIdx && guard < N) {
+      const nxt = (cur + 1) % N;
+      routeDistMeters += haversineMeters(stops[cur].lat, stops[cur].lon, stops[nxt].lat, stops[nxt].lon);
+      cur = nxt;
+      guard++;
+    }
   }
 
-  return rt.title || '';
+  if (routeDistMeters > 16000) return null;
+
+  const liveSpd = typeof dev.spd === 'number' ? dev.spd : 0;
+  let effSpeedKmh = 21;
+  if (liveSpd >= 4) {
+    const clamped = Math.max(12, Math.min(42, liveSpd));
+    effSpeedKmh = 0.45 * clamped + 0.55 * 22;
+  } else {
+    effSpeedKmh = 18.5;
+  }
+
+  const travelMin = routeDistMeters / ((effSpeedKmh * 1000) / 60);
+  const dwellMin = Math.max(0, stepsForward - 1) * 0.25;
+  let etaMin = Math.round(travelMin + dwellMin);
+  if (directDist <= 130 && stepsForward <= 1) etaMin = 0;
+
+  const geo = getRouteGeometry(rt);
+  const atTerminus = vIdx <= 1 || Math.abs(vIdx - geo.turnIdx) <= 1 || vIdx >= N - 2;
+
+  return {
+    eta: Math.max(0, etaMin),
+    routeDistMeters: Math.round(routeDistMeters),
+    stopsBetween: stepsForward,
+    vIdx,
+    atTerminus
+  };
+}
+
+function resolveArrivalDirection(rt, stopId, dev = null) {
+  const stops = Array.isArray(rt?.stops) ? rt.stops : [];
+  if (stops.length < 2) return cleanTerminusLabel(rt?.title || '');
+
+  const geo = getRouteGeometry(rt);
+  const idx = stops.findIndex(s => s.id === stopId);
+
+  if (idx !== -1) {
+    if (geo.isLoop) {
+      // 0 .. turnIdx-1 -> їде до turnLabel; turnIdx .. N-1 -> їде до startLabel
+      const dest = idx < geo.turnIdx ? geo.turnLabel : geo.startLabel;
+      if (dest) return `→ ${dest}`;
+    } else {
+      if (dev) {
+        const proj = projectVehicleOnRoute(rt, dev);
+        if (proj) {
+          const dest = proj.vIdx <= idx ? geo.turnLabel : geo.startLabel;
+          if (dest) return `→ ${dest}`;
+        }
+      }
+      if (geo.turnLabel) return `→ ${geo.turnLabel}`;
+    }
+  }
+
+  if (dev) {
+    const proj = projectVehicleOnRoute(rt, dev);
+    if (proj) {
+      const dest = proj.vIdx < geo.turnIdx ? geo.turnLabel : geo.startLabel;
+      if (dest) return `→ ${dest}`;
+    }
+  }
+
+  return cleanTerminusLabel(rt.title || '');
 }
 
 export default {
@@ -1156,7 +1360,7 @@ export default {
       for (let i = 0; i < candidateIds.length; i += 5) chunks.push(candidateIds.slice(i, i + 5));
       const [batchResults, rawArrivals] = await Promise.all([Promise.all(chunks.map(ch => fetchDevicesBatch(cookie, ch))), fetchStopArrivalsByStop(cookie, stopIdsForBoard)]);
 
-      const vehicles = [], deviceById = new Map(), closestByRoute = new Map();
+      const vehicles = [], deviceById = new Map(), closestByRoute = new Map(), routeDevicesMap = new Map();
       for (const groupList of batchResults) {
         for (const grp of groupList) {
           const rId = grp.rId ?? grp.aId ?? grp.id, rt = catalog.routes.get(String(rId));
@@ -1168,6 +1372,7 @@ export default {
             if (!board) continue;
             const vObj = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null };
             if (dev.id != null) deviceById.set(dev.id, vObj);
+            const rKeyStr = String(rId); if (!routeDevicesMap.has(rKeyStr)) routeDevicesMap.set(rKeyStr, []); routeDevicesMap.get(rKeyStr).push(vObj);
             if (!closestByRoute.has(rId) || dist < closestByRoute.get(rId).dist) closestByRoute.set(rId, vObj);
             if (dist > radius) continue;
             let rankDist = dist;
@@ -1178,21 +1383,114 @@ export default {
       }
       vehicles.sort((a, b) => a.rankDist - b.rankDist);
 
-      const arrivals = [], seenArr = new Set();
+      const arrivals = [], seenBoardStop = new Set(), seenFallback = new Set();
+
+      // 1. Обробляємо прогнози DozoR t=3 та підтягуємо реальну геопозицію машини для точного GPS ETA
       for (const item of rawArrivals) {
         const rId = item.rId ?? item.aId, rt = catalog.routes.get(String(rId));
         if (!rt) continue;
-        const etaMin = parseInt(item.t, 10);
-        if (!Number.isFinite(etaMin) || etaMin < 0 || etaMin > 90) continue;
-        const dev = (item.dId != null ? deviceById.get(item.dId) : null) || closestByRoute.get(rId) || null;
+        const dozorEta = parseInt(item.t, 10);
+        if (!Number.isFinite(dozorEta) || dozorEta < 0 || dozorEta > 90) continue;
+
+        let dev = item.dId != null ? deviceById.get(item.dId) : null;
+        let gpsCalc = dev ? computeLiveGpsEta(rt, dev, item._stopId) : null;
+
+        // Якщо dId не прийшов — шукаємо найближчий борт, який реально їде маршрутом до цієї сторони зупинки
+        if (!dev) {
+          const rDevs = routeDevicesMap.get(String(rId)) || [];
+          let bestDiff = Infinity;
+          for (const cand of rDevs) {
+            const cCalc = computeLiveGpsEta(rt, cand, item._stopId);
+            if (!cCalc) continue;
+            const diff = Math.abs(cCalc.eta - dozorEta);
+            if (diff < bestDiff) {
+              bestDiff = diff;
+              dev = cand;
+              gpsCalc = cCalc;
+            }
+          }
+          if (!dev) dev = closestByRoute.get(rId) || null;
+        }
+
         const dirLabel = resolveArrivalDirection(rt, item._stopId, dev);
-        const dedupKey = `${rId}:${item._stopId}:${etaMin}:${dev?.board || ''}`;
-        if (seenArr.has(dedupKey)) continue;
-        seenArr.add(dedupKey);
-        arrivals.push({ route: rt.ref, type: rt.type, title: dirLabel || rt.title, fullTitle: rt.title, stopId: item._stopId, dirLabel, eta: etaMin, board: dev?.board || '', dist: dev?.dist ?? null });
+        let finalEta = dozorEta;
+        let etaSource = 'dozor';
+        let routeDist = dev?.dist ?? null;
+
+        if (gpsCalc) {
+          routeDist = gpsCalc.routeDistMeters;
+          const waitingAtTerminus = (dev.spd || 0) <= 1 && gpsCalc.atTerminus && dozorEta > gpsCalc.eta + 3;
+          if (waitingAtTerminus) {
+            finalEta = dozorEta;
+            etaSource = 'terminus';
+          } else {
+            finalEta = gpsCalc.eta;
+            etaSource = 'gps';
+          }
+        }
+
+        const bKey = dev?.board ? `${rId}:${item._stopId}:${dev.board}` : '';
+        const fKey = `${rId}:${item._stopId}:${finalEta}`;
+        if (bKey && seenBoardStop.has(bKey)) continue;
+        if (!bKey && seenFallback.has(fKey)) continue;
+        if (bKey) seenBoardStop.add(bKey);
+        else seenFallback.add(fKey);
+
+        arrivals.push({
+          route: rt.ref,
+          type: rt.type,
+          title: dirLabel || rt.title,
+          fullTitle: rt.title,
+          stopId: item._stopId,
+          dirLabel,
+          eta: finalEta,
+          dozorEta,
+          etaSource,
+          spd: dev?.spd ?? null,
+          board: dev?.board || '',
+          dist: routeDist
+        });
       }
+
+      // 2. Додаємо живі машини на маршруті, які реально наближаються до зупинки по GPS, але ще не потрапили у t=3
+      for (const sid of stopIdsForBoard) {
+        for (const [rIdStr, rDevs] of routeDevicesMap.entries()) {
+          const rt = catalog.routes.get(rIdStr);
+          if (!rt || !rt.stops.some(s => s.id === sid)) continue;
+          for (const dev of rDevs) {
+            const bKey = `${rIdStr}:${sid}:${dev.board}`;
+            if (seenBoardStop.has(bKey)) continue;
+            const gpsCalc = computeLiveGpsEta(rt, dev, sid);
+            if (!gpsCalc || gpsCalc.eta > 28 || gpsCalc.routeDistMeters > 10000) continue;
+            if ((dev.spd || 0) <= 1 && gpsCalc.atTerminus) continue;
+            seenBoardStop.add(bKey);
+            const dirLabel = resolveArrivalDirection(rt, sid, dev);
+            arrivals.push({
+              route: rt.ref,
+              type: rt.type,
+              title: dirLabel || rt.title,
+              fullTitle: rt.title,
+              stopId: sid,
+              dirLabel,
+              eta: gpsCalc.eta,
+              dozorEta: null,
+              etaSource: 'gps',
+              spd: dev.spd ?? null,
+              board: dev.board,
+              dist: gpsCalc.routeDistMeters
+            });
+          }
+        }
+      }
+
       arrivals.sort((a, b) => a.eta - b.eta);
-      if (!arrivals.length && vehicles.length) for (const v of vehicles.slice(0, 6)) arrivals.push({ route: v.route, type: v.type, title: v.title, fullTitle: v.title, stopId: null, dirLabel: '', eta: Math.max(1, Math.round(v.dist / 260)), board: v.board, dist: v.dist });
+      if (!arrivals.length && vehicles.length) {
+        for (const v of vehicles.slice(0, 6)) {
+          const rt = catalog.routes.get(String(v.rId));
+          const dirLabel = rt ? resolveArrivalDirection(rt, stopIdsForBoard[0] || null, v) : v.title;
+          arrivals.push({ route: v.route, type: v.type, title: dirLabel || v.title, fullTitle: v.title, stopId: null, dirLabel, eta: Math.max(1, Math.round(v.dist / 330)), dozorEta: null, etaSource: 'gps', spd: v.spd ?? null, board: v.board, dist: v.dist });
+        }
+      }
 
       return new Response(JSON.stringify({ ok: true, city: CITY_SLUG, checkedRoutes: candidateIds.length, stop: nearestStop, vehicles: vehicles.slice(0, 24), arrivals: arrivals.slice(0, 12) }), { headers: CORS_HEADERS });
     } catch (err) {

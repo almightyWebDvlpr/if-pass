@@ -2057,7 +2057,10 @@
         const btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'arrival-row';
         const trolley = isTrolleyType(item.type), isSoon = item.eta <= 3;
-        const boardMeta = item.board ? `Борт ${escapeHtml(item.board)}` : (trolley ? 'Тролейбус КП «ЕАТ»' : 'Автобус КП «ЕАТ»');
+        const distStr = item.dist != null ? (item.dist < 1000 ? `${item.dist} м` : `${(item.dist / 1000).toFixed(1)} км`) : '';
+        const srcTag = item.etaSource === 'gps' ? ' · GPS' : (item.etaSource === 'terminus' ? ' · на кінцевій' : '');
+        const boardPart = item.board ? `Борт ${escapeHtml(item.board)}` : (trolley ? 'Тролейбус' : 'Автобус');
+        const boardMeta = `${boardPart}${distStr ? ` · ${distStr}` : ''}${srcTag}`;
         const dirText = prettifyStopName(item.dirLabel || item.title || `Маршрут №${item.route}`);
         btn.innerHTML = `<div class="arr-left"><span class="arr-badge ${trolley ? 'trolley' : ''}">${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span><div class="arr-info"><span class="arr-dir">${escapeHtml(dirText)}</span><span class="arr-meta">${boardMeta}</span></div></div><div class="arr-eta"><span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span><span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span></div>`;
         btn.onclick = () => { if (!item.board) return; selectLiveVehicle({ board: item.board, route: item.route, type: item.type, title: item.title, dist: item.dist }); switchMode('pay'); };
