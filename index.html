@@ -214,6 +214,103 @@
     .hud-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .hud-row > * { pointer-events: auto; }
 
+    /* Клікабельна легенда маршрутів поверх карти на вкладці «Табло» */
+    .map-route-legend {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px 2px 6px;
+      pointer-events: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .map-route-legend::-webkit-scrollbar { display: none; }
+    .map-route-legend.visible { display: flex; }
+
+    .legend-chip {
+      height: 31px;
+      padding: 0 10px 0 8px;
+      border-radius: 999px;
+      background: var(--glass-hud);
+      backdrop-filter: blur(18px) contrast(1.06);
+      -webkit-backdrop-filter: blur(18px) contrast(1.06);
+      border: 1.5px solid var(--rc, var(--glass-border));
+      box-shadow: var(--glass-shadow), var(--glass-inset);
+      color: var(--text-main);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: transform 0.14s ease, opacity 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    .legend-chip:active { transform: scale(0.94); }
+    .legend-chip .lc-swatch {
+      width: 11px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--rc, var(--text-muted));
+      box-shadow: 0 0 8px var(--rc, transparent);
+      transition: opacity 0.2s ease;
+    }
+    .legend-chip .lc-eta {
+      font-family: 'Inter', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(128, 136, 152, 0.16);
+      color: var(--text-muted);
+    }
+    .legend-chip.off {
+      opacity: 0.48;
+      border-color: var(--divider);
+      box-shadow: none;
+    }
+    .legend-chip.off .lc-swatch {
+      opacity: 0.35;
+      box-shadow: none;
+    }
+    .legend-chip.off .lc-num {
+      text-decoration: line-through;
+    }
+    .legend-chip.all-toggle {
+      padding: 0 11px;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      border-color: var(--glass-border);
+    }
+    .legend-chip.all-toggle.all-on {
+      background: var(--cta-bg);
+      color: var(--cta-text);
+      border-color: transparent;
+    }
+
+    .arrival-row.route-muted { opacity: 0.45; }
+    .arr-right-wrap { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .arr-focus-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--divider);
+      background: var(--min-chip-bg);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .arr-focus-btn:hover { color: var(--text-main); border-color: var(--glass-border); }
+    .arr-focus-btn:active { transform: scale(0.91); }
+
     .glass-pill {
       height: 36px;
       padding: 0 12px;
@@ -866,6 +963,8 @@
         <span id="atLabel">Активний квиток · 0112</span>
         <span class="at-time"><span id="atTimer">59:59</span> ↗</span>
       </a>
+
+      <div class="map-route-legend" id="boardMapLegend" aria-label="Фільтр ліній маршрутів на карті"></div>
     </header>
 
     <main class="radar-sheet" id="radarSheet">
@@ -1162,6 +1261,8 @@
     }
 
     function clearBoardMapLayers() {
+      const leg = document.getElementById('boardMapLegend');
+      if (leg && activeMode !== 'board') { leg.classList.remove('visible'); leg.innerHTML = ''; }
       if (!liveMap) return;
       boardPolylines.forEach(pl => { try { liveMap.removeLayer(pl); } catch {} });
       boardPolylines = [];
@@ -1193,6 +1294,7 @@
     ];
 
     let activeBoardColorMap = new Map();
+    let hiddenBoardRouteKeys = new Set();
 
     function getRouteKeyNorm(type, ref) {
       return `${isTrolleyType(type) ? 'tr' : 'bus'}:${String(ref || '').toUpperCase().replace(/[^0-9А-ЯІЇЄҐA-Z*]/g, '')}`;
@@ -1220,47 +1322,174 @@
       return isTrolleyType(type) ? '#2563eb' : '#ea580c';
     }
 
-    function createCrispRouteLayer(pts, color, weightCore = 4.4) {
+    // Нормалізує як MultiPolyline [[[lat,lon],...], ...], так і звичайний [[lat,lon],...] без злиття розірваних гілок
+    function normalizeToMultiSegments(raw) {
+      if (!Array.isArray(raw) || !raw.length) return [];
+      const isPoint = p => Array.isArray(p) && p.length >= 2 && typeof p[0] === 'number' && typeof p[1] === 'number' && !Number.isNaN(p[0]) && !Number.isNaN(p[1]);
+      if (isPoint(raw[0])) {
+        const clean = raw.filter(isPoint);
+        return clean.length >= 2 ? [clean] : [];
+      }
+      const segs = [];
+      for (const seg of raw) {
+        if (!Array.isArray(seg)) continue;
+        const clean = seg.filter(isPoint);
+        if (clean.length >= 2) segs.push(clean);
+      }
+      return segs;
+    }
+
+    function createCrispRouteLayer(rawSegsOrPts, color, weightCore = 4.4, onClick = null) {
+      const multiSegs = normalizeToMultiSegments(rawSegsOrPts);
+      if (!multiSegs.length) return null;
       const isDark = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark';
       const casingColor = isDark ? 'rgba(9, 10, 14, 0.92)' : 'rgba(255, 255, 255, 0.96)';
-      const casing = L.polyline(pts, {
+      const casing = L.polyline(multiSegs, {
         color: casingColor,
         weight: weightCore + 3.2,
         opacity: 0.95,
         lineCap: 'round',
         lineJoin: 'round',
-        smoothFactor: 1.0,
+        smoothFactor: 0.85,
         interactive: false
       });
-      const core = L.polyline(pts, {
+      const core = L.polyline(multiSegs, {
         color,
         weight: weightCore,
         opacity: 0.95,
         lineCap: 'round',
         lineJoin: 'round',
-        smoothFactor: 1.0
+        smoothFactor: 0.85
       });
+      if (typeof onClick === 'function') core.on('click', onClick);
       return L.layerGroup([casing, core]);
+    }
+
+    function renderBoardMapLegend() {
+      const box = document.getElementById('boardMapLegend');
+      if (!box) return;
+      if (activeMode !== 'board' || !Array.isArray(liveState.arrivals) || !liveState.arrivals.length) {
+        box.classList.remove('visible');
+        box.innerHTML = '';
+        return;
+      }
+
+      rebuildBoardColorMap();
+      const visArrivals = getVisibleBoardArrivals();
+      if (!visArrivals.length) {
+        box.classList.remove('visible');
+        box.innerHTML = '';
+        return;
+      }
+
+      // Збираємо унікальні маршрути на поточному Табло + їхній найближчий ETA
+      const routeItemsMap = new Map();
+      visArrivals.forEach(a => {
+        const rKey = getRouteKeyNorm(a.type, a.route);
+        if (!routeItemsMap.has(rKey)) {
+          routeItemsMap.set(rKey, {
+            key: rKey,
+            route: a.route,
+            type: a.type,
+            minEta: a.eta,
+            color: getBoardRouteColor(a.type, a.route)
+          });
+        } else {
+          const cur = routeItemsMap.get(rKey);
+          if (a.eta < cur.minEta) cur.minEta = a.eta;
+        }
+      });
+
+      const routeItems = Array.from(routeItemsMap.values());
+      // Очищаємо застарілі приховані ключі, яких немає серед маршрутів цієї зупинки
+      const validKeySet = new Set(routeItems.map(r => r.key));
+      for (const hk of Array.from(hiddenBoardRouteKeys)) {
+        if (!validKeySet.has(hk)) hiddenBoardRouteKeys.delete(hk);
+      }
+
+      const allVisible = hiddenBoardRouteKeys.size === 0;
+      box.classList.add('visible');
+      box.innerHTML = '';
+
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = `legend-chip all-toggle${allVisible ? ' all-on' : ''}`;
+      allBtn.textContent = `Усі лінії (${routeItems.length})`;
+      allBtn.onclick = () => showAllBoardLegendRoutes();
+      box.appendChild(allBtn);
+
+      routeItems.forEach(item => {
+        const isOff = hiddenBoardRouteKeys.has(item.key);
+        const tr = isTrolleyType(item.type);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `legend-chip${isOff ? ' off' : ''}`;
+        btn.style.setProperty('--rc', item.color);
+        const etaTxt = item.minEta === 0 ? '<1 хв' : `${item.minEta} хв`;
+        btn.innerHTML = `<span class="lc-swatch"></span><span class="lc-num">${tr ? 'Тр' : 'А'} ${escapeHtml(item.route)}</span><span class="lc-eta">${etaTxt}</span>`;
+        btn.onclick = () => toggleBoardLegendRoute(item.key);
+        box.appendChild(btn);
+      });
+    }
+
+    function toggleBoardLegendRoute(routeKey) {
+      vibrate(8);
+      if (hiddenBoardRouteKeys.has(routeKey)) hiddenBoardRouteKeys.delete(routeKey);
+      else hiddenBoardRouteKeys.add(routeKey);
+      renderStopBoard();
+      syncBoardMapLayers(false);
+    }
+
+    function showAllBoardLegendRoutes() {
+      vibrate(8);
+      if (hiddenBoardRouteKeys.size === 0) return;
+      hiddenBoardRouteKeys.clear();
+      renderStopBoard();
+      syncBoardMapLayers(false);
+    }
+
+    function focusBoardVehicleOnMap(boardNum, fallbackLat, fallbackLon, routeType, routeRef) {
+      vibrate(10);
+      if (!liveMap) return;
+      const rKey = getRouteKeyNorm(routeType, routeRef);
+      if (hiddenBoardRouteKeys.has(rKey)) {
+        hiddenBoardRouteKeys.delete(rKey);
+        renderStopBoard();
+        syncBoardMapLayers(false);
+      }
+      const liveMatch = (allCityVehicles || []).find(x => String(x.board) === String(boardNum))
+        || (liveState.vehicles || []).find(x => String(x.board) === String(boardNum));
+      const lat = typeof liveMatch?.lat === 'number' ? liveMatch.lat : fallbackLat;
+      const lon = typeof liveMatch?.lon === 'number' ? liveMatch.lon : fallbackLon;
+      if (typeof lat === 'number' && typeof lon === 'number') {
+        if (sheetSnap === 'full') setSheetSnap('half');
+        liveMap.flyTo([lat, lon], Math.max(liveMap.getZoom(), 15), { duration: 0.65 });
+      }
     }
 
     function syncBoardMapLayers(fitView = false) {
       if (!liveMap || typeof L === 'undefined') return;
       clearBoardMapLayers();
+      renderBoardMapLegend();
       if (activeMode !== 'board') return;
 
       rebuildBoardColorMap();
       const visArrivals = getVisibleBoardArrivals();
       const activeRouteKeys = new Set(visArrivals.map(a => getRouteKeyNorm(a.type, a.route)));
 
-      // Малюємо чіткі двошарові траси по вулицях — кожен маршрут своїм кольором!
+      // Малюємо достовірні двошарові траси по вулицях (MultiPolyline segments) — тільки для увімкнених у легенді маршрутів!
       const orderedRoutes = [...(liveState.boardRoutes || [])].reverse();
-      orderedRoutes.forEach(br => {
+      orderedRoutes.forEach((br, idx) => {
         const rKey = getRouteKeyNorm(br.type, br.route);
         if (activeRouteKeys.size > 0 && !activeRouteKeys.has(rKey)) return;
-        if (!Array.isArray(br.pts) || br.pts.length < 2) return;
+        if (hiddenBoardRouteKeys.has(rKey)) return;
+        const rawGeom = br.segments || br.pts;
         const color = getBoardRouteColor(br.type, br.route);
-        const layer = createCrispRouteLayer(br.pts, color, 4.4).addTo(liveMap);
-        boardPolylines.push(layer);
+        const layer = createCrispRouteLayer(rawGeom, color, 4.4);
+        if (layer) {
+          layer.addTo(liveMap);
+          boardPolylines.push(layer);
+        }
       });
 
       // Ставимо маркер самої зупинки Табло
@@ -1365,9 +1594,9 @@
         });
         sourceList = Array.from(routeVehiclesMap.values());
       } else if (activeMode === 'board' && liveState.arrivals && liveState.arrivals.length > 0) {
-        // У вкладці «Табло» показуємо на карті в реальному часі саме ті маршрути й борти, які є на табло зупинки
-        const visArrivals = getVisibleBoardArrivals();
-        const allowedRoutes = new Set(visArrivals.map(a => `${a.type}:${String(a.route || '').toUpperCase().replace(/[^0-9А-ЯІЇЄҐA-Z]/g, '')}`));
+        // У вкладці «Табло» показуємо на карті в реальному часі саме ті маршрути й борти, які увімкнені на табло та в легенді
+        const visArrivals = getVisibleBoardArrivals().filter(a => !hiddenBoardRouteKeys.has(getRouteKeyNorm(a.type, a.route)));
+        const allowedRoutes = new Set(visArrivals.map(a => getRouteKeyNorm(a.type, a.route)));
         const etaByBoard = new Map();
         visArrivals.forEach(a => {
           if (a.board && (!etaByBoard.has(String(a.board)) || a.eta < etaByBoard.get(String(a.board)))) {
@@ -1377,7 +1606,8 @@
 
         const boardVehiclesMap = new Map();
         sourceList.forEach(v => {
-          const rKey = `${v.type}:${String(v.route || '').toUpperCase().replace(/[^0-9А-ЯІЇЄҐA-Z]/g, '')}`;
+          const rKey = getRouteKeyNorm(v.type, v.route);
+          if (hiddenBoardRouteKeys.has(rKey)) return;
           if (allowedRoutes.has(rKey) || etaByBoard.has(String(v.board))) {
             boardVehiclesMap.set(String(v.board), {
               ...v,
@@ -1386,7 +1616,6 @@
           }
         });
 
-        // Додаємо борти з самого табло, якщо вони ще не прийшли в фоновому опитуванні action=live
         visArrivals.forEach(a => {
           if (a.board && typeof a.lat === 'number' && typeof a.lon === 'number' && !boardVehiclesMap.has(String(a.board))) {
             boardVehiclesMap.set(String(a.board), {
@@ -1482,24 +1711,28 @@
     function drawRouteOnMap(stopsArr, isTrolley, pathPts = null) {
       if (!liveMap || typeof L === 'undefined') return;
       clearRouteFromMap();
-      const rawStopPts = (stopsArr || []).filter(s => typeof s.lat === 'number' && typeof s.lon === 'number').map(s => [s.lat, s.lon]);
-      const pts = (Array.isArray(pathPts) && pathPts.length >= 2) ? pathPts : rawStopPts;
-      if (pts.length >= 2) {
-        const color = isTrolley ? '#2563eb' : '#ea580c';
-        const group = createCrispRouteLayer(pts, color, 4.8);
-        (stopsArr || []).forEach(s => {
-          if (typeof s.lat === 'number' && typeof s.lon === 'number') {
-            L.circleMarker([s.lat, s.lon], {
-              radius: 3.4,
-              color,
-              weight: 1.8,
-              fillColor: '#ffffff',
-              fillOpacity: 1
-            }).addTo(group);
-          }
-        });
+      const color = isTrolley ? '#2563eb' : '#ea580c';
+      const multiSegs = normalizeToMultiSegments(pathPts);
+      const group = multiSegs.length ? createCrispRouteLayer(multiSegs, color, 4.8) : L.layerGroup();
+
+      const validStops = (stopsArr || []).filter(s => typeof s.lat === 'number' && typeof s.lon === 'number');
+      validStops.forEach(s => {
+        L.circleMarker([s.lat, s.lon], {
+          radius: 3.5,
+          color,
+          weight: 1.8,
+          fillColor: '#ffffff',
+          fillOpacity: 1
+        }).addTo(group);
+      });
+
+      const allBoundPts = multiSegs.length
+        ? multiSegs.flat()
+        : validStops.map(s => [s.lat, s.lon]);
+
+      if (allBoundPts.length >= 2) {
         routePolyline = group.addTo(liveMap);
-        liveMap.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 14 });
+        liveMap.fitBounds(L.latLngBounds(allBoundPts), { padding: [40, 40], maxZoom: 14 });
       }
     }
 
@@ -2124,7 +2357,7 @@
       document.getElementById('stopSearchInput').value = '';
       document.getElementById('stopResults').classList.remove('open');
       syncStopInputActions();
-      liveState.manualStopId = null; liveState.stop = null; liveState.arrivals = []; liveState.boardRoutes = []; liveState.updatedAt = null; clearBoardMapLayers(); renderRealMapMarkers();
+      liveState.manualStopId = null; liveState.stop = null; liveState.arrivals = []; liveState.boardRoutes = []; liveState.updatedAt = null; hiddenBoardRouteKeys.clear(); renderBoardMapLegend(); clearBoardMapLayers(); renderRealMapMarkers();
       try { localStorage.removeItem(MANUAL_STOP_KEY); } catch {}
       const kicker = document.getElementById('boardKicker');
       kicker.className = 'stop-kicker offline'; kicker.textContent = '○ Зупинку не обрано';
@@ -2170,6 +2403,7 @@
     }
 
     async function loadBoardByStopId(stopId) {
+      if (String(liveState.stop?.id || '') !== String(stopId)) hiddenBoardRouteKeys.clear();
       const workerUrl = getWorkerUrl();
       if (!workerUrl) { openWorkerModal(); return; }
       document.getElementById('boardUpdated').textContent = 'Завантаження табло…';
@@ -2410,6 +2644,7 @@
 
       if (liveState.updatedAt) updated.textContent = `Оновлено о ${formatShortTime(liveState.updatedAt)} · КП «ЕАТ»`;
       if (!liveState.arrivals.length) {
+        renderBoardMapLegend();
         list.innerHTML = `<div class="board-empty"><span>${liveState.stop ? 'Наразі немає активного транспорту в дорозі до цієї зупинки.' : 'Поблизу немає зупинок КП «ЕАТ» — скористайтеся пошуком.'}</span><button type="button" class="manual-prompt-btn" onclick="focusStopSearch()">Обрати іншу зупинку</button></div>`;
         return;
       }
@@ -2432,19 +2667,37 @@
         : liveState.arrivals.filter(a => a.dirLabel === liveState.boardDirFilter);
 
       rebuildBoardColorMap();
+      renderBoardMapLegend();
       list.innerHTML = '';
       visibleArrivals.forEach(item => {
-        const btn = document.createElement('button');
-        btn.type = 'button'; btn.className = 'arrival-row';
+        const rKey = getRouteKeyNorm(item.type, item.route);
+        const isMuted = hiddenBoardRouteKeys.has(rKey);
+        const btn = document.createElement('div');
+        btn.setAttribute('role', 'button');
+        btn.tabIndex = 0;
+        btn.className = `arrival-row${isMuted ? ' route-muted' : ''}`;
         const trolley = isTrolleyType(item.type), isSoon = item.eta <= 3;
         const rColor = getBoardRouteColor(item.type, item.route);
         const badgeStyle = `style="background:${rColor}1f;color:${rColor};border:1.5px solid ${rColor}59"`;
         const distStr = item.dist != null ? (item.dist < 1000 ? `${item.dist} м` : `${(item.dist / 1000).toFixed(1)} км`) : '';
-        const srcTag = item.etaSource === 'gps' ? ' · GPS' : (item.etaSource === 'terminus' ? ' · на кінцевій' : '');
+        const srcTag = isMuted
+          ? ' · приховано на карті'
+          : (item.etaSource === 'gps' ? ' · GPS' : (item.etaSource === 'terminus' ? ' · на кінцевій' : ''));
         const boardPart = item.board ? `Борт ${escapeHtml(item.board)}` : (trolley ? 'Тролейбус' : 'Автобус');
         const boardMeta = `${boardPart}${distStr ? ` · ${distStr}` : ''}${srcTag}`;
         const dirText = prettifyStopName(item.dirLabel || item.title || `Маршрут №${item.route}`);
-        btn.innerHTML = `<div class="arr-left"><span class="arr-badge ${trolley ? 'trolley' : ''}" ${badgeStyle}>${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span><div class="arr-info"><span class="arr-dir">${escapeHtml(dirText)}</span><span class="arr-meta">${boardMeta}</span></div></div><div class="arr-eta"><span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span><span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span></div>`;
+        const canFocus = !!(item.board || (typeof item.lat === 'number' && typeof item.lon === 'number'));
+        const focusBtnHtml = canFocus
+          ? `<button type="button" class="arr-focus-btn" title="Показати борт на карті" aria-label="Показати борт на карті"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>`
+          : '';
+        btn.innerHTML = `<div class="arr-left"><span class="arr-badge ${trolley ? 'trolley' : ''}" ${badgeStyle}>${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span><div class="arr-info"><span class="arr-dir">${escapeHtml(dirText)}</span><span class="arr-meta">${boardMeta}</span></div></div><div class="arr-right-wrap">${focusBtnHtml}<div class="arr-eta"><span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span><span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span></div></div>`;
+        const focusEl = btn.querySelector('.arr-focus-btn');
+        if (focusEl) {
+          focusEl.onclick = e => {
+            e.stopPropagation();
+            focusBoardVehicleOnMap(item.board, item.lat, item.lon, item.type, item.route);
+          };
+        }
         btn.onclick = () => { if (!item.board) return; selectLiveVehicle({ board: item.board, route: item.route, type: item.type, title: item.fullTitle || item.title, dirLabel: item.dirLabel || item.title || '', dist: item.dist }); switchMode('pay'); };
         list.appendChild(btn);
       });

@@ -851,61 +851,489 @@ async function fetchWithTimeout(url, opts = {}, ms = 6500) {
   }
 }
 
-function extractDozorRoadLines(r) {
-  const raw = r.lns || r.pns || r.track || r.pts || null;
-  if (!Array.isArray(raw) || !raw.length) return null;
+let cachedOsmRelations = null;
+let cachedOsmExp = 0;
+
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter'
+];
+
+function decodeEncodedPolyline(encoded, precision = 6) {
+  if (!encoded || typeof encoded !== 'string') return [];
+  const factor = Math.pow(10, precision);
   const pts = [];
-  const pushPt = p => {
-    const lat = p?.lat ?? (Array.isArray(p) ? p[0] : null);
-    const lon = p?.lng ?? p?.lon ?? (Array.isArray(p) ? p[1] : null);
-    if (typeof lat === 'number' && typeof lon === 'number') {
-      pts.push([Number(lat.toFixed(5)), Number(lon.toFixed(5))]);
+  let index = 0, lat = 0, lng = 0;
+  while (index < encoded.length) {
+    let b, shift = 0, result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20 && index <= encoded.length);
+    const dlat = (result & 1) ? ~(result >> 1) : (result >> 1);
+    lat += dlat;
+
+    shift = 0;
+    result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20 && index <= encoded.length);
+    const dlng = (result & 1) ? ~(result >> 1) : (result >> 1);
+    lng += dlng;
+
+    const fLat = Number((lat / factor).toFixed(5));
+    const fLon = Number((lng / factor).toFixed(5));
+    if (fLat >= 48.65 && fLat <= 49.15 && fLon >= 24.35 && fLon <= 25.05) {
+      pts.push([fLat, fLon]);
     }
-  };
-  for (const item of raw) {
-    if (Array.isArray(item)) item.forEach(pushPt);
-    else if (Array.isArray(item?.pts)) item.pts.forEach(pushPt);
-    else pushPt(item);
   }
-  return pts.length >= 6 ? pts : null;
+  return pts;
 }
 
-async function getStreetAccuratePath(rt) {
-  if (!rt) return [];
-  if (Array.isArray(rt.dozorLines) && rt.dozorLines.length >= 6) return rt.dozorLines;
-
-  const cacheKey = String(rt.id);
-  const hit = cachedRoadPaths.get(cacheKey);
-  if (hit && Date.now() < hit.exp) return hit.pts;
-
-  const stops = Array.isArray(rt.stops) ? rt.stops : [];
-  if (stops.length < 2) return [];
-
-  try {
-    const fullPts = [];
-    const step = 21;
-    for (let i = 0; i < stops.length - 1; i += step) {
-      const slice = stops.slice(i, Math.min(stops.length, i + step + 1));
-      if (slice.length < 2) continue;
-      const coordsStr = slice.map(s => `${s.lon.toFixed(5)},${s.lat.toFixed(5)}`).join(';');
-      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordsStr}?overview=full&geometries=geojson&continue_straight=true`;
-      const resp = await fetchWithTimeout(osrmUrl, { headers: { 'User-Agent': UA } }, 4200);
-      if (!resp.ok) throw new Error('osrm_http');
-      const data = safeJsonParse(await resp.text());
-      const coords = data?.routes?.[0]?.geometry?.coordinates;
-      if (!Array.isArray(coords) || coords.length < 2) throw new Error('osrm_empty');
-      for (let k = 0; k < coords.length; k++) {
-        if (i > 0 && k === 0) continue;
-        fullPts.push([Number(coords[k][1].toFixed(5)), Number(coords[k][0].toFixed(5))]);
-      }
+function extractDozorRoadLines(r) {
+  // Якщо DozoR раптом повертає готові encoded polylines у r.lns / r.poly
+  const raw = r.poly || r.lns || null;
+  if (!raw) return null;
+  const segs = [];
+  const tryStr = s => {
+    const p5 = decodeEncodedPolyline(s, 5);
+    if (p5.length >= 12) { segs.push(p5); return; }
+    const p6 = decodeEncodedPolyline(s, 6);
+    if (p6.length >= 12) segs.push(p6);
+  };
+  if (typeof raw === 'string') tryStr(raw);
+  else if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string') tryStr(item);
     }
-    if (fullPts.length >= 4) {
-      cachedRoadPaths.set(cacheKey, { pts: fullPts, exp: Date.now() + 12 * 60 * 60 * 1000 });
-      return fullPts;
+  }
+  return segs.length ? segs : null;
+}
+
+function stitchWaysIntoSegments(ways, gapLimitMeters = 48) {
+  const cleanWays = (ways || []).filter(w => Array.isArray(w) && w.length >= 2);
+  if (!cleanWays.length) return [];
+  const segments = [];
+  let cur = cleanWays[0].slice();
+
+  for (let i = 1; i < cleanWays.length; i++) {
+    const nxt = cleanWays[i];
+    const curStart = cur[0], curEnd = cur[cur.length - 1];
+    const nxtStart = nxt[0], nxtEnd = nxt[nxt.length - 1];
+
+    const dEndStart = haversineMeters(curEnd[0], curEnd[1], nxtStart[0], nxtStart[1]);
+    const dEndEnd = haversineMeters(curEnd[0], curEnd[1], nxtEnd[0], nxtEnd[1]);
+    const dStartEnd = haversineMeters(curStart[0], curStart[1], nxtEnd[0], nxtEnd[1]);
+    const dStartStart = haversineMeters(curStart[0], curStart[1], nxtStart[0], nxtStart[1]);
+
+    const best = Math.min(dEndStart, dEndEnd, dStartEnd, dStartStart);
+    if (best <= gapLimitMeters) {
+      if (dEndStart === best) {
+        for (let k = 1; k < nxt.length; k++) cur.push(nxt[k]);
+      } else if (dEndEnd === best) {
+        const rev = nxt.slice().reverse();
+        for (let k = 1; k < rev.length; k++) cur.push(rev[k]);
+      } else if (dStartEnd === best) {
+        cur = nxt.concat(cur.slice(1));
+      } else {
+        cur = nxt.slice().reverse().concat(cur.slice(1));
+      }
+    } else {
+      if (cur.length >= 2) segments.push(cur);
+      cur = nxt.slice();
+    }
+  }
+  if (cur.length >= 2) segments.push(cur);
+  return segments;
+}
+
+async function loadOsmTransitRelations() {
+  if (cachedOsmRelations && Date.now() < cachedOsmExp) return cachedOsmRelations;
+
+  const cacheReq = new Request('https://if-osm-pt-cache.local/v27/if-relations.json');
+  try {
+    if (typeof caches !== 'undefined' && caches.default) {
+      const hit = await caches.default.match(cacheReq);
+      if (hit) {
+        const parsed = safeJsonParse(await hit.text());
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          cachedOsmRelations = parsed;
+          cachedOsmExp = Date.now() + 6 * 60 * 60 * 1000;
+          return cachedOsmRelations;
+        }
+      }
     }
   } catch {}
 
-  return stops.map(s => [Number(s.lat.toFixed(5)), Number(s.lon.toFixed(5))]);
+  const query = '[out:json][timeout:14];relation["type"="route"]["route"~"^(bus|trolleybus)$"](48.80,24.55,49.02,24.87);out geom;';
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      const res = await fetchWithTimeout(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'User-Agent': UA
+        },
+        body: 'data=' + encodeURIComponent(query)
+      }, 7500);
+      if (!res.ok) continue;
+      const json = safeJsonParse(await res.text());
+      const elements = Array.isArray(json?.elements) ? json.elements : [];
+      if (!elements.length) continue;
+
+      const compact = [];
+      for (const el of elements) {
+        if (el.type !== 'relation' || !el.tags) continue;
+        const rType = el.tags.route === 'trolleybus' ? 'trolleybus' : 'bus';
+        const rawRef = String(el.tags.ref || '').trim();
+        if (!rawRef) continue;
+        const normRef = normalizeRefKey(rawRef);
+        const ways = [];
+        for (const m of (el.members || [])) {
+          if (m.type !== 'way' || !Array.isArray(m.geometry) || m.geometry.length < 2) continue;
+          const role = String(m.role || '').toLowerCase();
+          if (role.includes('platform') || role.includes('stop')) continue;
+          const pts = m.geometry
+            .filter(g => typeof g.lat === 'number' && typeof g.lon === 'number')
+            .map(g => [Number(g.lat.toFixed(5)), Number(g.lon.toFixed(5))]);
+          if (pts.length >= 2) ways.push({ id: m.ref || 0, pts });
+        }
+        if (ways.length >= 2) {
+          compact.push({ id: el.id, type: rType, ref: normRef, ways });
+        }
+      }
+
+      if (compact.length > 0) {
+        cachedOsmRelations = compact;
+        cachedOsmExp = Date.now() + 6 * 60 * 60 * 1000;
+        try {
+          if (typeof caches !== 'undefined' && caches.default) {
+            await caches.default.put(cacheReq, new Response(JSON.stringify(compact), {
+              headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' }
+            }));
+          }
+        } catch {}
+        return compact;
+      }
+    } catch {}
+  }
+  return [];
+}
+
+function minDistPointToStops(pt, stops) {
+  let best = Infinity;
+  for (let i = 0; i < stops.length; i++) {
+    const d = haversineMeters(pt[0], pt[1], stops[i].lat, stops[i].lon);
+    if (d < best) best = d;
+    if (best <= 80) return best;
+  }
+  return best;
+}
+
+function matchOsmSegmentsForRoute(rt, allRelations) {
+  if (!Array.isArray(allRelations) || !allRelations.length) return null;
+  const stops = Array.isArray(rt?.stops) ? rt.stops : [];
+  if (stops.length < 2) return null;
+
+  const targetRef = normalizeRefKey(rt.ref);
+  const baseNum = String(parseInt(targetRef, 10) || '');
+  const cands = allRelations.filter(rel => {
+    if (rel.type !== rt.type) return false;
+    if (rel.ref === targetRef) return true;
+    const relBase = String(parseInt(rel.ref, 10) || '');
+    return baseNum && relBase === baseNum && (targetRef.includes('(') || targetRef.includes('*') || targetRef.includes('К'));
+  });
+  if (!cands.length) return null;
+
+  const validRels = [];
+  for (const rel of cands) {
+    const samplePts = [];
+    for (const w of rel.ways) {
+      samplePts.push(w.pts[0]);
+      if (w.pts.length > 3) samplePts.push(w.pts[Math.floor(w.pts.length / 2)]);
+      samplePts.push(w.pts[w.pts.length - 1]);
+    }
+    if (!samplePts.length) continue;
+
+    let nearCorridor = 0;
+    for (const p of samplePts) {
+      if (minDistPointToStops(p, stops) <= 700) nearCorridor++;
+    }
+    const wayPrecision = nearCorridor / samplePts.length;
+    if (wayPrecision < 0.66) continue;
+
+    let coveredStops = 0;
+    for (const st of stops) {
+      let hit = false;
+      for (let i = 0; i < samplePts.length; i++) {
+        if (haversineMeters(st.lat, st.lon, samplePts[i][0], samplePts[i][1]) <= 260) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) coveredStops++;
+    }
+    const stopCov = coveredStops / stops.length;
+    if (stopCov >= 0.28) {
+      validRels.push({ rel, wayPrecision, stopCov, samplePts });
+    }
+  }
+
+  if (!validRels.length) return null;
+
+  // Перевіряємо сумарне покриття актуальних зупинок маршруту КП «ЕАТ»
+  const allValidSamplePts = validRels.flatMap(v => v.samplePts);
+  let totalCovered = 0;
+  for (const st of stops) {
+    for (let i = 0; i < allValidSamplePts.length; i++) {
+      if (haversineMeters(st.lat, st.lon, allValidSamplePts[i][0], allValidSamplePts[i][1]) <= 280) {
+        totalCovered++;
+        break;
+      }
+    }
+  }
+  const combinedCoverage = totalCovered / stops.length;
+  if (combinedCoverage < 0.72) return null;
+
+  // Сшиваємо кожен напрямок окремо, пропускаючи повні дублікати двосторонніх way.id з першого напрямку
+  validRels.sort((a, b) => b.stopCov - a.stopCov);
+  const usedWayIds = new Set();
+  const finalSegments = [];
+
+  validRels.forEach((item, relIdx) => {
+    const filteredWays = [];
+    for (const w of item.rel.ways) {
+      if (relIdx > 0 && w.id && usedWayIds.has(w.id)) {
+        if (filteredWays.length > 0) {
+          finalSegments.push(...stitchWaysIntoSegments(filteredWays, 48));
+          filteredWays.length = 0;
+        }
+        continue;
+      }
+      if (w.id) usedWayIds.add(w.id);
+      filteredWays.push(w.pts);
+    }
+    if (filteredWays.length > 0) {
+      finalSegments.push(...stitchWaysIntoSegments(filteredWays, 48));
+    }
+  });
+
+  return finalSegments.length ? finalSegments : null;
+}
+
+function matchRozkladNamesToRouteStops(rozStops, routeStops) {
+  const chain = [];
+  let prev = null;
+  for (const rs of (rozStops || [])) {
+    const rn = normText(rs.name);
+    if (!rn) continue;
+    const matches = routeStops.filter(s => {
+      const sn = s.norm || normText(s.name);
+      return sn && (sn === rn || sn.includes(rn) || rn.includes(sn));
+    });
+    if (!matches.length) continue;
+
+    let chosen = matches[0];
+    if (prev && matches.length > 1) {
+      let bestD = Infinity;
+      for (const m of matches) {
+        const d = haversineMeters(prev.lat, prev.lon, m.lat, m.lon);
+        if (d < bestD && d > 15) {
+          bestD = d;
+          chosen = m;
+        }
+      }
+    }
+    if (prev) {
+      const jump = haversineMeters(prev.lat, prev.lon, chosen.lat, chosen.lon);
+      if (jump < 25 || jump > 4500) continue;
+    }
+    chain.push(chosen);
+    prev = chosen;
+  }
+  return chain;
+}
+
+async function buildCleanStopBranches(rt) {
+  const stops = Array.isArray(rt?.stops) ? rt.stops : [];
+  if (stops.length < 2) return [];
+
+  // 1. Намагаємось взяти 100% офіційний хронологічний порядок зупинок з if.rozklad.in.ua
+  try {
+    const schedFwd = await getRouteScheduleFromRozklad(rt.type, rt.ref, rt.schedPath || '', []);
+    const branches = [];
+    if (schedFwd?.rozkladStops?.length >= 4) {
+      const fwdChain = matchRozkladNamesToRouteStops(schedFwd.rozkladStops, stops);
+      if (fwdChain.length >= 4) branches.push(fwdChain);
+      if (schedFwd.reversePath) {
+        const schedRev = await getRouteScheduleFromRozklad(rt.type, rt.ref, schedFwd.reversePath, []);
+        if (schedRev?.rozkladStops?.length >= 4) {
+          const revChain = matchRozkladNamesToRouteStops(schedRev.rozkladStops, stops);
+          if (revChain.length >= 4) branches.push(revChain);
+        }
+      }
+    }
+    if (branches.length > 0) return branches;
+  } catch {}
+
+  // 2. Геометричне розбиття без хаотичних стрибків і без розворотів через зустрічну
+  const branches = [];
+  let cur = [stops[0]];
+  for (let i = 1; i < stops.length; i++) {
+    const prev = cur[cur.length - 1];
+    const st = stops[i];
+    const d = haversineMeters(prev.lat, prev.lon, st.lat, st.lon);
+    if (d < 20) continue;
+
+    let sharpBacktrack = false;
+    if (cur.length >= 2) {
+      const prev2 = cur[cur.length - 2];
+      const b1 = calcBearingDeg(prev2.lat, prev2.lon, prev.lat, prev.lon);
+      const b2 = calcBearingDeg(prev.lat, prev.lon, st.lat, st.lon);
+      if (angleDiff(b1, b2) > 135 && d > 120) sharpBacktrack = true;
+    }
+
+    if (d > 2600 || sharpBacktrack) {
+      if (cur.length >= 2) branches.push(cur);
+      cur = [st];
+    } else {
+      cur.push(st);
+    }
+  }
+  if (cur.length >= 2) branches.push(cur);
+  return branches;
+}
+
+async function routeStopBranchOnStreets(branch) {
+  if (!Array.isArray(branch) || branch.length < 2) return null;
+
+  // Спроба А: Valhalla OpenStreetMap (costing: "bus" — ідеальні автобусні траєкторії без зрізання кутів)
+  try {
+    const valhallaPts = [];
+    const vStep = 28;
+    let valhallaOk = true;
+    for (let i = 0; i < branch.length - 1; i += vStep) {
+      const slice = branch.slice(i, Math.min(branch.length, i + vStep + 1));
+      if (slice.length < 2) continue;
+      const locations = slice.map((s, idx) => ({
+        lat: Number(s.lat.toFixed(5)),
+        lon: Number(s.lon.toFixed(5)),
+        type: (idx === 0 || idx === slice.length - 1) ? 'break' : 'through'
+      }));
+      const res = await fetchWithTimeout('https://valhalla1.openstreetmap.de/route', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+        body: JSON.stringify({ locations, costing: 'bus', directions_options: { narrative: false } })
+      }, 5500);
+      if (!res.ok) { valhallaOk = false; break; }
+      const json = safeJsonParse(await res.text());
+      const legs = json?.trip?.legs;
+      if (!Array.isArray(legs) || !legs.length) { valhallaOk = false; break; }
+      for (const leg of legs) {
+        const legPts = decodeEncodedPolyline(leg.shape, 6);
+        for (let k = 0; k < legPts.length; k++) {
+          if (valhallaPts.length > 0 && k === 0) continue;
+          valhallaPts.push(legPts[k]);
+        }
+      }
+    }
+    if (valhallaOk && valhallaPts.length >= 6) return valhallaPts;
+  } catch {}
+
+  // Спроба Б: FOSSGIS OSRM (routing.openstreetmap.de) + резерв router.project-osrm.org
+  const osrmBases = [
+    'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+    'https://router.project-osrm.org/route/v1/driving'
+  ];
+  for (const base of osrmBases) {
+    try {
+      const fullPts = [];
+      const step = 13;
+      let okAll = true;
+      for (let i = 0; i < branch.length - 1; i += step) {
+        const slice = branch.slice(i, Math.min(branch.length, i + step + 1));
+        if (slice.length < 2) continue;
+        const coordsStr = slice.map(s => `${s.lon.toFixed(5)},${s.lat.toFixed(5)}`).join(';');
+        const url = `${base}/${coordsStr}?overview=full&geometries=geojson`;
+        const resp = await fetchWithTimeout(url, { headers: { 'User-Agent': UA } }, 4500);
+        if (!resp.ok) { okAll = false; break; }
+        const data = safeJsonParse(await resp.text());
+        const coords = data?.routes?.[0]?.geometry?.coordinates;
+        if (!Array.isArray(coords) || coords.length < 2) { okAll = false; break; }
+        for (let k = 0; k < coords.length; k++) {
+          if (fullPts.length > 0 && k === 0) continue;
+          fullPts.push([Number(coords[k][1].toFixed(5)), Number(coords[k][0].toFixed(5))]);
+        }
+      }
+      if (okAll && fullPts.length >= 6) return fullPts;
+    } catch {}
+  }
+
+  return null;
+}
+
+async function getStreetAccurateSegments(rt) {
+  if (!rt) return [];
+  const memKey = `v27:${rt.id}`;
+  const memHit = cachedRoadPaths.get(memKey);
+  if (memHit && Date.now() < memHit.exp) return memHit.segments;
+
+  const edgeCacheReq = new Request(`https://if-route-seg-cache.local/v27/route-${encodeURIComponent(String(rt.id))}.json`);
+  try {
+    if (typeof caches !== 'undefined' && caches.default) {
+      const hit = await caches.default.match(edgeCacheReq);
+      if (hit) {
+        const parsed = safeJsonParse(await hit.text());
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          cachedRoadPaths.set(memKey, { segments: parsed, exp: Date.now() + 12 * 60 * 60 * 1000 });
+          return parsed;
+        }
+      }
+    }
+  } catch {}
+
+  let segments = null;
+
+  // 1. Перевіряємо нативні векторні траси OpenStreetMap (Overpass API) для Івано-Франківська
+  try {
+    const osmRels = await loadOsmTransitRelations();
+    segments = matchOsmSegmentsForRoute(rt, osmRels);
+  } catch {}
+
+  // 2. Якщо в DozoR є власні закодовані полілінії
+  if ((!segments || !segments.length) && Array.isArray(rt.dozorLines) && rt.dozorLines.length > 0) {
+    segments = rt.dozorLines;
+  }
+
+  // 3. Якщо маршруту немає в OSM або він змінився — будуємо по реальних дорогах через Valhalla / FOSSGIS за чистими гілками зупинок
+  if (!segments || !segments.length) {
+    const branches = await buildCleanStopBranches(rt);
+    const routedSegs = [];
+    for (const br of branches) {
+      const seg = await routeStopBranchOnStreets(br);
+      if (seg && seg.length >= 4) routedSegs.push(seg);
+    }
+    if (routedSegs.length > 0) segments = routedSegs;
+  }
+
+  if (segments && segments.length > 0) {
+    cachedRoadPaths.set(memKey, { segments, exp: Date.now() + 12 * 60 * 60 * 1000 });
+    try {
+      if (typeof caches !== 'undefined' && caches.default) {
+        await caches.default.put(edgeCacheReq, new Response(JSON.stringify(segments), {
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' }
+        }));
+      }
+    } catch {}
+    return segments;
+  }
+
+  // НІКОЛИ не повертаємо сирий несортований масив зупинок, щоб не малювати хаотичні прямі промені через будинки й поля
+  return [];
 }
 
 async function ensureCookie(forceRefresh = false) {
@@ -958,7 +1386,7 @@ async function getMunicipalCatalog() {
       const sLat = z.ctr?.lat ?? z.pt?.lat, sLon = z.ctr?.lng ?? z.pt?.lng;
       if (typeof sLat !== 'number' || typeof sLon !== 'number') continue;
       const cleanName = (Array.isArray(z.nm) ? (z.nm[1] || z.nm[0] || '') : String(z.nm || '')).trim();
-      routeStops.push({ id: z.id, name: cleanName, lat: sLat, lon: sLon });
+      routeStops.push({ id: z.id, name: cleanName, norm: normText(cleanName), lat: sLat, lon: sLon, azi: typeof z.azi === 'number' ? z.azi : null });
       if (!stopsMap.has(z.id)) stopsMap.set(z.id, { id: z.id, name: cleanName, norm: normText(cleanName), lat: sLat, lon: sLon, routes: [] });
       const st = stopsMap.get(z.id), rKey = `${type}:${ref}`;
       if (!st.routes.some(x => x.key === rKey)) st.routes.push({ key: rKey, type, ref, id: r.id });
@@ -1411,7 +1839,7 @@ export default {
           for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null }; av.dirLabel = baseDozorRoute ? resolveArrivalDirection(baseDozorRoute, null, av) : ''; activeVehicles.push(av); } }
           let title = vRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : vRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище (вихідні дні)' : `Маршрут №${vRef}`;
           try { const idx = await getRozkladRouteIndex(); const hit = idx.byTypeAndRef.get(`${vType}:${vRef}`) || idx.byRefOnly.get(vRef); if (hit?.title) title = decodeHtmlEntities(hit.title); } catch {}
-          const rozPathPts = baseDozorRoute ? await getStreetAccuratePath(baseDozorRoute) : [];
+          const rozPathPts = baseDozorRoute ? await getStreetAccurateSegments(baseDozorRoute) : [];
           return new Response(JSON.stringify({ ok: true, route: { id: routeIdParam, ref: vRef, type: vType, title, stops: baseDozorRoute ? baseDozorRoute.stops : [], pathPts: rozPathPts, vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
         }
 
@@ -1426,7 +1854,7 @@ export default {
         for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null }; av.dirLabel = resolveArrivalDirection(rt, null, av); activeVehicles.push(av); } }
         const seenStopNames = new Set(), uniqueStops = [];
         for (const s of rt.stops) { const k = normText(s.name); if (!s.name || seenStopNames.has(k)) continue; seenStopNames.add(k); uniqueStops.push({ id: s.id, name: s.name, lat: s.lat, lon: s.lon }); }
-        const pathPts = await getStreetAccuratePath(rt);
+        const pathPts = await getStreetAccurateSegments(rt);
         return new Response(JSON.stringify({ ok: true, route: { id: rt.id, ref: rt.ref, type: rt.type, title: rt.title, stops: uniqueStops, pathPts, vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
       }
 
@@ -1624,8 +2052,8 @@ export default {
       const boardRoutes = (await Promise.all(boardRouteIds.map(async brId => {
         const brt = catalog.routes.get(brId);
         if (!brt || !Array.isArray(brt.stops) || brt.stops.length < 2) return null;
-        const pts = await getStreetAccuratePath(brt);
-        return { route: brt.ref, type: brt.type, pts };
+        const segments = await getStreetAccurateSegments(brt);
+        return { route: brt.ref, type: brt.type, segments, pts: segments };
       }))).filter(Boolean);
       return new Response(JSON.stringify({ ok: true, city: CITY_SLUG, checkedRoutes: candidateIds.length, stop: nearestStop, vehicles: vehicles.slice(0, 24), arrivals: finalArrivals, boardRoutes }), { headers: CORS_HEADERS });
     } catch (err) {
