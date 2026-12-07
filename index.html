@@ -1178,27 +1178,89 @@
         : liveState.arrivals.filter(a => a.dirLabel === liveState.boardDirFilter);
     }
 
+    // Контрастна палітра індивідуальних кольорів для маршрутів на карті та в «Табло»
+    const ROUTE_COLOR_PALETTE = [
+      '#ea580c', // насичений помаранчевий
+      '#2563eb', // яскраво-синій
+      '#10b981', // смарагдовий
+      '#9333ea', // фіолетовий
+      '#e11d48', // малиново-червоний
+      '#0891b2', // бірюзовий
+      '#d97706', // бурштиновий
+      '#4f46e5', // індиго
+      '#65a30d', // лаймово-зелений
+      '#db2777'  // фуксія
+    ];
+
+    let activeBoardColorMap = new Map();
+
+    function getRouteKeyNorm(type, ref) {
+      return `${isTrolleyType(type) ? 'tr' : 'bus'}:${String(ref || '').toUpperCase().replace(/[^0-9А-ЯІЇЄҐA-Z*]/g, '')}`;
+    }
+
+    function rebuildBoardColorMap() {
+      activeBoardColorMap = new Map();
+      const seenKeys = [];
+      (liveState.arrivals || []).forEach(a => {
+        const k = getRouteKeyNorm(a.type, a.route);
+        if (!seenKeys.includes(k)) seenKeys.push(k);
+      });
+      (liveState.boardRoutes || []).forEach(br => {
+        const k = getRouteKeyNorm(br.type, br.route);
+        if (!seenKeys.includes(k)) seenKeys.push(k);
+      });
+      seenKeys.forEach((k, idx) => {
+        activeBoardColorMap.set(k, ROUTE_COLOR_PALETTE[idx % ROUTE_COLOR_PALETTE.length]);
+      });
+    }
+
+    function getBoardRouteColor(type, ref) {
+      const k = getRouteKeyNorm(type, ref);
+      if (activeBoardColorMap.has(k)) return activeBoardColorMap.get(k);
+      return isTrolleyType(type) ? '#2563eb' : '#ea580c';
+    }
+
+    function createCrispRouteLayer(pts, color, weightCore = 4.4) {
+      const isDark = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark';
+      const casingColor = isDark ? 'rgba(9, 10, 14, 0.92)' : 'rgba(255, 255, 255, 0.96)';
+      const casing = L.polyline(pts, {
+        color: casingColor,
+        weight: weightCore + 3.2,
+        opacity: 0.95,
+        lineCap: 'round',
+        lineJoin: 'round',
+        smoothFactor: 1.0,
+        interactive: false
+      });
+      const core = L.polyline(pts, {
+        color,
+        weight: weightCore,
+        opacity: 0.95,
+        lineCap: 'round',
+        lineJoin: 'round',
+        smoothFactor: 1.0
+      });
+      return L.layerGroup([casing, core]);
+    }
+
     function syncBoardMapLayers(fitView = false) {
       if (!liveMap || typeof L === 'undefined') return;
       clearBoardMapLayers();
       if (activeMode !== 'board') return;
 
+      rebuildBoardColorMap();
       const visArrivals = getVisibleBoardArrivals();
-      const activeRouteKeys = new Set(visArrivals.map(a => `${a.type}:${String(a.route || '').toUpperCase()}`));
+      const activeRouteKeys = new Set(visArrivals.map(a => getRouteKeyNorm(a.type, a.route)));
 
-      // Малюємо траси маршрутів, які зараз є на Табло
-      (liveState.boardRoutes || []).forEach(br => {
-        const rKey = `${br.type}:${String(br.route || '').toUpperCase()}`;
+      // Малюємо чіткі двошарові траси по вулицях — кожен маршрут своїм кольором!
+      const orderedRoutes = [...(liveState.boardRoutes || [])].reverse();
+      orderedRoutes.forEach(br => {
+        const rKey = getRouteKeyNorm(br.type, br.route);
         if (activeRouteKeys.size > 0 && !activeRouteKeys.has(rKey)) return;
         if (!Array.isArray(br.pts) || br.pts.length < 2) return;
-        const tr = isTrolleyType(br.type);
-        const pl = L.polyline(br.pts, {
-          color: tr ? '#3b82f6' : '#f59e0b',
-          weight: 3.5,
-          opacity: 0.72,
-          dashArray: '5 6'
-        }).addTo(liveMap);
-        boardPolylines.push(pl);
+        const color = getBoardRouteColor(br.type, br.route);
+        const layer = createCrispRouteLayer(br.pts, color, 4.4).addTo(liveMap);
+        boardPolylines.push(layer);
       });
 
       // Ставимо маркер самої зупинки Табло
@@ -1371,9 +1433,12 @@
         const etaBadge = (activeMode === 'board' && v._boardEta != null)
           ? `<span class="bm-eta">${v._boardEta === 0 ? '<1' : v._boardEta} хв</span>`
           : `<span class="bm-board">${escapeHtml(v.board)}</span>`;
+        const mColor = activeMode === 'board' ? getBoardRouteColor(v.type, v.route) : '';
+        const borderAttr = (mColor && !isSel) ? ` style="border-color:${mColor};border-width:1.8px"` : '';
+        const arrowColor = mColor ? `;background:${mColor}` : '';
         const html = `
-          <div class="bus-marker${tr ? ' trolley' : ''}${isSel ? ' selected' : ''}">
-            <span class="bus-dir-arrow" style="transform:rotate(${deg}deg)">
+          <div class="bus-marker${tr ? ' trolley' : ''}${isSel ? ' selected' : ''}"${borderAttr}>
+            <span class="bus-dir-arrow" style="transform:rotate(${deg}deg)${arrowColor}">
               <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>
             </span>
             <span>${tr ? 'Тр' : 'А'}${escapeHtml(v.route)}</span>
@@ -1414,18 +1479,27 @@
       if (pan) liveMap.setView([lat, lon], 15, { animate: true });
     }
 
-    function drawRouteOnMap(stopsArr, isTrolley) {
+    function drawRouteOnMap(stopsArr, isTrolley, pathPts = null) {
       if (!liveMap || typeof L === 'undefined') return;
-      if (routePolyline) { liveMap.removeLayer(routePolyline); routePolyline = null; }
-      const pts = (stopsArr || []).filter(s => typeof s.lat === 'number' && typeof s.lon === 'number').map(s => [s.lat, s.lon]);
+      clearRouteFromMap();
+      const rawStopPts = (stopsArr || []).filter(s => typeof s.lat === 'number' && typeof s.lon === 'number').map(s => [s.lat, s.lon]);
+      const pts = (Array.isArray(pathPts) && pathPts.length >= 2) ? pathPts : rawStopPts;
       if (pts.length >= 2) {
-        routePolyline = L.polyline(pts, {
-          color: isTrolley ? '#3b82f6' : '#f59e0b',
-          weight: 4,
-          opacity: 0.85,
-          dashArray: '6 6'
-        }).addTo(liveMap);
-        liveMap.fitBounds(routePolyline.getBounds(), { padding: [40, 40], maxZoom: 14 });
+        const color = isTrolley ? '#2563eb' : '#ea580c';
+        const group = createCrispRouteLayer(pts, color, 4.8);
+        (stopsArr || []).forEach(s => {
+          if (typeof s.lat === 'number' && typeof s.lon === 'number') {
+            L.circleMarker([s.lat, s.lon], {
+              radius: 3.4,
+              color,
+              weight: 1.8,
+              fillColor: '#ffffff',
+              fillOpacity: 1
+            }).addTo(group);
+          }
+        });
+        routePolyline = group.addTo(liveMap);
+        liveMap.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 14 });
       }
     }
 
@@ -1540,6 +1614,8 @@
       if (meta) meta.setAttribute('content', theme === 'dark' ? '#090a0d' : '#dcdfe4');
       try { localStorage.setItem(THEME_KEY, theme); } catch {}
       updateMapTiles(theme);
+      if (activeMode === 'board' && liveState.boardRoutes && liveState.boardRoutes.length) syncBoardMapLayers(false);
+      else if (activeMode === 'schedule' && currentRouteDetail) drawRouteOnMap(currentRouteDetail.stops, isTrolleyType(currentRouteDetail.type), currentRouteDetail.pathPts);
     }
 
     function toggleTheme() { vibrate(6); applyTheme((document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark'); }
@@ -1586,10 +1662,10 @@
       if (mode !== 'schedule') { clearRouteFromMap(); }
       if (mode !== 'board') { clearBoardMapLayers(); }
 
-     if (mode === 'schedule') {
+      if (mode === 'schedule') {
         if (!routesCatalog.length) loadRoutesCatalog();
         if (currentRouteDetail) {
-          drawRouteOnMap(currentRouteDetail.stops, isTrolleyType(currentRouteDetail.type));
+          drawRouteOnMap(currentRouteDetail.stops, isTrolleyType(currentRouteDetail.type), currentRouteDetail.pathPts);
         }
         renderRealMapMarkers();
       } else if (mode === 'board') {
@@ -2000,7 +2076,7 @@
         document.getElementById('rdTabStops').classList.remove('active');
         renderScheduleBlock();
         renderRouteStopsList();
-        drawRouteOnMap(rt.stops, tr);
+        drawRouteOnMap(rt.stops, tr, rt.pathPts);
         renderRealMapMarkers();
       } catch {
         document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту.</div>';
@@ -2355,17 +2431,20 @@
         ? liveState.arrivals
         : liveState.arrivals.filter(a => a.dirLabel === liveState.boardDirFilter);
 
+      rebuildBoardColorMap();
       list.innerHTML = '';
       visibleArrivals.forEach(item => {
         const btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'arrival-row';
         const trolley = isTrolleyType(item.type), isSoon = item.eta <= 3;
+        const rColor = getBoardRouteColor(item.type, item.route);
+        const badgeStyle = `style="background:${rColor}1f;color:${rColor};border:1.5px solid ${rColor}59"`;
         const distStr = item.dist != null ? (item.dist < 1000 ? `${item.dist} м` : `${(item.dist / 1000).toFixed(1)} км`) : '';
         const srcTag = item.etaSource === 'gps' ? ' · GPS' : (item.etaSource === 'terminus' ? ' · на кінцевій' : '');
         const boardPart = item.board ? `Борт ${escapeHtml(item.board)}` : (trolley ? 'Тролейбус' : 'Автобус');
         const boardMeta = `${boardPart}${distStr ? ` · ${distStr}` : ''}${srcTag}`;
         const dirText = prettifyStopName(item.dirLabel || item.title || `Маршрут №${item.route}`);
-        btn.innerHTML = `<div class="arr-left"><span class="arr-badge ${trolley ? 'trolley' : ''}">${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span><div class="arr-info"><span class="arr-dir">${escapeHtml(dirText)}</span><span class="arr-meta">${boardMeta}</span></div></div><div class="arr-eta"><span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span><span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span></div>`;
+        btn.innerHTML = `<div class="arr-left"><span class="arr-badge ${trolley ? 'trolley' : ''}" ${badgeStyle}>${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span><div class="arr-info"><span class="arr-dir">${escapeHtml(dirText)}</span><span class="arr-meta">${boardMeta}</span></div></div><div class="arr-eta"><span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span><span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span></div>`;
         btn.onclick = () => { if (!item.board) return; selectLiveVehicle({ board: item.board, route: item.route, type: item.type, title: item.fullTitle || item.title, dirLabel: item.dirLabel || item.title || '', dist: item.dist }); switchMode('pay'); };
         list.appendChild(btn);
       });
