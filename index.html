@@ -980,78 +980,67 @@
       text-overflow: ellipsis;
     }
 
-    .bus-marker .bm-eta {
-      padding: 1px 5px;
-      border-radius: 999px;
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      font-size: 9.5px;
-      font-weight: 700;
-    }
-    .bus-marker.stale {
-      opacity: 0.56;
-      border-style: dashed !important;
-    }
-    .bus-marker .bm-stale {
-      padding: 1px 5px;
-      border-radius: 999px;
-      background: rgba(245, 158, 11, 0.18);
-      color: #d97706;
-      font-family: 'Inter', sans-serif;
-      font-size: 9px;
-      font-weight: 700;
-    }
-    :root[data-theme="dark"] .bus-marker .bm-stale {
-      color: #fbbf24;
-    }
-
-    /* Інтерактивні кружечки всіх зупинок міста при зумі 15+ */
-    .city-stop-pin {
+    /* Бейджі порівняння часу пішки з ETA та позначка кондиціонеру */
+    .arr-meta { flex-wrap: wrap; row-gap: 3px; }
+    .walk-badge {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      transform: translate(-50%, -50%);
-      cursor: pointer;
-      user-select: none;
-    }
-    .city-stop-pin .csp-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      background: #ffffff;
-      border: 2.4px solid var(--bus);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-      transition: transform 0.14s ease, box-shadow 0.14s ease;
-      flex-shrink: 0;
-    }
-    .city-stop-pin.trolley .csp-dot {
-      border-color: var(--trolley);
-    }
-    .city-stop-pin:hover .csp-dot,
-    .city-stop-pin:active .csp-dot {
-      transform: scale(1.28);
-      box-shadow: 0 0 0 4px var(--emerald-soft);
-    }
-    .city-stop-pin .csp-lbl {
-      padding: 1.5px 6px;
+      gap: 3px;
+      padding: 1px 6px;
       border-radius: 999px;
-      background: var(--glass-hud);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid var(--glass-border);
-      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
-      color: var(--text-main);
       font-family: 'Inter', sans-serif;
       font-size: 9.5px;
-      font-weight: 600;
+      font-weight: 700;
+      letter-spacing: 0.01em;
       white-space: nowrap;
-      max-width: 138px;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    }
+    .walk-badge.miss {
+      background: rgba(225, 29, 72, 0.14);
+      color: #e11d48;
+      border: 1px solid rgba(225, 29, 72, 0.28);
+    }
+    .walk-badge.hurry {
+      background: rgba(217, 119, 6, 0.15);
+      color: #b45309;
+      border: 1px solid rgba(217, 119, 6, 0.30);
+    }
+    .walk-badge.ok {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid var(--emerald-border);
+    }
+    :root[data-theme="dark"] .walk-badge.miss {
+      background: rgba(244, 63, 94, 0.18);
+      color: #fb7185;
+      border-color: rgba(244, 63, 94, 0.34);
+    }
+    :root[data-theme="dark"] .walk-badge.hurry {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.34);
     }
 
-    /* Стрілки-шеврони напрямку руху прямо вздовж лінії маршруту */
-    :root[data-theme="dark"]
+    .ac-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(14, 165, 233, 0.14);
+      color: #0284c7;
+      border: 1px solid rgba(14, 165, 233, 0.30);
+      font-family: 'Inter', sans-serif;
+      font-size: 9.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+    :root[data-theme="dark"] .ac-badge {
+      background: rgba(56, 189, 248, 0.18);
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.34);
+    }
 
     /* Повноцінний свайп панелі (translateY) */
     .radar-sheet {
@@ -1980,6 +1969,7 @@
               if (fresh.dist != null) liveState.selectedVehicle.dist = fresh.dist;
               liveState.selectedVehicle.staleMin = fresh.staleMin || 0;
               liveState.selectedVehicle.atTerminus = !!fresh.atTerminus;
+              if (typeof fresh.hasAc === 'boolean') liveState.selectedVehicle.hasAc = fresh.hasAc;
               updateUI(false);
             }
           }
@@ -2230,6 +2220,7 @@
     let sheetDragStartY = 0;
     let sheetStartPx = 0;
     let isDraggingSheet = false;
+    let suppressHandleClickUntil = 0;
 
     function getSnapPx(snapName) {
       const sheet = document.getElementById('radarSheet');
@@ -2274,6 +2265,7 @@
         if (!isDraggingSheet) return;
         isDraggingSheet = false;
         const delta = clientY - sheetDragStartY;
+        if (Math.abs(delta) > 6) suppressHandleClickUntil = Date.now() + 260;
         const curPx = Math.max(0, sheetStartPx + delta);
         const h = sheet.offsetHeight || 560;
         if (delta > 55) {
@@ -2300,6 +2292,7 @@
     }
 
     function toggleSheetHeight() {
+      if (Date.now() < suppressHandleClickUntil) return;
       if (sheetSnap === 'collapsed') setSheetSnap('half');
       else if (sheetSnap === 'half') setSheetSnap('full');
       else setSheetSnap('collapsed');
@@ -2800,8 +2793,8 @@
             b.className = `vehicle-chip ${tr ? 'trolley' : 'bus'}`;
             const vStale = getVehicleStaleMinutes(v);
             const vStatusTxt = vStale >= 2 ? `сигнал ${vStale} хв тому` : (v.spd > 0 ? v.spd + ' км/год' : 'стоїть');
-            b.innerHTML = `<span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span><span class="v-board">${escapeHtml(v.board)}</span><span class="v-dist">${vStatusTxt}</span>`;
-            b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dirLabel: v.dirLabel || '', dist: null }); switchMode('pay'); };
+            b.innerHTML = `<span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span><span class="v-board">${escapeHtml(v.board)}</span>${renderAcBadgeHtml(v.hasAc, true)}<span class="v-dist">${vStatusTxt}</span>`;
+            b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dirLabel: v.dirLabel || '', hasAc: !!v.hasAc, dist: null }); switchMode('pay'); };
             boardsList.appendChild(b);
           });
         }
@@ -3142,6 +3135,34 @@
 
     function setBoardDirFilter(dir) { vibrate(6); liveState.boardDirFilter = dir; renderStopBoard(); if (activeMode === 'board') syncBoardMapLayers(false); }
 
+    const AC_ICON_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/></svg>';
+
+    function renderAcBadgeHtml(hasAc, compact = false) {
+      if (!hasAc) return '';
+      return `<span class="ac-badge" title="У салоні є кондиціонер">${AC_ICON_SVG}${compact ? '' : '<span>AC</span>'}</span>`;
+    }
+
+    function getStopWalkInfo() {
+      const st = liveState.stop;
+      if (!st) return null;
+      let dist = typeof st.dist === 'number' && Number.isFinite(st.dist) ? st.dist : null;
+      if (dist == null && lastCoords && typeof st.lat === 'number' && typeof st.lon === 'number') {
+        dist = Math.round(distMetersSimple(lastCoords.lat, lastCoords.lon, st.lat, st.lon));
+      }
+      if (dist == null || dist < 25 || dist > 3500) return null;
+      const walkMin = dist / 80; // ~4.8 км/год
+      return { dist, walkMin, walkMinRounded: Math.max(1, Math.round(walkMin)) };
+    }
+
+    function renderWalkEtaBadgeHtml(eta, walkInfo) {
+      if (!walkInfo || typeof eta !== 'number' || !Number.isFinite(eta)) return '';
+      const diff = eta - walkInfo.walkMin;
+      if (diff < -0.5) return '<span class="walk-badge miss">не встигаєте</span>';
+      if (diff <= 1.2) return '<span class="walk-badge hurry">пришвидштесь</span>';
+      if (diff <= 6.5) return '<span class="walk-badge ok">встигаєте</span>';
+      return '';
+    }
+
     function renderStopBoard() {
       const kicker = document.getElementById('boardKicker'), title = document.getElementById('boardStopName'), updated = document.getElementById('boardUpdated'), list = document.getElementById('arrivalsList');
       const stopInp = document.getElementById('stopSearchInput');
@@ -3149,7 +3170,9 @@
       if (liveState.stop) {
         const isManual = !!liveState.stop.manual;
         kicker.className = `stop-kicker${isManual ? ' manual' : ''}`;
-        kicker.textContent = isManual ? '● Обрано вручну' : (liveState.stop.dist != null ? `● DozoR Live · ${liveState.stop.dist} м` : '● DozoR Live');
+        const stopWalkInfo = getStopWalkInfo();
+        const walkKickerPart = stopWalkInfo ? ` · ${stopWalkInfo.dist} м (~${stopWalkInfo.walkMinRounded} хв пішки)` : (liveState.stop.dist != null ? ` · ${liveState.stop.dist} м` : '');
+        kicker.textContent = (isManual ? '● Обрано вручну' : '● DozoR Live') + walkKickerPart;
         title.textContent = liveState.stop.name;
         if (document.activeElement !== stopInp) { stopInp.value = liveState.stop.name; syncStopInputActions(); }
       } else {
@@ -3185,6 +3208,7 @@
 
       rebuildBoardColorMap();
       renderBoardMapLegend();
+      const boardWalkInfo = getStopWalkInfo();
       list.innerHTML = '';
       visibleArrivals.forEach(item => {
         const rKey = getRouteKeyNorm(item.type, item.route);
@@ -3203,7 +3227,9 @@
           ? ' · приховано на карті'
           : ((item.etaSource === 'gps' ? ' · GPS' : (item.etaSource === 'terminus' ? ' · на кінцевій' : '')) + staleTag);
         const boardPart = item.board ? `Борт ${escapeHtml(item.board)}` : (trolley ? 'Тролейбус' : 'Автобус');
-        const boardMeta = `${boardPart}${distStr ? ` · ${distStr}` : ''}${srcTag}`;
+        const acHtml = renderAcBadgeHtml(item.hasAc, false);
+        const walkHtml = !isMuted ? renderWalkEtaBadgeHtml(item.eta, boardWalkInfo) : '';
+        const boardMeta = `<span>${boardPart}${distStr ? ` · ${distStr}` : ''}${srcTag}</span>${acHtml}${walkHtml}`;
         const dirText = prettifyStopName(item.dirLabel || item.title || `Маршрут №${item.route}`);
         const canFocus = !!(item.board || (typeof item.lat === 'number' && typeof item.lon === 'number'));
         const focusBtnHtml = canFocus
@@ -3217,7 +3243,7 @@
             focusBoardVehicleOnMap(item.board, item.lat, item.lon, item.type, item.route);
           };
         }
-        btn.onclick = () => { if (!item.board) return; selectLiveVehicle({ board: item.board, route: item.route, type: item.type, title: item.fullTitle || item.title, dirLabel: item.dirLabel || item.title || '', dist: item.dist }); switchMode('pay'); };
+        btn.onclick = () => { if (!item.board) return; selectLiveVehicle({ board: item.board, route: item.route, type: item.type, title: item.fullTitle || item.title, dirLabel: item.dirLabel || item.title || '', hasAc: !!item.hasAc, dist: item.dist }); switchMode('pay'); };
         list.appendChild(btn);
       });
     }
@@ -3293,7 +3319,8 @@
           ? `<span class="r-sep">·</span><span class="r-dir">${escapeHtml(vDirText)}</span>`
           : (liveState.stop ? `<span class="r-sep">·</span><span class="r-stop">${escapeHtml(liveState.stop.name)}</span>` : '');
         const distPart = v.dist != null ? `<span class="r-sep">·</span><span class="r-dist">${v.dist < 1000 ? v.dist + ' м' : (v.dist / 1000).toFixed(1) + ' км'}</span>` : '';
-        contextHeader.innerHTML = `<span class="route-pill-top ${isTrolley ? 'trolley' : ''}"><span class="r-num">${typeIcon(v.type)}№${escapeHtml(v.route)}</span>${dirPart}${distPart}</span>`;
+        const acPillPart = v.hasAc ? `<span class="r-sep">·</span>${renderAcBadgeHtml(true, false)}` : '';
+        contextHeader.innerHTML = `<span class="route-pill-top ${isTrolley ? 'trolley' : ''}"><span class="r-num">${typeIcon(v.type)}№${escapeHtml(v.route)}</span>${dirPart}${distPart}${acPillPart}</span>`;
       } else if (digits.length >= 3) {
         const tType = isTrolley ? 'trolley' : 'bus';
         contextHeader.innerHTML = `<span class="route-pill-top ${tType}"><span class="r-num">${typeIcon(tType)}${isTrolley ? 'Тролейбус' : 'Автобус'}</span><span class="r-sep">·</span><span class="r-stop">КП «ЕАТ»</span></span>`;
