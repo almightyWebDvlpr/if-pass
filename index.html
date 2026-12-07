@@ -3136,17 +3136,36 @@
         if (vCount > 0) {
           boardsSec.style.display = 'flex';
           boardsList.innerHTML = '';
+          const routeEndpoints = parseDirectionEndpoints(rt.title || '');
           rt.vehicles.forEach(v => {
             const b = document.createElement('button');
             b.type = 'button';
             b.className = `vehicle-chip ${tr ? 'trolley' : 'bus'}`;
             const vStale = getVehicleStaleMinutes(v);
             const vStatusTxt = vStale >= 2 ? `сигнал ${vStale} хв тому` : (v.spd > 0 ? v.spd + ' км/год' : 'стоїть');
-            const vAc = vehicleHasAc(v, rt.type);
-            const rawDir = prettifyStopName(v.dirLabel || '');
-            const dirChipHtml = rawDir ? `<span class="v-dir">${escapeHtml(rawDir.startsWith('→') ? rawDir : '→ ' + rawDir)}</span>` : '';
+            const vAc = vehicleHasAc(v);
+
+            // Визначаємо напрямок руху борту: з воркера -> з живого списку міста -> за координатами відносно кінцевих
+            let resolvedDir = String(v.dirLabel || '').trim();
+            if (!resolvedDir) {
+              const liveHit = (allCityVehicles || []).find(x => String(x.board) === String(v.board));
+              if (liveHit?.dirLabel) resolvedDir = String(liveHit.dirLabel).trim();
+            }
+            if (!resolvedDir && typeof v.lat === 'number' && typeof v.lon === 'number' && Array.isArray(rt.stops) && rt.stops.length >= 2) {
+              const firstSt = rt.stops[0];
+              const lastSt = rt.stops[rt.stops.length - 1];
+              const dStart = distMetersSimple(v.lat, v.lon, firstSt.lat, firstSt.lon);
+              const dEnd = distMetersSimple(v.lat, v.lon, lastSt.lat, lastSt.lon);
+              resolvedDir = dStart <= dEnd
+                ? (routeEndpoints.to || prettifyStopName(lastSt.name))
+                : (routeEndpoints.from || prettifyStopName(firstSt.name));
+            }
+            const rawDir = prettifyStopName(resolvedDir);
+            const cleanDirLabel = rawDir ? (rawDir.startsWith('→') ? rawDir : `→ ${rawDir}`) : '';
+            const dirChipHtml = cleanDirLabel ? `<span class="v-dir">${escapeHtml(cleanDirLabel)}</span>` : '';
+
             b.innerHTML = `<span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span><span class="v-board">${escapeHtml(v.board)}</span>${renderAcBadgeHtml(vAc, true)}${dirChipHtml}<span class="v-dist">${vStatusTxt}</span>`;
-            b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dirLabel: v.dirLabel || '', hasAc: vAc, dist: null }); switchMode('pay'); };
+            b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dirLabel: cleanDirLabel || v.dirLabel || '', hasAc: vAc, dist: null }); switchMode('pay'); };
             boardsList.appendChild(b);
           });
         }
@@ -3495,25 +3514,8 @@
 
     const AC_ICON_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/></svg>';
 
-    function inferEatFleetAc(board, type) {
-      const num = parseInt(String(board || '').replace(/\D/g, ''), 10);
-      if (!Number.isFinite(num)) return false;
-      if (isTrolleyType(type)) {
-        return (num >= 101 && num <= 129) || (num >= 201 && num <= 229);
-      }
-      return (
-        (num >= 2730 && num <= 2799) ||
-        (num >= 2840 && num <= 2899) ||
-        (num >= 4600 && num <= 4629) ||
-        (num >= 3550 && num <= 3569)
-      );
-    }
-
-    function vehicleHasAc(v, fallbackType = '') {
-      if (!v) return false;
-      if (v.hasAc === true) return true;
-      if (v.hasAc === false) return inferEatFleetAc(v.board, v.type || fallbackType);
-      return inferEatFleetAc(v.board, v.type || fallbackType);
+    function vehicleHasAc(v) {
+      return !!(v && v.hasAc === true);
     }
 
     function renderAcBadgeHtml(hasAc, compact = false) {
@@ -3691,7 +3693,7 @@
         contextHeader.innerHTML = `<span class="route-pill-top ${isTrolley ? 'trolley' : ''}"><span class="r-num">${typeIcon(v.type)}№${escapeHtml(v.route)}</span>${dirPart}${distPart}${acPillPart}</span>`;
       } else if (digits.length >= 3) {
         const tType = isTrolley ? 'trolley' : 'bus';
-        const mAcPart = inferEatFleetAc(digits, tType) ? `<span class="r-sep">·</span>${renderAcBadgeHtml(true, false)}` : '';
+        const mAcPart = '';
         contextHeader.innerHTML = `<span class="route-pill-top ${tType}"><span class="r-num">${typeIcon(tType)}${isTrolley ? 'Тролейбус' : 'Автобус'}</span><span class="r-sep">·</span><span class="r-stop">КП «ЕАТ»</span>${mAcPart}</span>`;
       } else if (liveState.stop) {
         const dPart = liveState.stop.dist != null ? `<span class="r-sep">·</span><span class="r-dist">${liveState.stop.dist} м</span>` : '';

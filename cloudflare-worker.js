@@ -1770,42 +1770,25 @@ function resolveArrivalDirection(rt, stopId, dev = null) {
   return cleanTerminusLabel(rt.title || '');
 }
 
-function detectEatFleetAc(board, type) {
-  const num = parseInt(String(board || '').replace(/\D/g, ''), 10);
-  if (!Number.isFinite(num)) return false;
-  const isTrolley = String(type || '').toLowerCase().includes('trol');
-  if (isTrolley) {
-    // Сучасні тролейбуси КП «ЕАТ» з кондиціонерами салону (Богдан Т70117, дуобуси PTS)
-    return (num >= 101 && num <= 129) || (num >= 201 && num <= 229);
+function detectVehicleAc(dev) {
+  if (!dev || typeof dev !== 'object') return false;
+  // Тільки достовірні прапорці кондиціонеру з API DozoR (без вгадування за діапазонами бортових номерів)
+  const boolKeys = ['ac', 'cnd', 'cond', 'clm', 'air', 'airCond', 'airConditioner', 'climate', 'hasAc', 'hasAC'];
+  for (const k of boolKeys) {
+    if (!(k in dev) || dev[k] == null) continue;
+    const val = dev[k];
+    if (val === true || val === 1 || val === '1' || val === 'true' || val === 'yes') return true;
+    if (val === false || val === 0 || val === '0' || val === 'false' || val === 'no') return false;
   }
-  // Комунальні 12-м автобуси КП «ЕАТ» із заводськими кондиціонерами салону (Guleryuz Cobra GD 272 LF, Богдан А70132 тощо)
-  return (
-    (num >= 2730 && num <= 2799) ||
-    (num >= 2840 && num <= 2899) ||
-    (num >= 4600 && num <= 4629) ||
-    (num >= 3550 && num <= 3569)
-  );
-}
-
-function detectVehicleAc(dev, board = '', type = '') {
-  if (dev && typeof dev === 'object') {
-    const boolKeys = ['ac', 'c', 'cnd', 'cond', 'clm', 'air', 'airCond', 'airConditioner', 'climate', 'hasAc', 'hasAC'];
-    for (const k of boolKeys) {
-      if (!(k in dev) || dev[k] == null) continue;
-      const val = dev[k];
-      if (val === true || val === 1 || val === '1' || val === 'true' || val === 'yes') return true;
-      if (val === false || val === 0 || val === '0' || val === 'false' || val === 'no') return false;
-    }
-    const extraFields = [dev.inf, dev.opt, dev.opts, dev.eq, dev.fl, dev.f, dev.tags, dev.attrs, dev.info, dev.meta, dev.props];
-    for (const field of extraFields) {
-      if (!field) continue;
-      const str = typeof field === 'object' ? JSON.stringify(field) : String(field);
-      if (/(?:^|[\s,;|{"'])(ac|cnd|cond|climate|кондиц|клімат)(?:$|[\s,;|}"':]|\w*)/i.test(str) || str.includes('❄')) {
-        return true;
-      }
+  const extraFields = [dev.inf, dev.opt, dev.opts, dev.eq, dev.fl, dev.tags, dev.attrs, dev.info, dev.meta, dev.props];
+  for (const field of extraFields) {
+    if (!field) continue;
+    const str = typeof field === 'object' ? JSON.stringify(field) : String(field);
+    if (/(?:^|[\s,;|{"'])(ac|cnd|cond|climate|кондиц|клімат)(?:$|[\s,;|}"':]|\w*)/i.test(str) || str.includes('❄')) {
+      return true;
     }
   }
-  return detectEatFleetAc(board, type);
+  return false;
 }
 
 const vehicleSignalTracker = new Map();
