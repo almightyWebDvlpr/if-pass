@@ -1433,7 +1433,17 @@ async function buildMergedRoutesList(catalog) {
   const merged = new Map();
   for (const r of catalog.routes.values()) {
     const nRef = normalizeRefKey(r.ref), key = `${r.type}:${nRef}`, rule = getSpecialRouteRule(nRef);
-    merged.set(key, { id: String(r.id), ref: nRef, type: r.type, title: decodeHtmlEntities(r.title), stopsCount: r.stops.length, schedPath: r.schedPath || '', badgeNote: rule?.noWeekend && rule?.noWork ? 'Тимчасово не курсує' : (rule?.noWeekend ? 'Тільки будні' : '') });
+    const stopSet = new Set();
+    const stopNames = [];
+    for (const s of (r.stops || [])) {
+      const nm = String(s.name || '').trim();
+      const nk = s.norm || normText(nm);
+      if (nm && nk && !stopSet.has(nk)) {
+        stopSet.add(nk);
+        stopNames.push(nm);
+      }
+    }
+    merged.set(key, { id: String(r.id), ref: nRef, type: r.type, title: decodeHtmlEntities(r.title), stopsCount: r.stops.length, stopNames, schedPath: r.schedPath || '', badgeNote: rule?.noWeekend && rule?.noWork ? 'Тимчасово не курсує' : (rule?.noWeekend ? 'Тільки будні' : '') });
   }
   try {
     const rIdx = await getRozkladRouteIndex();
@@ -1444,7 +1454,7 @@ async function buildMergedRoutesList(catalog) {
         const hasBaseEat = ex.type === 'trolleybus' || merged.has(`bus:${baseNum}`) || ['23', '27', '29', '40', '40К', '41', '41(В)', '43', '45', '46', '47', '49', '50', '51', '52', '53', '54', '55', '55*', '56', '57', '58', '59', '60', '61'].includes(nRef);
         if (hasBaseEat) {
           const rule = getSpecialRouteRule(nRef);
-          merged.set(key, { id: `roz:${ex.type}:${nRef}`, ref: nRef, type: ex.type, title: decodeHtmlEntities(ex.title || (nRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : nRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище' : `Маршрут №${nRef}`)), stopsCount: 0, schedPath: ex.path, badgeNote: rule?.noWork && !rule?.noWeekend ? 'Тільки вихідні' : (rule?.noWork && rule?.noWeekend ? 'Не працює' : '') });
+          merged.set(key, { id: `roz:${ex.type}:${nRef}`, ref: nRef, type: ex.type, title: decodeHtmlEntities(ex.title || (nRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : nRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище' : `Маршрут №${nRef}`)), stopsCount: 0, stopNames: (merged.get(`${ex.type}:${baseNum}`)?.stopNames || []), schedPath: ex.path, badgeNote: rule?.noWork && !rule?.noWeekend ? 'Тільки вихідні' : (rule?.noWork && rule?.noWeekend ? 'Не працює' : '') });
         }
       } else {
         const existing = merged.get(key);
