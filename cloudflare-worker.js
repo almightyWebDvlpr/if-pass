@@ -1773,7 +1773,7 @@ function resolveArrivalDirection(rt, stopId, dev = null) {
 function detectVehicleAc(dev) {
   if (!dev || typeof dev !== 'object') return false;
   // Тільки достовірні прапорці кондиціонеру з API DozoR (без вгадування за діапазонами бортових номерів)
-  const boolKeys = ['ac', 'cnd', 'cond', 'clm', 'air', 'airCond', 'airConditioner', 'climate', 'hasAc', 'hasAC'];
+  const boolKeys = ['snf', 'ac', 'cnd', 'cond', 'clm', 'air', 'airCond', 'airConditioner', 'climate', 'hasAc', 'hasAC'];
   for (const k of boolKeys) {
     if (!(k in dev) || dev[k] == null) continue;
     const val = dev[k];
