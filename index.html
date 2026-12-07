@@ -916,6 +916,85 @@
       font-size: 9.5px;
       font-weight: 700;
     }
+    .bus-marker.stale {
+      opacity: 0.56;
+      border-style: dashed !important;
+    }
+    .bus-marker .bm-stale {
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.18);
+      color: #d97706;
+      font-family: 'Inter', sans-serif;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    :root[data-theme="dark"] .bus-marker .bm-stale {
+      color: #fbbf24;
+    }
+
+    /* Інтерактивні кружечки всіх зупинок міста при зумі 15+ */
+    .city-stop-pin {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+      user-select: none;
+    }
+    .city-stop-pin .csp-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2.4px solid var(--bus);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      flex-shrink: 0;
+    }
+    .city-stop-pin.trolley .csp-dot {
+      border-color: var(--trolley);
+    }
+    .city-stop-pin:hover .csp-dot,
+    .city-stop-pin:active .csp-dot {
+      transform: scale(1.28);
+      box-shadow: 0 0 0 4px var(--emerald-soft);
+    }
+    .city-stop-pin .csp-lbl {
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      background: var(--glass-hud);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+      font-size: 9.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      max-width: 138px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Стрілки-шеврони напрямку руху прямо вздовж лінії маршруту */
+    .route-dir-chevron {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--rc, #ea580c);
+      color: #ffffff;
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    :root[data-theme="dark"] .route-dir-chevron {
+      border-color: rgba(12, 14, 18, 0.92);
+    }
 
     /* Повноцінний свайп панелі (translateY) */
     .radar-sheet {
@@ -1187,6 +1266,25 @@
     const QR_MAP_KEY = 'if_qr_code_map_v1';
     const MANUAL_STOP_KEY = 'if_manual_stop_v1';
     const LAST_COORDS_KEY = 'if_last_coords_v1';
+    const ALL_STOPS_CACHE_KEY = 'if_all_stops_cache_v28';
+
+    // 7. Захист від «гонки запитів» (AbortController по доменах запитів)
+    const activeFetchControllers = new Map();
+    function beginAbortableFetch(slot) {
+      const prev = activeFetchControllers.get(slot);
+      if (prev) {
+        try { prev.abort(); } catch {}
+      }
+      const ctrl = new AbortController();
+      activeFetchControllers.set(slot, ctrl);
+      return ctrl;
+    }
+    function isCurrentFetchController(slot, ctrl) {
+      return activeFetchControllers.get(slot) === ctrl && !ctrl.signal.aborted;
+    }
+    function isAbortError(err) {
+      return !!(err && (err.name === 'AbortError' || err.code === 20));
+    }
     const MIN_LEN = 3;
     const MAX_LEN = 4;
 
@@ -1230,13 +1328,187 @@
     let liveMap = null;
     let mapTileLayer = null;
     let vehicleMarkers = new Map();
+    let vehicleMotionMap = new Map();
+    let vehicleAnimFrameId = null;
+    let clientSignalTracker = new Map();
+    let cityStopsLayer = null;
+    let allCityStops = [];
+    let allCityStopsLoaded = false;
     let userMarker = null;
     let stopMarker = null;
     let routePolyline = null;
     let boardPolylines = [];
     let livePollTimer = null;
+    let pollTickCount = 0;
+    let lastLivePollAt = 0;
     let allCityVehicles = [];
     let prevVehiclePositions = new Map();
+
+    // Проєкція точки вперед на distMeters за курсом bearingDeg (для м'якого dead-reckoning руху)
+    function projectPointByMeters(lat, lon, bearingDeg, distMeters) {
+      const R = 6371000;
+      const brng = (bearingDeg * Math.PI) / 180;
+      const lat1 = (lat * Math.PI) / 180;
+      const lon1 = (lon * Math.PI) / 180;
+      const dDivR = distMeters / R;
+      const lat2 = Math.asin(Math.sin(lat1) * Math.cos(dDivR) + Math.cos(lat1) * Math.sin(dDivR) * Math.cos(brng));
+      const lon2 = lon1 + Math.atan2(Math.sin(brng) * Math.sin(dDivR) * Math.cos(lat1), Math.cos(dDivR) - Math.sin(lat1) * Math.sin(lat2));
+      return [(lat2 * 180) / Math.PI, (lon2 * 180) / Math.PI];
+    }
+
+    // 5. Оцінка свіжості сигналу борту (комбінує серверний staleMin із клієнтським контролем зависання координат > 2 хв поза кінцевою)
+    function getVehicleStaleMinutes(v) {
+      if (!v) return 0;
+      let serverStale = typeof v.staleMin === 'number' && v.staleMin >= 2 ? v.staleMin : 0;
+      const key = String(v.board || '');
+      if (!key || typeof v.lat !== 'number' || typeof v.lon !== 'number') return serverStale;
+
+      const now = Date.now();
+      const spd = typeof v.spd === 'number' ? v.spd : 0;
+      const atTerm = !!v.atTerminus;
+      const rec = clientSignalTracker.get(key);
+      if (!rec) {
+        clientSignalTracker.set(key, { lat: v.lat, lon: v.lon, lastMovedAt: now, atTerminus: atTerm });
+        return serverStale;
+      }
+      const moved = distMetersSimple(rec.lat, rec.lon, v.lat, v.lon);
+      if (moved > 6 || spd >= 3) {
+        rec.lat = v.lat;
+        rec.lon = v.lon;
+        rec.lastMovedAt = now;
+        rec.atTerminus = atTerm;
+        return serverStale;
+      }
+      rec.atTerminus = atTerm;
+      if (atTerm) return serverStale;
+      const clientStaleSec = Math.floor((now - rec.lastMovedAt) / 1000);
+      const clientStaleMin = clientStaleSec >= 120 ? Math.floor(clientStaleSec / 60) : 0;
+      return Math.max(serverStale, clientStaleMin);
+    }
+
+    // 1. Плавна 60-FPS інтерполяція руху машин між 12-секундними пакетами
+    function ensureVehicleAnimationLoop() {
+      if (vehicleAnimFrameId != null || document.hidden) return;
+      vehicleAnimFrameId = requestAnimationFrame(stepVehicleInterpolation);
+    }
+
+    function stopVehicleAnimationLoop() {
+      if (vehicleAnimFrameId != null) {
+        cancelAnimationFrame(vehicleAnimFrameId);
+        vehicleAnimFrameId = null;
+      }
+    }
+
+    function stepVehicleInterpolation(nowPerf) {
+      vehicleAnimFrameId = null;
+      if (document.hidden || !liveMap) return;
+      let hasActiveMotion = false;
+
+      for (const [key, st] of vehicleMotionMap.entries()) {
+        const mk = vehicleMarkers.get(key);
+        if (!mk) {
+          vehicleMotionMap.delete(key);
+          continue;
+        }
+        const elapsed = Math.max(0, nowPerf - st.startPerf);
+        if (elapsed <= st.durMs && st.glideDist >= 2.5) {
+          // Плавне ковзання від поточної точки до нової GPS-точки по вулиці
+          const t = Math.min(1, elapsed / st.durMs);
+          // Легке згладжування на старті й фініші, але майже рівномірна швидкість руху
+          const smoothT = t * t * (3 - 2 * t) * 0.22 + t * 0.78;
+          st.curLat = st.fromLat + (st.toLat - st.fromLat) * smoothT;
+          st.curLon = st.fromLon + (st.toLon - st.fromLon) * smoothT;
+          mk.setLatLng([st.curLat, st.curLon]);
+          if (t < 1) hasActiveMotion = true;
+        } else if (st.spd >= 7 && !st.isStale && elapsed < st.durMs + 4200) {
+          // М'який dead-reckoning за поточною швидкістю та азимутом (обмежено до 22 м, щоб не з'їжджати з дороги)
+          const extraSec = Math.max(0, (elapsed - (st.glideDist >= 2.5 ? st.durMs : 0)) / 1000);
+          const projMeters = Math.min(22, (st.spd / 3.6) * 0.42 * extraSec);
+          if (projMeters >= 0.6) {
+            const [pLat, pLon] = projectPointByMeters(st.toLat, st.toLon, st.bearing, projMeters);
+            st.curLat = pLat;
+            st.curLon = pLon;
+            mk.setLatLng([pLat, pLon]);
+            hasActiveMotion = true;
+          }
+        } else {
+          st.curLat = st.toLat;
+          st.curLon = st.toLon;
+        }
+      }
+
+      if (hasActiveMotion) {
+        vehicleAnimFrameId = requestAnimationFrame(stepVehicleInterpolation);
+      }
+    }
+
+    // 2. Точки всіх зупинок міста КП «ЕАТ» при зумі 15+ (відкриття Табло в 1 клік прямо з карти)
+    async function fetchAllCityStops() {
+      if (allCityStopsLoaded) return;
+      try {
+        const cachedRaw = localStorage.getItem(ALL_STOPS_CACHE_KEY);
+        if (cachedRaw) {
+          const parsed = JSON.parse(cachedRaw);
+          if (Array.isArray(parsed?.stops) && parsed.stops.length > 20) {
+            allCityStops = parsed.stops;
+            renderCityStopsOnZoom();
+            if (Date.now() - (parsed.ts || 0) < 6 * 60 * 60 * 1000) {
+              allCityStopsLoaded = true;
+              return;
+            }
+          }
+        }
+      } catch {}
+
+      const workerUrl = getWorkerUrl();
+      if (!workerUrl) return;
+      try {
+        const res = await fetch(`${workerUrl}?action=all_stops`);
+        const data = await res.json();
+        if (res.ok && data.ok && Array.isArray(data.stops) && data.stops.length > 0) {
+          allCityStops = data.stops;
+          allCityStopsLoaded = true;
+          try { localStorage.setItem(ALL_STOPS_CACHE_KEY, JSON.stringify({ ts: Date.now(), stops: data.stops })); } catch {}
+          renderCityStopsOnZoom();
+        }
+      } catch {}
+    }
+
+    function renderCityStopsOnZoom() {
+      if (!liveMap || typeof L === 'undefined') return;
+      if (!cityStopsLayer) cityStopsLayer = L.layerGroup().addTo(liveMap);
+      cityStopsLayer.clearLayers();
+
+      const zoom = liveMap.getZoom();
+      if (zoom < 15 || !allCityStops.length) return;
+
+      const bounds = liveMap.getBounds().pad(0.18);
+      const showLabels = zoom >= 16;
+      const activeStopId = liveState.stop?.id != null ? String(liveState.stop.id) : '';
+      const activeStopName = liveState.stop?.name ? prettifyStopName(liveState.stop.name).toLowerCase() : '';
+
+      for (let i = 0; i < allCityStops.length; i++) {
+        const st = allCityStops[i];
+        if (typeof st.lat !== 'number' || typeof st.lon !== 'number') continue;
+        if (!bounds.contains([st.lat, st.lon])) continue;
+        const cleanName = prettifyStopName(st.name);
+        if (activeMode === 'board' && (String(st.id) === activeStopId || (activeStopName && cleanName.toLowerCase() === activeStopName))) {
+          continue;
+        }
+
+        const hasTrolley = Array.isArray(st.routes) && st.routes.some(r => isTrolleyType(r.type));
+        const lblHtml = showLabels ? `<span class="csp-lbl">${escapeHtml(cleanName)}</span>` : '';
+        const html = `<div class="city-stop-pin${hasTrolley ? ' trolley' : ''}" title="${escapeHtml(cleanName)}"><span class="csp-dot"></span>${lblHtml}</div>`;
+        const icon = L.divIcon({ className: 'bus-marker-wrap', html, iconSize: [0, 0], iconAnchor: [0, 0] });
+        const mk = L.marker([st.lat, st.lon], { icon, zIndexOffset: 300 });
+        mk.on('click', () => {
+          vibrate(10);
+          if (activeMode !== 'board') switchMode('board');
+          selectManualStop(st);
+        });
+        cityStopsLayer.addLayer(mk);
+      }
+    }
 
     function calcGeoBearing(lat1, lon1, lat2, lon2) {
       const toRad = d => (d * Math.PI) / 180;
@@ -1339,6 +1611,41 @@
       return segs;
     }
 
+    // 3. Додає орієнтовані за азимутом шеврони напрямку руху › прямо вздовж лінії маршруту
+    function buildRouteDirectionChevrons(multiSegs, color, spacingMeters = 380) {
+      const chevrons = [];
+      let totalPlaced = 0;
+      const MAX_CHEVRONS = 42;
+
+      for (const seg of multiSegs) {
+        if (!Array.isArray(seg) || seg.length < 2) continue;
+        let carryDist = spacingMeters * 0.52;
+        for (let i = 0; i < seg.length - 1; i++) {
+          if (totalPlaced >= MAX_CHEVRONS) break;
+          const p1 = seg[i], p2 = seg[i + 1];
+          const segLen = distMetersSimple(p1[0], p1[1], p2[0], p2[1]);
+          if (segLen < 3) continue;
+
+          while (carryDist + segLen >= spacingMeters && totalPlaced < MAX_CHEVRONS) {
+            const need = spacingMeters - carryDist;
+            const ratio = Math.max(0, Math.min(1, need / segLen));
+            const cLat = p1[0] + (p2[0] - p1[0]) * ratio;
+            const cLon = p1[1] + (p2[1] - p1[1]) * ratio;
+            const deg = Math.round(calcGeoBearing(p1[0], p1[1], p2[0], p2[1]));
+
+            const html = `<div class="route-dir-chevron" style="--rc:${color};transform:translate(-50%,-50%) rotate(${deg}deg)"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></div>`;
+            const icon = L.divIcon({ className: 'bus-marker-wrap', html, iconSize: [0, 0], iconAnchor: [0, 0] });
+            chevrons.push(L.marker([cLat, cLon], { icon, interactive: false, keyboard: false, zIndexOffset: -50 }));
+
+            totalPlaced++;
+            carryDist = -(segLen - need);
+          }
+          carryDist += segLen;
+        }
+      }
+      return chevrons;
+    }
+
     function createCrispRouteLayer(rawSegsOrPts, color, weightCore = 4.4, onClick = null) {
       const multiSegs = normalizeToMultiSegments(rawSegsOrPts);
       if (!multiSegs.length) return null;
@@ -1362,7 +1669,8 @@
         smoothFactor: 0.85
       });
       if (typeof onClick === 'function') core.on('click', onClick);
-      return L.layerGroup([casing, core]);
+      const chevrons = buildRouteDirectionChevrons(multiSegs, color, 380);
+      return L.layerGroup([casing, core, ...chevrons]);
     }
 
     function renderBoardMapLegend() {
@@ -1492,19 +1800,118 @@
         }
       });
 
-      // Ставимо маркер самої зупинки Табло
+      // Ставимо маркер самої зупинки Табло + 4. Розумний fitBounds під «зупинку + найближчий борт» у видиму верхню частину карти
       const st = liveState.stop;
       if (st && typeof st.lat === 'number' && typeof st.lon === 'number') {
         const shortStop = escapeHtml(prettifyStopName(st.name));
         const pinHtml = `<div class="stop-loc-pin"><span class="sp-dot"></span><span>${shortStop}</span></div>`;
         const icon = L.divIcon({ className: 'bus-marker-wrap', html: pinHtml, iconSize: [0, 0], iconAnchor: [0, 0] });
         stopMarker = L.marker([st.lat, st.lon], { icon, zIndexOffset: 850 }).addTo(liveMap);
+
         if (fitView) {
-          liveMap.setView([st.lat, st.lon], 14, { animate: true });
+          const visibleAllowed = visArrivals.filter(a => !hiddenBoardRouteKeys.has(getRouteKeyNorm(a.type, a.route)));
+          let nearestVehCoords = null;
+          for (const arr of visibleAllowed) {
+            let candLat = typeof arr.lat === 'number' ? arr.lat : null;
+            let candLon = typeof arr.lon === 'number' ? arr.lon : null;
+            if (arr.board) {
+              const liveHit = (allCityVehicles || []).find(v => String(v.board) === String(arr.board))
+                || (liveState.vehicles || []).find(v => String(v.board) === String(arr.board));
+              if (liveHit && typeof liveHit.lat === 'number' && typeof liveHit.lon === 'number') {
+                candLat = liveHit.lat;
+                candLon = liveHit.lon;
+              }
+            }
+            if (candLat != null && candLon != null) {
+              const d = distMetersSimple(st.lat, st.lon, candLat, candLon);
+              if (d <= 9500) {
+                nearestVehCoords = [candLat, candLon, d];
+                break;
+              }
+            }
+          }
+
+          const hudEl = document.querySelector('.hud-top');
+          const sheetEl = document.getElementById('radarSheet');
+          const topPad = Math.max(88, (hudEl ? hudEl.offsetHeight : 68) + 24);
+          let coveredBottom = 0;
+          if (sheetEl) {
+            const snapY = getSnapPx(sheetSnap);
+            coveredBottom = Math.max(60, Math.min(window.innerHeight * 0.64, sheetEl.offsetHeight - snapY));
+          }
+          const bottomPad = Math.round(coveredBottom + 32);
+
+          if (nearestVehCoords && nearestVehCoords[2] >= 65) {
+            const bounds = L.latLngBounds([[st.lat, st.lon], [nearestVehCoords[0], nearestVehCoords[1]]]);
+            liveMap.fitBounds(bounds, {
+              paddingTopLeft: [42, topPad],
+              paddingBottomRight: [42, bottomPad],
+              maxZoom: 16,
+              animate: true
+            });
+          } else {
+            const targetZoom = 15;
+            const pt = liveMap.project([st.lat, st.lon], targetZoom);
+            const offsetPx = Math.round((bottomPad - topPad) * 0.42);
+            const shifted = liveMap.unproject([pt.x, pt.y + offsetPx], targetZoom);
+            liveMap.setView(shifted, targetZoom, { animate: true });
+          }
         }
       }
+      renderCityStopsOnZoom();
       renderRealMapMarkers();
     }
+
+    // 6. Керування фоновим опитуванням через Page Visibility API (пауза у згорнутій вкладці + миттєве оновлення при поверненні)
+    function stopLivePolling() {
+      if (livePollTimer) {
+        clearInterval(livePollTimer);
+        livePollTimer = null;
+      }
+      stopVehicleAnimationLoop();
+    }
+
+    function runLivePollTick() {
+      if (document.hidden) return;
+      pollTickCount++;
+      fetchAllCityVehicles();
+      if (activeMode === 'board' && pollTickCount % 2 === 0 && !liveState.scanning) {
+        if (liveState.manualStopId) loadBoardByStopId(liveState.manualStopId, false);
+        else if (lastCoords) fetchNearbyByCoords(lastCoords.lat, lastCoords.lon, null, null, 'gps', false);
+      }
+    }
+
+    function startLivePolling() {
+      if (document.hidden) return;
+      if (livePollTimer) clearInterval(livePollTimer);
+      livePollTimer = setInterval(runLivePollTick, 12000);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopLivePolling();
+      } else {
+        // При поверненні на екран миттєво підтягуємо свіжі позиції та запускаємо таймер
+        for (const [key, st] of vehicleMotionMap.entries()) {
+          st.fromLat = st.toLat;
+          st.fromLon = st.toLon;
+          st.curLat = st.toLat;
+          st.curLon = st.toLon;
+          st.glideDist = 0;
+          const mk = vehicleMarkers.get(key);
+          if (mk) mk.setLatLng([st.toLat, st.toLon]);
+        }
+        if (Date.now() - lastLivePollAt >= 3500) {
+          fetchAllCityVehicles(true);
+          if (activeMode === 'board' && !liveState.scanning) {
+            if (liveState.manualStopId) loadBoardByStopId(liveState.manualStopId, false);
+            else if (lastCoords) fetchNearbyByCoords(lastCoords.lat, lastCoords.lon, null, null, 'gps', false);
+          }
+        }
+        startLivePolling();
+        ensureVehicleAnimationLoop();
+      }
+    });
 
     function initRealMap() {
       if (liveMap || typeof L === 'undefined') return;
@@ -1515,17 +1922,10 @@
         attributionControl: false
       });
       updateMapTiles(document.documentElement.getAttribute('data-theme') || 'dark');
-      fetchAllCityVehicles();
-      if (livePollTimer) clearInterval(livePollTimer);
-      let pollTickCount = 0;
-      livePollTimer = setInterval(() => {
-        pollTickCount++;
-        fetchAllCityVehicles();
-        if (activeMode === 'board' && pollTickCount % 2 === 0 && !liveState.scanning) {
-          if (liveState.manualStopId) loadBoardByStopId(liveState.manualStopId);
-          else if (lastCoords) fetchNearbyByCoords(lastCoords.lat, lastCoords.lon, null, null, 'gps');
-        }
-      }, 12000);
+      liveMap.on('zoomend moveend', renderCityStopsOnZoom);
+      fetchAllCityStops();
+      fetchAllCityVehicles(true);
+      startLivePolling();
     }
 
     function updateMapTiles(theme) {
@@ -1537,15 +1937,19 @@
       }
     }
 
-    async function fetchAllCityVehicles() {
+    async function fetchAllCityVehicles(snapImmediately = false) {
+      if (document.hidden) return;
       const workerUrl = getWorkerUrl();
       if (!workerUrl || !liveMap) return;
+      const ctrl = beginAbortableFetch('liveVehicles');
       try {
         const qs = new URLSearchParams({ action: 'live' });
         if (lastCoords) { qs.set('lat', lastCoords.lat.toFixed(6)); qs.set('lon', lastCoords.lon.toFixed(6)); }
-        const res = await fetch(`${workerUrl}?${qs.toString()}`);
+        const res = await fetch(`${workerUrl}?${qs.toString()}`, { signal: ctrl.signal });
         const data = await res.json();
+        if (!isCurrentFetchController('liveVehicles', ctrl)) return;
         if (res.ok && data.ok && Array.isArray(data.vehicles)) {
+          lastLivePollAt = Date.now();
           allCityVehicles = data.vehicles;
           if (liveState.selectedVehicle) {
             const fresh = allCityVehicles.find(x => x.board === liveState.selectedVehicle.board);
@@ -1553,15 +1957,19 @@
               if (fresh.dirLabel) liveState.selectedVehicle.dirLabel = fresh.dirLabel;
               if (fresh.title && !liveState.selectedVehicle.title) liveState.selectedVehicle.title = fresh.title;
               if (fresh.dist != null) liveState.selectedVehicle.dist = fresh.dist;
+              liveState.selectedVehicle.staleMin = fresh.staleMin || 0;
+              liveState.selectedVehicle.atTerminus = !!fresh.atTerminus;
               updateUI(false);
             }
           }
-          renderRealMapMarkers();
+          renderRealMapMarkers(snapImmediately);
         }
-      } catch {}
+      } catch (err) {
+        if (isAbortError(err)) return;
+      }
     }
 
-    function renderRealMapMarkers() {
+    function renderRealMapMarkers(snapImmediately = false) {
       if (!liveMap || typeof L === 'undefined') return;
       let sourceList = allCityVehicles.length ? allCityVehicles : liveState.vehicles;
 
@@ -1629,6 +2037,8 @@
               spd: a.spd || 0,
               azi: a.azi ?? null,
               dist: a.dist ?? null,
+              staleMin: a.staleMin || 0,
+              atTerminus: !!a.atTerminus,
               _boardEta: a.eta
             });
           }
@@ -1659,36 +2069,91 @@
         }
         prevVehiclePositions.set(key, { lat: v.lat, lon: v.lon, bearing: deg });
 
-        const etaBadge = (activeMode === 'board' && v._boardEta != null)
-          ? `<span class="bm-eta">${v._boardEta === 0 ? '<1' : v._boardEta} хв</span>`
-          : `<span class="bm-board">${escapeHtml(v.board)}</span>`;
+        const staleMin = getVehicleStaleMinutes(v);
+        const isStale = staleMin >= 2;
+        let rightBadge = `<span class="bm-board">${escapeHtml(v.board)}</span>`;
+        if (isStale) {
+          rightBadge = `<span class="bm-stale">сигнал ${staleMin} хв тому</span>`;
+        } else if (activeMode === 'board' && v._boardEta != null) {
+          rightBadge = `<span class="bm-eta">${v._boardEta === 0 ? '<1' : v._boardEta} хв</span>`;
+        }
+
         const mColor = activeMode === 'board' ? getBoardRouteColor(v.type, v.route) : '';
         const borderAttr = (mColor && !isSel) ? ` style="border-color:${mColor};border-width:1.8px"` : '';
         const arrowColor = mColor ? `;background:${mColor}` : '';
         const html = `
-          <div class="bus-marker${tr ? ' trolley' : ''}${isSel ? ' selected' : ''}"${borderAttr}>
+          <div class="bus-marker${tr ? ' trolley' : ''}${isSel ? ' selected' : ''}${isStale ? ' stale' : ''}"${borderAttr}>
             <span class="bus-dir-arrow" style="transform:rotate(${deg}deg)${arrowColor}">
               <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>
             </span>
             <span>${tr ? 'Тр' : 'А'}${escapeHtml(v.route)}</span>
-            ${etaBadge}
+            ${rightBadge}
           </div>`;
 
         const icon = L.divIcon({ className: 'bus-marker-wrap', html, iconSize: [0, 0], iconAnchor: [0, 0] });
+        const nowPerf = performance.now();
+        const spdNum = typeof v.spd === 'number' ? v.spd : 0;
 
         if (vehicleMarkers.has(key)) {
           const mk = vehicleMarkers.get(key);
-          mk.setLatLng([v.lat, v.lon]);
-          mk.setIcon(icon);
-          mk.setZIndexOffset(isSel ? 1000 : 100);
+          if (mk._lastHtml !== html) {
+            mk.setIcon(icon);
+            mk._lastHtml = html;
+          }
+          mk.setZIndexOffset(isSel ? 1000 : (isStale ? 40 : 100));
+
+          const prevMotion = vehicleMotionMap.get(key);
+          const curLat = prevMotion ? prevMotion.curLat : mk.getLatLng().lat;
+          const curLon = prevMotion ? prevMotion.curLon : mk.getLatLng().lng;
+          const glideDist = distMetersSimple(curLat, curLon, v.lat, v.lon);
+
+          if (snapImmediately || document.hidden || glideDist > 1800 || glideDist < 2.2) {
+            mk.setLatLng([v.lat, v.lon]);
+            vehicleMotionMap.set(key, {
+              fromLat: v.lat, fromLon: v.lon,
+              toLat: v.lat, toLon: v.lon,
+              curLat: v.lat, curLon: v.lon,
+              glideDist: 0,
+              startPerf: nowPerf,
+              durMs: 11200,
+              spd: spdNum,
+              bearing: deg,
+              isStale
+            });
+          } else {
+            // Плавна інтерполяція між поточною екранною точкою та новою GPS-точкою впродовж 11.2 с
+            vehicleMotionMap.set(key, {
+              fromLat: curLat, fromLon: curLon,
+              toLat: v.lat, toLon: v.lon,
+              curLat, curLon,
+              glideDist,
+              startPerf: nowPerf,
+              durMs: 11200,
+              spd: spdNum,
+              bearing: deg,
+              isStale
+            });
+          }
         } else {
-          const mk = L.marker([v.lat, v.lon], { icon, zIndexOffset: isSel ? 1000 : 100 }).addTo(liveMap);
+          const mk = L.marker([v.lat, v.lon], { icon, zIndexOffset: isSel ? 1000 : (isStale ? 40 : 100) }).addTo(liveMap);
+          mk._lastHtml = html;
           mk.on('click', () => {
             selectLiveVehicle(v);
             if (activeMode !== 'pay') switchMode('pay');
             setSheetSnap('half');
           });
           vehicleMarkers.set(key, mk);
+          vehicleMotionMap.set(key, {
+            fromLat: v.lat, fromLon: v.lon,
+            toLat: v.lat, toLon: v.lon,
+            curLat: v.lat, curLon: v.lon,
+            glideDist: 0,
+            startPerf: nowPerf,
+            durMs: 11200,
+            spd: spdNum,
+            bearing: deg,
+            isStale
+          });
         }
       });
 
@@ -1696,8 +2161,12 @@
         if (!activeIds.has(key)) {
           liveMap.removeLayer(mk);
           vehicleMarkers.delete(key);
+          vehicleMotionMap.delete(key);
         }
       }
+
+      renderCityStopsOnZoom();
+      ensureVehicleAnimationLoop();
     }
 
     function updateUserLocationOnMap(lat, lon, pan = true) {
@@ -1943,14 +2412,17 @@
       const workerUrl = getWorkerUrl();
       const list = document.getElementById('routesCatalogList');
       if (!workerUrl) { list.innerHTML = '<div class="board-empty">Налаштуйте URL воркера.</div>'; return; }
+      const ctrl = beginAbortableFetch('routesCatalog');
       list.innerHTML = '<div class="board-empty">Завантаження маршрутів КП «ЕАТ»…</div>';
       try {
-        const res = await fetch(`${workerUrl}?action=routes`);
+        const res = await fetch(`${workerUrl}?action=routes`, { signal: ctrl.signal });
         const data = await res.json();
+        if (!isCurrentFetchController('routesCatalog', ctrl)) return;
         if (!res.ok || !data.ok || !Array.isArray(data.routes)) throw new Error('Error');
         routesCatalog = data.routes;
         renderRoutesCatalog();
-      } catch {
+      } catch (err) {
+        if (isAbortError(err) || !isCurrentFetchController('routesCatalog', ctrl)) return;
         list.innerHTML = '<div class="board-empty">Не вдалося завантажити каталог.</div>';
       }
     }
@@ -2229,6 +2701,7 @@
     async function loadStopScheduleOnRoute(schedPath, isDirectionSwap = false) {
       if (!currentRouteDetail || !schedPath) return;
       vibrate(8);
+      const ctrl = beginAbortableFetch('routeSchedule');
       const wrap = document.getElementById('rdTimetableWrap');
       const stopsWrap = document.getElementById('rdStopsWrap');
       const dirCard = document.getElementById('rdDirCard');
@@ -2238,14 +2711,17 @@
       if (isDirectionSwap) { dirCard.style.opacity = '0.75'; dirBtn.classList.add('loading'); }
       try {
         const qs = new URLSearchParams({ action: 'schedule', type: currentRouteDetail.type, ref: currentRouteDetail.ref, path: schedPath });
-        const res = await fetch(`${getWorkerUrl()}?${qs.toString()}`);
+        const res = await fetch(`${getWorkerUrl()}?${qs.toString()}`, { signal: ctrl.signal });
         const data = await res.json();
+        if (!isCurrentFetchController('routeSchedule', ctrl)) return;
         if (res.ok && data.ok && data.schedule) {
           currentRouteDetail.schedule = data.schedule;
           renderScheduleBlock();
           renderRouteStopsList();
         }
-      } catch {}
+      } catch (err) {
+        if (isAbortError(err) || !isCurrentFetchController('routeSchedule', ctrl)) return;
+      }
       wrap.style.opacity = '1';
       stopsWrap.style.opacity = '1';
       dirCard.style.opacity = '1';
@@ -2277,11 +2753,14 @@
       document.getElementById('rdStopsList').innerHTML = '';
       routeDetailSubtab = 'schedule';
 
+      beginAbortableFetch('routeSchedule'); // скасовуємо попередній підзапит зупинки, якщо був
+      const ctrl = beginAbortableFetch('routeDetail');
       try {
         const qs = new URLSearchParams({ action: 'route', routeId: String(routeSummary.id) });
         if (routeSummary.schedPath) qs.set('schedPath', routeSummary.schedPath);
-        const res = await fetch(`${getWorkerUrl()}?${qs.toString()}`);
+        const res = await fetch(`${getWorkerUrl()}?${qs.toString()}`, { signal: ctrl.signal });
         const data = await res.json();
+        if (!isCurrentFetchController('routeDetail', ctrl)) return;
         if (!res.ok || !data.ok || !data.route) throw new Error('Error');
         const rt = data.route;
         currentRouteDetail = rt;
@@ -2298,7 +2777,9 @@
             const b = document.createElement('button');
             b.type = 'button';
             b.className = `vehicle-chip ${tr ? 'trolley' : 'bus'}`;
-            b.innerHTML = `<span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span><span class="v-board">${escapeHtml(v.board)}</span><span class="v-dist">${v.spd > 0 ? v.spd + ' км/год' : 'стоїть'}</span>`;
+            const vStale = getVehicleStaleMinutes(v);
+            const vStatusTxt = vStale >= 2 ? `сигнал ${vStale} хв тому` : (v.spd > 0 ? v.spd + ' км/год' : 'стоїть');
+            b.innerHTML = `<span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span><span class="v-board">${escapeHtml(v.board)}</span><span class="v-dist">${vStatusTxt}</span>`;
             b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dirLabel: v.dirLabel || '', dist: null }); switchMode('pay'); };
             boardsList.appendChild(b);
           });
@@ -2310,13 +2791,14 @@
         renderScheduleBlock();
         renderRouteStopsList();
         drawRouteOnMap(rt.stops, tr, rt.pathPts);
-        renderRealMapMarkers();
-      } catch {
+        renderRealMapMarkers(true);
+      } catch (err) {
+        if (isAbortError(err) || !isCurrentFetchController('routeDetail', ctrl)) return;
         document.getElementById('rdTimetableWrap').innerHTML = '<div class="board-empty">Помилка завантаження маршруту.</div>';
       }
     }
 
-    function closeRouteDetail() { currentRouteDetail = null; clearRouteFromMap(); renderRealMapMarkers(); document.getElementById('scheduleDetailWrap').style.display = 'none'; document.getElementById('scheduleListWrap').style.display = 'flex'; }
+    function closeRouteDetail() { beginAbortableFetch('routeDetail'); beginAbortableFetch('routeSchedule'); currentRouteDetail = null; clearRouteFromMap(); renderRealMapMarkers(); document.getElementById('scheduleDetailWrap').style.display = 'none'; document.getElementById('scheduleListWrap').style.display = 'flex'; }
 
     function normalizeBoard(raw) {
       if (!raw) return '';
@@ -2370,12 +2852,14 @@
       const workerUrl = getWorkerUrl();
       if (!workerUrl) return;
       const box = document.getElementById('stopResults');
+      const ctrl = beginAbortableFetch('stopSuggestions');
       try {
         const qs = new URLSearchParams({ action: 'stops' });
         if (query) qs.set('q', query);
         if (lastCoords) { qs.set('lat', lastCoords.lat.toFixed(6)); qs.set('lon', lastCoords.lon.toFixed(6)); }
-        const res = await fetch(`${workerUrl}?${qs.toString()}`);
+        const res = await fetch(`${workerUrl}?${qs.toString()}`, { signal: ctrl.signal });
         const data = await res.json();
+        if (!isCurrentFetchController('stopSuggestions', ctrl)) return;
         if (!res.ok || !data.ok || !Array.isArray(data.stops)) return;
         if (!data.stops.length) { box.innerHTML = '<div style="padding:10px;text-align:center;font-size:12px;color:var(--text-muted);">Зупинок не знайдено</div>'; box.classList.add('open'); return; }
         box.innerHTML = '';
@@ -2402,24 +2886,32 @@
       loadBoardByStopId(st.id);
     }
 
-    async function loadBoardByStopId(stopId) {
-      if (String(liveState.stop?.id || '') !== String(stopId)) hiddenBoardRouteKeys.clear();
+    async function loadBoardByStopId(stopId, shouldFitView = true) {
+      const isNewStop = String(liveState.stop?.id || '') !== String(stopId);
+      if (isNewStop) hiddenBoardRouteKeys.clear();
       const workerUrl = getWorkerUrl();
       if (!workerUrl) { openWorkerModal(); return; }
-      document.getElementById('boardUpdated').textContent = 'Завантаження табло…';
+      const ctrl = beginAbortableFetch('stopBoard');
+      if (liveState.scanning) {
+        liveState.scanning = false;
+        document.getElementById('passScreen').classList.remove('scanning');
+      }
+      if (shouldFitView || isNewStop) document.getElementById('boardUpdated').textContent = 'Завантаження табло…';
       try {
         const qs = new URLSearchParams({ stopId: String(stopId), r: '650' });
         if (lastCoords) { qs.set('lat', lastCoords.lat.toFixed(6)); qs.set('lon', lastCoords.lon.toFixed(6)); }
-        const resp = await fetch(`${workerUrl}?${qs.toString()}`);
+        const resp = await fetch(`${workerUrl}?${qs.toString()}`, { signal: ctrl.signal });
         const data = await resp.json();
+        if (!isCurrentFetchController('stopBoard', ctrl)) return;
         if (!resp.ok || !data.ok) throw new Error('Error');
         liveState.updatedAt = Date.now();
         liveState.stop = data.stop || null;
         liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
         liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
         liveState.boardRoutes = Array.isArray(data.boardRoutes) ? data.boardRoutes : [];
-        renderStopBoard(); renderLiveVehicles(); if (activeMode === 'board') syncBoardMapLayers(true);
-      } catch {
+        renderStopBoard(); renderLiveVehicles(); if (activeMode === 'board') syncBoardMapLayers(shouldFitView || isNewStop);
+      } catch (err) {
+        if (isAbortError(err) || !isCurrentFetchController('stopBoard', ctrl)) return;
         document.getElementById('arrivalsList').innerHTML = '<div class="board-empty">Не вдалося завантажити дані зупинки.</div>';
       }
     }
@@ -2521,15 +3013,15 @@
       });
     }
 
-    async function fetchNearbyByCoords(lat, lon, heading, speed, sourceLabel) {
+    async function fetchNearbyByCoords(lat, lon, heading, speed, sourceLabel, shouldFitView = true) {
       const workerUrl = getWorkerUrl();
       const gpsBtn = document.getElementById('gpsBtn'), gpsBtnText = document.getElementById('gpsBtnText'), passScreen = document.getElementById('passScreen'), metaText = document.getElementById('metaText');
 
       lastCoords = { lat, lon };
       if (sourceLabel === 'gps' || sourceLabel === 'net') {
         saveCoords(lat, lon);
-        updateUserLocationOnMap(lat, lon, true);
-      } else if (liveMap) {
+        updateUserLocationOnMap(lat, lon, shouldFitView && activeMode !== 'board');
+      } else if (liveMap && shouldFitView && activeMode !== 'board') {
         liveMap.setView([lat, lon], 14, { animate: true });
       }
 
@@ -2537,13 +3029,16 @@
       if (Number.isFinite(heading)) qs.set('hdg', Math.round(heading));
       if (Number.isFinite(speed)) qs.set('spd', speed.toFixed(1));
 
+      const ctrl = beginAbortableFetch('stopBoard');
       try {
-        const resp = await fetch(`${workerUrl}?${qs.toString()}`);
+        const resp = await fetch(`${workerUrl}?${qs.toString()}`, { signal: ctrl.signal });
         const data = await resp.json();
+        if (!isCurrentFetchController('stopBoard', ctrl)) return;
         if (!resp.ok || !data.ok) throw new Error('DozoR error');
+        const prevStopId = liveState.stop?.id;
         liveState.scanning = false; liveState.updatedAt = Date.now(); passScreen.classList.remove('scanning');
         liveState.stop = data.stop || null; liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : []; liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : []; liveState.boardRoutes = Array.isArray(data.boardRoutes) ? data.boardRoutes : [];
-        renderStopBoard(); if (activeMode === 'board') syncBoardMapLayers(true);
+        renderStopBoard(); if (activeMode === 'board') syncBoardMapLayers(shouldFitView || liveState.stop?.id !== prevStopId);
         if (liveState.vehicles.length > 0) {
           gpsBtn.className = sourceLabel === 'fallback' ? 'glass-pill gps-pill-btn' : 'glass-pill gps-pill-btn locked';
           gpsBtnText.textContent = sourceLabel === 'fallback' ? 'Карта' : `${liveState.vehicles[0].dist} м`;
@@ -2559,7 +3054,8 @@
             ? 'GPS недоступний · Оберіть зупинку вручну або борт на карті'
             : 'Поруч машин не знайдено · Введіть номер вручну';
         }
-      } catch {
+      } catch (err) {
+        if (isAbortError(err) || !isCurrentFetchController('stopBoard', ctrl)) return;
         liveState.scanning = false; passScreen.classList.remove('scanning');
         gpsBtn.className = 'glass-pill gps-pill-btn'; gpsBtnText.textContent = 'GPS';
         metaText.textContent = 'Не вдалося з’єднатися з DozoR Worker';
@@ -2680,9 +3176,11 @@
         const rColor = getBoardRouteColor(item.type, item.route);
         const badgeStyle = `style="background:${rColor}1f;color:${rColor};border:1.5px solid ${rColor}59"`;
         const distStr = item.dist != null ? (item.dist < 1000 ? `${item.dist} м` : `${(item.dist / 1000).toFixed(1)} км`) : '';
+        const itemStaleMin = getVehicleStaleMinutes(item);
+        const staleTag = itemStaleMin >= 2 ? ` · сигнал ${itemStaleMin} хв тому` : '';
         const srcTag = isMuted
           ? ' · приховано на карті'
-          : (item.etaSource === 'gps' ? ' · GPS' : (item.etaSource === 'terminus' ? ' · на кінцевій' : ''));
+          : ((item.etaSource === 'gps' ? ' · GPS' : (item.etaSource === 'terminus' ? ' · на кінцевій' : '')) + staleTag);
         const boardPart = item.board ? `Борт ${escapeHtml(item.board)}` : (trolley ? 'Тролейбус' : 'Автобус');
         const boardMeta = `${boardPart}${distStr ? ` · ${distStr}` : ''}${srcTag}`;
         const dirText = prettifyStopName(item.dirLabel || item.title || `Маршрут №${item.route}`);
@@ -2795,7 +3293,9 @@
       if (digits.length < MIN_LEN) { const rem = MIN_LEN - digits.length; metaText.textContent = rem === 1 ? 'Ще щонайменше 1 цифра' : `Ще щонайменше ${rem} цифри`; setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Продовжуйте набір'); return; }
       if (!normalized) { metaText.textContent = 'Введіть дійсний номер борту'; setButtonsDisabled(payBtn, ticketBtn, ticketBtnLabel, 'Недійсний номер'); return; }
 
-      metaText.textContent = v ? `${isTrolley ? 'Тролейбус' : 'Автобус'} №${v.route}${vDirText ? ' · ' + vDirText : ''}${liveState.stop ? ' · ' + liveState.stop.name : ' · готово до оплати'}` : `Борт № ${normalized} · готово до оплати`;
+      const selStale = v ? getVehicleStaleMinutes(v) : 0;
+        const selStalePart = selStale >= 2 ? ` · сигнал ${selStale} хв тому` : '';
+        metaText.textContent = v ? `${isTrolley ? 'Тролейбус' : 'Автобус'} №${v.route}${vDirText ? ' · ' + vDirText : ''}${selStalePart || (liveState.stop ? ' · ' + liveState.stop.name : ' · готово до оплати')}` : `Борт № ${normalized} · готово до оплати`;
       const routeBadge = v ? `<span class="b-route ${isTrolley ? 'trolley' : ''}">${typeIcon(v.type)}${escapeHtml(v.route)}</span>` : '';
       payBtn.classList.remove('disabled'); payBtn.setAttribute('aria-disabled', 'false'); payBtn.href = buildPayUrl(normalized);
       payBtn.innerHTML = `<span class="cta-label">Оплатити проїзд</span><span class="cta-badge">${routeBadge}<span>${normalized}</span>${ARROW_SVG}</span>`;

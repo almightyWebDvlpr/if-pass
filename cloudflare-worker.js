@@ -1742,6 +1742,80 @@ function resolveArrivalDirection(rt, stopId, dev = null) {
   return cleanTerminusLabel(rt.title || '');
 }
 
+const vehicleSignalTracker = new Map();
+
+function checkIsAtRouteTerminus(rt, vLat, vLon) {
+  const stops = Array.isArray(rt?.stops) ? rt.stops : [];
+  if (stops.length < 2 || typeof vLat !== 'number' || typeof vLon !== 'number') return false;
+  const geo = getRouteGeometry(rt);
+  const candidateIdxs = [0, stops.length - 1, geo.turnIdx, Math.max(0, geo.turnIdx - 1), Math.min(stops.length - 1, geo.turnIdx + 1)];
+  for (const idx of candidateIdxs) {
+    const st = stops[idx];
+    if (st && haversineMeters(vLat, vLon, st.lat, st.lon) <= 220) return true;
+  }
+  return false;
+}
+
+function extractDozorPacketAgeSec(dev, nowMs) {
+  const rawTs = dev?.tm ?? dev?.ts ?? dev?.dt ?? dev?.upd ?? dev?.loc?.tm ?? dev?.loc?.ts ?? null;
+  if (rawTs == null) return null;
+  let tsMs = null;
+  if (typeof rawTs === 'number' && Number.isFinite(rawTs)) {
+    tsMs = rawTs > 1e12 ? rawTs : (rawTs > 1e9 ? rawTs * 1000 : null);
+  } else if (typeof rawTs === 'string' && rawTs.trim()) {
+    const num = Number(rawTs);
+    if (Number.isFinite(num) && num > 1e9) tsMs = num > 1e12 ? num : num * 1000;
+    else {
+      const parsed = Date.parse(rawTs);
+      if (Number.isFinite(parsed)) tsMs = parsed;
+    }
+  }
+  if (!tsMs) return null;
+  const diffSec = Math.floor((nowMs - tsMs) / 1000);
+  if (diffSec < -30 || diffSec > 14400) return null;
+  return Math.max(0, diffSec);
+}
+
+function evaluateVehicleFreshness(rt, dev, vLat, vLon, board) {
+  const now = Date.now();
+  const atTerminus = checkIsAtRouteTerminus(rt, vLat, vLon);
+  const spd = typeof dev?.spd === 'number' ? dev.spd : 0;
+  const pktAgeSec = extractDozorPacketAgeSec(dev, now);
+
+  let immobileSec = 0;
+  if (board && typeof vLat === 'number' && typeof vLon === 'number') {
+    const prev = vehicleSignalTracker.get(board);
+    if (!prev) {
+      vehicleSignalTracker.set(board, { lat: vLat, lon: vLon, lastMovedAt: now });
+    } else {
+      const moved = haversineMeters(prev.lat, prev.lon, vLat, vLon);
+      if (moved > 6 || spd >= 3) {
+        prev.lat = vLat;
+        prev.lon = vLon;
+        prev.lastMovedAt = now;
+      } else {
+        immobileSec = Math.max(0, Math.floor((now - prev.lastMovedAt) / 1000));
+      }
+    }
+  }
+
+  // Періодичне очищення старих записів у пам'яті ізолята
+  if (vehicleSignalTracker.size > 450) {
+    for (const [k, val] of vehicleSignalTracker.entries()) {
+      if (now - val.lastMovedAt > 45 * 60 * 1000) vehicleSignalTracker.delete(k);
+    }
+  }
+
+  let signalAgeSec = 0;
+  if (pktAgeSec != null && pktAgeSec >= 120) {
+    signalAgeSec = pktAgeSec;
+  } else if (!atTerminus && immobileSec >= 120) {
+    signalAgeSec = immobileSec;
+  }
+  const staleMin = signalAgeSec >= 120 ? Math.floor(signalAgeSec / 60) : 0;
+  return { atTerminus, signalAgeSec, staleMin };
+}
+
 export default {
   async fetch(request) {
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS_HEADERS });
@@ -1796,7 +1870,8 @@ export default {
                   if (typeof vLat !== 'number' || typeof vLon !== 'number') continue;
                   const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
                   if (!board) continue;
-                  const liveDev = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist: null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null };
+                  const freshMeta = evaluateVehicleFreshness(rt, dev, vLat, vLon, board);
+                  const liveDev = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist: null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: freshMeta.atTerminus, signalAgeSec: freshMeta.signalAgeSec, staleMin: freshMeta.staleMin };
                   liveDev.dirLabel = resolveArrivalDirection(rt, null, liveDev);
                   fresh.push(liveDev);
                 }
@@ -1836,7 +1911,7 @@ export default {
             getRouteScheduleFromRozklad(vType, vRef, schedPath, catalog.groupedStops)
           ]);
           const activeVehicles = [];
-          for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null }; av.dirLabel = baseDozorRoute ? resolveArrivalDirection(baseDozorRoute, null, av) : ''; activeVehicles.push(av); } }
+          for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const fm = baseDozorRoute ? evaluateVehicleFreshness(baseDozorRoute, dev, vLat, vLon, board) : { atTerminus: false, signalAgeSec: 0, staleMin: 0 }; const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin }; av.dirLabel = baseDozorRoute ? resolveArrivalDirection(baseDozorRoute, null, av) : ''; activeVehicles.push(av); } }
           let title = vRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : vRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище (вихідні дні)' : `Маршрут №${vRef}`;
           try { const idx = await getRozkladRouteIndex(); const hit = idx.byTypeAndRef.get(`${vType}:${vRef}`) || idx.byRefOnly.get(vRef); if (hit?.title) title = decodeHtmlEntities(hit.title); } catch {}
           const rozPathPts = baseDozorRoute ? await getStreetAccurateSegments(baseDozorRoute) : [];
@@ -1851,11 +1926,25 @@ export default {
           getRouteScheduleFromRozklad(rt.type, rt.ref, schedPath, catalog.groupedStops)
         ]);
         const activeVehicles = [];
-        for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null }; av.dirLabel = resolveArrivalDirection(rt, null, av); activeVehicles.push(av); } }
+        for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const fm = evaluateVehicleFreshness(rt, dev, vLat, vLon, board); const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin }; av.dirLabel = resolveArrivalDirection(rt, null, av); activeVehicles.push(av); } }
         const seenStopNames = new Set(), uniqueStops = [];
         for (const s of rt.stops) { const k = normText(s.name); if (!s.name || seenStopNames.has(k)) continue; seenStopNames.add(k); uniqueStops.push({ id: s.id, name: s.name, lat: s.lat, lon: s.lon }); }
         const pathPts = await getStreetAccurateSegments(rt);
         return new Response(JSON.stringify({ ok: true, route: { id: rt.id, ref: rt.ref, type: rt.type, title: rt.title, stops: uniqueStops, pathPts, vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
+      }
+
+      if (action === 'all_stops') {
+        const allOut = catalog.groupedStops.map(st => ({
+          id: st.id,
+          name: st.name,
+          lat: Number(st.lat.toFixed(5)),
+          lon: Number(st.lon.toFixed(5)),
+          routes: st.routes
+            .slice()
+            .sort((a, b) => (a.type === b.type ? (parseInt(a.ref, 10) || 0) - (parseInt(b.ref, 10) || 0) : a.type === 'trolleybus' ? -1 : 1))
+            .map(r => ({ type: r.type, ref: r.ref }))
+        }));
+        return new Response(JSON.stringify({ ok: true, stops: allOut }), { headers: CORS_HEADERS });
       }
 
       if (action === 'stops') {
@@ -1866,7 +1955,7 @@ export default {
           matches = matches.filter(st => tokens.every(t => st.norm.includes(t))).sort((a, b) => { const d = (a.norm.startsWith(q) ? 0 : 1) - (b.norm.startsWith(q) ? 0 : 1); return d || (b.routes.length - a.routes.length); });
         } else if (hasCoords) matches = [...matches].sort((a, b) => haversineMeters(latParam, lonParam, a.lat, a.lon) - haversineMeters(latParam, lonParam, b.lat, b.lon));
         else matches = [...matches].sort((a, b) => b.routes.length - a.routes.length);
-        const out = matches.slice(0, 18).map(st => ({ id: st.id, name: st.name, dist: hasCoords ? haversineMeters(latParam, lonParam, st.lat, st.lon) : null, routes: st.routes.slice().sort((a, b) => (a.type === b.type ? Number(a.ref) - Number(b.ref) : a.type === 'trolleybus' ? -1 : 1)).map(r => ({ type: r.type, ref: r.ref })) }));
+        const out = matches.slice(0, 18).map(st => ({ id: st.id, name: st.name, lat: Number(st.lat.toFixed(5)), lon: Number(st.lon.toFixed(5)), dist: hasCoords ? haversineMeters(latParam, lonParam, st.lat, st.lon) : null, routes: st.routes.slice().sort((a, b) => (a.type === b.type ? Number(a.ref) - Number(b.ref) : a.type === 'trolleybus' ? -1 : 1)).map(r => ({ type: r.type, ref: r.ref })) }));
         return new Response(JSON.stringify({ ok: true, stops: out }), { headers: CORS_HEADERS });
       }
 
@@ -1916,7 +2005,8 @@ export default {
             if (typeof vLat !== 'number' || typeof vLon !== 'number') continue;
             const dist = haversineMeters(lat, lon, vLat, vLon), gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
             if (!board) continue;
-            const vObj = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null };
+            const fm = evaluateVehicleFreshness(rt, dev, vLat, vLon, board);
+            const vObj = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin };
             vObj.dirLabel = resolveArrivalDirection(rt, null, vObj);
             if (dev.id != null) deviceById.set(dev.id, vObj);
             const rKeyStr = String(rId); if (!routeDevicesMap.has(rKeyStr)) routeDevicesMap.set(rKeyStr, []); routeDevicesMap.get(rKeyStr).push(vObj);
@@ -1999,6 +2089,8 @@ export default {
           lat: dev?.lat ?? null,
           lon: dev?.lon ?? null,
           board: dev?.board || '',
+          staleMin: dev?.staleMin || 0,
+          atTerminus: dev?.atTerminus || false,
           dist: routeDist
         });
       }
@@ -2032,6 +2124,8 @@ export default {
               lat: dev.lat ?? null,
               lon: dev.lon ?? null,
               board: dev.board,
+              staleMin: dev.staleMin || 0,
+              atTerminus: dev.atTerminus || false,
               dist: gpsCalc.routeDistMeters
             });
           }
@@ -2043,7 +2137,7 @@ export default {
         for (const v of vehicles.slice(0, 6)) {
           const rt = catalog.routes.get(String(v.rId));
           const dirLabel = rt ? resolveArrivalDirection(rt, stopIdsForBoard[0] || null, v) : v.title;
-          arrivals.push({ rId: String(v.rId), route: v.route, type: v.type, title: dirLabel || v.title, fullTitle: v.title, stopId: null, dirLabel, eta: Math.max(1, Math.round(v.dist / 330)), dozorEta: null, etaSource: 'gps', spd: v.spd ?? null, azi: v.azi ?? null, lat: v.lat ?? null, lon: v.lon ?? null, board: v.board, dist: v.dist });
+          arrivals.push({ rId: String(v.rId), route: v.route, type: v.type, title: dirLabel || v.title, fullTitle: v.title, stopId: null, dirLabel, eta: Math.max(1, Math.round(v.dist / 330)), dozorEta: null, etaSource: 'gps', spd: v.spd ?? null, azi: v.azi ?? null, lat: v.lat ?? null, lon: v.lon ?? null, board: v.board, staleMin: v.staleMin || 0, atTerminus: v.atTerminus || false, dist: v.dist });
         }
       }
 
