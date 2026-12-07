@@ -490,6 +490,21 @@
     .vehicle-chip .v-board { font-family: 'Space Grotesk', sans-serif; font-weight: 700; }
     .vehicle-chip .v-dist { font-family: 'Space Grotesk', sans-serif; font-size: 10px; color: var(--text-muted); }
     .vehicle-chip.selected .v-dist { color: var(--emerald); font-weight: 700; }
+    .vehicle-chip .v-dir {
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      opacity: 0.86;
+      max-width: 145px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .active-boards-wrap .vehicle-chip {
+      max-width: 100%;
+      flex-wrap: nowrap;
+    }
 
     .recent-strip { width: 100%; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--divider); display: none; align-items: center; gap: 6px; }
     .recent-strip.visible { display: flex; }
@@ -1030,6 +1045,25 @@
       background: rgba(56, 189, 248, 0.18);
       color: #38bdf8;
       border-color: rgba(56, 189, 248, 0.34);
+    }
+    .bus-marker .bm-ac {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: rgba(14, 165, 233, 0.18);
+      color: #0284c7;
+      flex-shrink: 0;
+    }
+    :root[data-theme="dark"] .bus-marker .bm-ac {
+      background: rgba(56, 189, 248, 0.22);
+      color: #38bdf8;
+    }
+    .bus-marker.selected .bm-ac {
+      background: rgba(56, 189, 248, 0.28);
+      color: #7dd3fc;
     }
 
     /* Повноцінний свайп панелі (translateY) */
@@ -1999,7 +2033,8 @@
               lat: v.lat,
               lon: v.lon,
               spd: v.spd || 0,
-              azi: v.azi ?? null
+              azi: v.azi ?? null,
+              hasAc: vehicleHasAc(v, currentRouteDetail.type)
             });
           }
         });
@@ -2042,6 +2077,7 @@
               dist: a.dist ?? null,
               staleMin: a.staleMin || 0,
               atTerminus: !!a.atTerminus,
+              hasAc: vehicleHasAc(a),
               _boardEta: a.eta
             });
           }
@@ -2084,12 +2120,14 @@
         const mColor = activeMode === 'board' ? getBoardRouteColor(v.type, v.route) : '';
         const borderAttr = (mColor && !isSel) ? ` style="border-color:${mColor};border-width:1.8px"` : '';
         const arrowColor = mColor ? `;background:${mColor}` : '';
+        const mapAcHtml = vehicleHasAc(v) ? `<span class="bm-ac" title="Кондиціонер">${AC_ICON_SVG}</span>` : '';
         const html = `
           <div class="bus-marker${tr ? ' trolley' : ''}${isSel ? ' selected' : ''}${isStale ? ' stale' : ''}"${borderAttr}>
             <span class="bus-dir-arrow" style="transform:rotate(${deg}deg)${arrowColor}">
               <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>
             </span>
             <span>${tr ? 'Тр' : 'А'}${escapeHtml(v.route)}</span>
+            ${mapAcHtml}
             ${rightBadge}
           </div>`;
 
@@ -2796,8 +2834,11 @@
             b.className = `vehicle-chip ${tr ? 'trolley' : 'bus'}`;
             const vStale = getVehicleStaleMinutes(v);
             const vStatusTxt = vStale >= 2 ? `сигнал ${vStale} хв тому` : (v.spd > 0 ? v.spd + ' км/год' : 'стоїть');
-            b.innerHTML = `<span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span><span class="v-board">${escapeHtml(v.board)}</span>${renderAcBadgeHtml(v.hasAc, true)}<span class="v-dist">${vStatusTxt}</span>`;
-            b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dirLabel: v.dirLabel || '', hasAc: !!v.hasAc, dist: null }); switchMode('pay'); };
+            const vAc = vehicleHasAc(v, rt.type);
+            const rawDir = prettifyStopName(v.dirLabel || '');
+            const dirChipHtml = rawDir ? `<span class="v-dir">${escapeHtml(rawDir.startsWith('→') ? rawDir : '→ ' + rawDir)}</span>` : '';
+            b.innerHTML = `<span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span><span class="v-board">${escapeHtml(v.board)}</span>${renderAcBadgeHtml(vAc, true)}${dirChipHtml}<span class="v-dist">${vStatusTxt}</span>`;
+            b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dirLabel: v.dirLabel || '', hasAc: vAc, dist: null }); switchMode('pay'); };
             boardsList.appendChild(b);
           });
         }
@@ -3130,7 +3171,7 @@
         const trolley = isTrolleyType(v.type), isSel = liveState.selectedVehicle && liveState.selectedVehicle.board === v.board;
         btn.className = `vehicle-chip ${trolley ? 'trolley' : 'bus'}${isSel ? ' selected' : ''}`;
         const shortDir = v.dirLabel ? ` · ${prettifyStopName(v.dirLabel)}` : '';
-        btn.innerHTML = `<span class="v-tag">${typeIcon(v.type)}${escapeHtml(v.route)}</span><span class="v-board">${escapeHtml(v.board)}</span><span class="v-dist">${v.dist} м${escapeHtml(shortDir)}</span>`;
+        btn.innerHTML = `<span class="v-tag">${typeIcon(v.type)}${escapeHtml(v.route)}</span><span class="v-board">${escapeHtml(v.board)}</span>${renderAcBadgeHtml(vehicleHasAc(v), true)}<span class="v-dist">${v.dist} м${escapeHtml(shortDir)}</span>`;
         btn.onclick = () => selectLiveVehicle(v);
         list.appendChild(btn);
       });
@@ -3139,6 +3180,27 @@
     function setBoardDirFilter(dir) { vibrate(6); liveState.boardDirFilter = dir; renderStopBoard(); if (activeMode === 'board') syncBoardMapLayers(false); }
 
     const AC_ICON_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/></svg>';
+
+    function inferEatFleetAc(board, type) {
+      const num = parseInt(String(board || '').replace(/\D/g, ''), 10);
+      if (!Number.isFinite(num)) return false;
+      if (isTrolleyType(type)) {
+        return (num >= 101 && num <= 129) || (num >= 201 && num <= 229);
+      }
+      return (
+        (num >= 2730 && num <= 2799) ||
+        (num >= 2840 && num <= 2899) ||
+        (num >= 4600 && num <= 4629) ||
+        (num >= 3550 && num <= 3569)
+      );
+    }
+
+    function vehicleHasAc(v, fallbackType = '') {
+      if (!v) return false;
+      if (v.hasAc === true) return true;
+      if (v.hasAc === false) return inferEatFleetAc(v.board, v.type || fallbackType);
+      return inferEatFleetAc(v.board, v.type || fallbackType);
+    }
 
     function renderAcBadgeHtml(hasAc, compact = false) {
       if (!hasAc) return '';
@@ -3230,7 +3292,7 @@
           ? ' · приховано на карті'
           : ((item.etaSource === 'gps' ? ' · GPS' : (item.etaSource === 'terminus' ? ' · на кінцевій' : '')) + staleTag);
         const boardPart = item.board ? `Борт ${escapeHtml(item.board)}` : (trolley ? 'Тролейбус' : 'Автобус');
-        const acHtml = renderAcBadgeHtml(item.hasAc, false);
+        const acHtml = renderAcBadgeHtml(vehicleHasAc(item), false);
         const walkHtml = !isMuted ? renderWalkEtaBadgeHtml(item.eta, boardWalkInfo) : '';
         const boardMeta = `<span>${boardPart}${distStr ? ` · ${distStr}` : ''}${srcTag}</span>${acHtml}${walkHtml}`;
         const dirText = prettifyStopName(item.dirLabel || item.title || `Маршрут №${item.route}`);
@@ -3311,11 +3373,12 @@
           ? `<span class="r-sep">·</span><span class="r-dir">${escapeHtml(vDirText)}</span>`
           : (liveState.stop ? `<span class="r-sep">·</span><span class="r-stop">${escapeHtml(liveState.stop.name)}</span>` : '');
         const distPart = v.dist != null ? `<span class="r-sep">·</span><span class="r-dist">${v.dist < 1000 ? v.dist + ' м' : (v.dist / 1000).toFixed(1) + ' км'}</span>` : '';
-        const acPillPart = v.hasAc ? `<span class="r-sep">·</span>${renderAcBadgeHtml(true, false)}` : '';
+        const acPillPart = vehicleHasAc(v) ? `<span class="r-sep">·</span>${renderAcBadgeHtml(true, false)}` : '';
         contextHeader.innerHTML = `<span class="route-pill-top ${isTrolley ? 'trolley' : ''}"><span class="r-num">${typeIcon(v.type)}№${escapeHtml(v.route)}</span>${dirPart}${distPart}${acPillPart}</span>`;
       } else if (digits.length >= 3) {
         const tType = isTrolley ? 'trolley' : 'bus';
-        contextHeader.innerHTML = `<span class="route-pill-top ${tType}"><span class="r-num">${typeIcon(tType)}${isTrolley ? 'Тролейбус' : 'Автобус'}</span><span class="r-sep">·</span><span class="r-stop">КП «ЕАТ»</span></span>`;
+        const mAcPart = inferEatFleetAc(digits, tType) ? `<span class="r-sep">·</span>${renderAcBadgeHtml(true, false)}` : '';
+        contextHeader.innerHTML = `<span class="route-pill-top ${tType}"><span class="r-num">${typeIcon(tType)}${isTrolley ? 'Тролейбус' : 'Автобус'}</span><span class="r-sep">·</span><span class="r-stop">КП «ЕАТ»</span>${mAcPart}</span>`;
       } else if (liveState.stop) {
         const dPart = liveState.stop.dist != null ? `<span class="r-sep">·</span><span class="r-dist">${liveState.stop.dist} м</span>` : '';
         contextHeader.innerHTML = `<span class="route-pill-top"><span class="r-stop">${escapeHtml(liveState.stop.name)}</span>${dPart}</span>`;

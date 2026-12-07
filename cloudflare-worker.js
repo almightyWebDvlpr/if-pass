@@ -1760,22 +1760,42 @@ function resolveArrivalDirection(rt, stopId, dev = null) {
   return cleanTerminusLabel(rt.title || '');
 }
 
-function detectVehicleAc(dev) {
-  if (!dev || typeof dev !== 'object') return false;
-  const boolKeys = ['ac', 'cnd', 'cond', 'air', 'airCond', 'airConditioner', 'climate', 'hasAc', 'hasAC'];
-  for (const k of boolKeys) {
-    const val = dev[k];
-    if (val === true || val === 1 || val === '1' || val === 'true' || val === 'yes') return true;
+function detectEatFleetAc(board, type) {
+  const num = parseInt(String(board || '').replace(/\D/g, ''), 10);
+  if (!Number.isFinite(num)) return false;
+  const isTrolley = String(type || '').toLowerCase().includes('trol');
+  if (isTrolley) {
+    // Сучасні тролейбуси КП «ЕАТ» з кондиціонерами салону (Богдан Т70117, дуобуси PTS)
+    return (num >= 101 && num <= 129) || (num >= 201 && num <= 229);
   }
-  const extraFields = [dev.inf, dev.opt, dev.opts, dev.eq, dev.fl, dev.f, dev.tags, dev.attrs];
-  for (const field of extraFields) {
-    if (!field) continue;
-    const str = Array.isArray(field) ? field.join(' ') : String(field);
-    if (/(?:^|[\s,;|{])(ac|cnd|cond|climate|кондиц|клімат)(?:$|[\s,;|}]|\w*)/i.test(str) || str.includes('❄')) {
-      return true;
+  // Комунальні 12-м автобуси КП «ЕАТ» із заводськими кондиціонерами салону (Guleryuz Cobra GD 272 LF, Богдан А70132 тощо)
+  return (
+    (num >= 2730 && num <= 2799) ||
+    (num >= 2840 && num <= 2899) ||
+    (num >= 4600 && num <= 4629) ||
+    (num >= 3550 && num <= 3569)
+  );
+}
+
+function detectVehicleAc(dev, board = '', type = '') {
+  if (dev && typeof dev === 'object') {
+    const boolKeys = ['ac', 'c', 'cnd', 'cond', 'clm', 'air', 'airCond', 'airConditioner', 'climate', 'hasAc', 'hasAC'];
+    for (const k of boolKeys) {
+      if (!(k in dev) || dev[k] == null) continue;
+      const val = dev[k];
+      if (val === true || val === 1 || val === '1' || val === 'true' || val === 'yes') return true;
+      if (val === false || val === 0 || val === '0' || val === 'false' || val === 'no') return false;
+    }
+    const extraFields = [dev.inf, dev.opt, dev.opts, dev.eq, dev.fl, dev.f, dev.tags, dev.attrs, dev.info, dev.meta, dev.props];
+    for (const field of extraFields) {
+      if (!field) continue;
+      const str = typeof field === 'object' ? JSON.stringify(field) : String(field);
+      if (/(?:^|[\s,;|{"'])(ac|cnd|cond|climate|кондиц|клімат)(?:$|[\s,;|}"':]|\w*)/i.test(str) || str.includes('❄')) {
+        return true;
+      }
     }
   }
-  return false;
+  return detectEatFleetAc(board, type);
 }
 
 const vehicleSignalTracker = new Map();
@@ -1887,6 +1907,21 @@ export default {
         return new Response(JSON.stringify({ ok: true, schedule }), { headers: CORS_HEADERS });
       }
 
+      if (action === 'debug_dev') {
+        const cookie = await ensureCookie(false);
+        const sampleIds = catalog.allDozorIds.slice(0, 6);
+        const groups = await fetchDevicesBatch(cookie, sampleIds);
+        const sample = [];
+        for (const grp of groups) {
+          for (const d of (grp.dvs || [])) {
+            sample.push(d);
+            if (sample.length >= 4) break;
+          }
+          if (sample.length >= 4) break;
+        }
+        return new Response(JSON.stringify({ ok: true, sample }), { headers: CORS_HEADERS });
+      }
+
       if (action === 'live') {
         let baseVehicles = cachedLiveVehicles;
         if (!baseVehicles || Date.now() >= cachedLiveExp) {
@@ -1907,7 +1942,7 @@ export default {
                   const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
                   if (!board) continue;
                   const freshMeta = evaluateVehicleFreshness(rt, dev, vLat, vLon, board);
-                  const liveDev = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist: null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: freshMeta.atTerminus, signalAgeSec: freshMeta.signalAgeSec, staleMin: freshMeta.staleMin, hasAc: detectVehicleAc(dev) };
+                  const liveDev = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist: null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: freshMeta.atTerminus, signalAgeSec: freshMeta.signalAgeSec, staleMin: freshMeta.staleMin, hasAc: detectVehicleAc(dev, board, rt.type) };
                   liveDev.dirLabel = resolveArrivalDirection(rt, null, liveDev);
                   fresh.push(liveDev);
                 }
@@ -1947,7 +1982,7 @@ export default {
             getRouteScheduleFromRozklad(vType, vRef, schedPath, catalog.groupedStops)
           ]);
           const activeVehicles = [];
-          for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const fm = baseDozorRoute ? evaluateVehicleFreshness(baseDozorRoute, dev, vLat, vLon, board) : { atTerminus: false, signalAgeSec: 0, staleMin: 0 }; const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin, hasAc: detectVehicleAc(dev) }; av.dirLabel = baseDozorRoute ? resolveArrivalDirection(baseDozorRoute, null, av) : ''; activeVehicles.push(av); } }
+          for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const fm = baseDozorRoute ? evaluateVehicleFreshness(baseDozorRoute, dev, vLat, vLon, board) : { atTerminus: false, signalAgeSec: 0, staleMin: 0 }; const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin, hasAc: detectVehicleAc(dev, board, vType) }; av.dirLabel = baseDozorRoute ? resolveArrivalDirection(baseDozorRoute, null, av) : ''; activeVehicles.push(av); } }
           let title = vRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : vRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище (вихідні дні)' : `Маршрут №${vRef}`;
           try { const idx = await getRozkladRouteIndex(); const hit = idx.byTypeAndRef.get(`${vType}:${vRef}`) || idx.byRefOnly.get(vRef); if (hit?.title) title = decodeHtmlEntities(hit.title); } catch {}
           const rozPathPts = baseDozorRoute ? await getStreetAccurateSegments(baseDozorRoute) : [];
@@ -1962,7 +1997,7 @@ export default {
           getRouteScheduleFromRozklad(rt.type, rt.ref, schedPath, catalog.groupedStops)
         ]);
         const activeVehicles = [];
-        for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const fm = evaluateVehicleFreshness(rt, dev, vLat, vLon, board); const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin, hasAc: detectVehicleAc(dev) }; av.dirLabel = resolveArrivalDirection(rt, null, av); activeVehicles.push(av); } }
+        for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const fm = evaluateVehicleFreshness(rt, dev, vLat, vLon, board); const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin, hasAc: detectVehicleAc(dev, board, rt.type) }; av.dirLabel = resolveArrivalDirection(rt, null, av); activeVehicles.push(av); } }
         const seenStopNames = new Set(), uniqueStops = [];
         for (const s of rt.stops) { const k = normText(s.name); if (!s.name || seenStopNames.has(k)) continue; seenStopNames.add(k); uniqueStops.push({ id: s.id, name: s.name, lat: s.lat, lon: s.lon }); }
         const pathPts = await getStreetAccurateSegments(rt);
@@ -2061,7 +2096,7 @@ export default {
             const dist = haversineMeters(lat, lon, vLat, vLon), gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
             if (!board) continue;
             const fm = evaluateVehicleFreshness(rt, dev, vLat, vLon, board);
-            const vObj = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin, hasAc: detectVehicleAc(dev) };
+            const vObj = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin, hasAc: detectVehicleAc(dev, board, rt.type) };
             vObj.dirLabel = resolveArrivalDirection(rt, null, vObj);
             if (dev.id != null) deviceById.set(dev.id, vObj);
             const rKeyStr = String(rId); if (!routeDevicesMap.has(rKeyStr)) routeDevicesMap.set(rKeyStr, []); routeDevicesMap.get(rKeyStr).push(vObj);
