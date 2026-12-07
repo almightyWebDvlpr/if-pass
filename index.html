@@ -1790,65 +1790,27 @@
       return segs;
     }
 
-    // 1. Паралельне зміщення ліній маршруту в екранних пікселях (щоб маршрути на спільних вулицях йшли поруч, як на схемі метро)
-    function offsetMultiSegmentsByPx(multiSegs, offsetPx) {
-      if (!liveMap || !offsetPx || Math.abs(offsetPx) < 0.25) return multiSegs;
-      const z = liveMap.getZoom();
-      return multiSegs.map(seg => {
-        if (!Array.isArray(seg) || seg.length < 2) return seg;
-        const proj = seg.map(pt => liveMap.project(pt, z));
-        const shifted = [];
-        for (let i = 0; i < proj.length; i++) {
-          let nx = 0, ny = 0;
-          if (i > 0) {
-            const dx1 = proj[i].x - proj[i - 1].x;
-            const dy1 = proj[i].y - proj[i - 1].y;
-            const len1 = Math.hypot(dx1, dy1);
-            if (len1 > 0.001) { nx += -dy1 / len1; ny += dx1 / len1; }
-          }
-          if (i < proj.length - 1) {
-            const dx2 = proj[i + 1].x - proj[i].x;
-            const dy2 = proj[i + 1].y - proj[i].y;
-            const len2 = Math.hypot(dx2, dy2);
-            if (len2 > 0.001) { nx += -dy2 / len2; ny += dx2 / len2; }
-          }
-          const nLen = Math.hypot(nx, ny);
-          if (nLen > 0.001) {
-            const scale = Math.min(1.45, 1 / Math.max(0.55, nLen * 0.5));
-            const sx = proj[i].x + (nx / nLen) * offsetPx * scale;
-            const sy = proj[i].y + (ny / nLen) * offsetPx * scale;
-            const ll = liveMap.unproject(L.point(sx, sy), z);
-            shifted.push([ll.lat, ll.lng]);
-          } else {
-            shifted.push(seg[i]);
-          }
-        }
-        return shifted;
-      });
-    }
-
-    function createCrispRouteLayer(rawSegsOrPts, color, weightCore = 4.4, onClick = null, offsetPx = 0) {
-      let multiSegs = normalizeToMultiSegments(rawSegsOrPts);
+    function createCrispRouteLayer(rawSegsOrPts, color, weightCore = 4.4, onClick = null) {
+      const multiSegs = normalizeToMultiSegments(rawSegsOrPts);
       if (!multiSegs.length) return null;
-      if (offsetPx) multiSegs = offsetMultiSegmentsByPx(multiSegs, offsetPx);
       const isDark = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark';
-      const casingColor = isDark ? 'rgba(9, 10, 14, 0.92)' : 'rgba(255, 255, 255, 0.96)';
+      const casingColor = isDark ? 'rgba(9, 10, 14, 0.94)' : 'rgba(255, 255, 255, 0.98)';
       const casing = L.polyline(multiSegs, {
         color: casingColor,
-        weight: weightCore + 3.2,
-        opacity: 0.95,
+        weight: weightCore + 2.8,
+        opacity: 0.96,
         lineCap: 'round',
         lineJoin: 'round',
-        smoothFactor: 0.85,
+        smoothFactor: 0.5,
         interactive: false
       });
       const core = L.polyline(multiSegs, {
         color,
         weight: weightCore,
-        opacity: 0.95,
+        opacity: 0.98,
         lineCap: 'round',
         lineJoin: 'round',
-        smoothFactor: 0.85
+        smoothFactor: 0.5
       });
       if (typeof onClick === 'function') core.on('click', onClick);
       return L.layerGroup([casing, core]);
@@ -1968,7 +1930,7 @@
       const visArrivals = getVisibleBoardArrivals();
       const activeRouteKeys = new Set(visArrivals.map(a => getRouteKeyNorm(a.type, a.route)));
 
-      // Малюємо достовірні двошарові траси по вулицях із паралельним розведенням на спільних магістралях (2.6–3 px крок)
+      // Малюємо чіткі двошарові траси строго по геометрії вулиць без викривлень
       const visibleBoardRoutes = [...(liveState.boardRoutes || [])].reverse().filter(br => {
         const rKey = getRouteKeyNorm(br.type, br.route);
         if (activeRouteKeys.size > 0 && !activeRouteKeys.has(rKey)) return false;
@@ -1976,16 +1938,10 @@
         return true;
       });
 
-      const totalVis = visibleBoardRoutes.length;
-      const stepPx = totalVis >= 4 ? 2.6 : 3.0;
-      const lineWeight = totalVis >= 3 ? 3.8 : 4.4;
-
-      visibleBoardRoutes.forEach((br, idx) => {
+      visibleBoardRoutes.forEach(br => {
         const rawGeom = br.segments || br.pts;
         const color = getBoardRouteColor(br.type, br.route);
-        const rawOffset = totalVis > 1 ? (idx - (totalVis - 1) / 2) * stepPx : 0;
-        const clampedOffset = Math.max(-7.5, Math.min(7.5, rawOffset));
-        const layer = createCrispRouteLayer(rawGeom, color, lineWeight, null, clampedOffset);
+        const layer = createCrispRouteLayer(rawGeom, color, 4.4);
         if (layer) {
           layer.addTo(liveMap);
           boardPolylines.push(layer);
@@ -2115,11 +2071,7 @@
       });
       updateMapTiles(document.documentElement.getAttribute('data-theme') || 'dark');
       liveMap.on('zoomend moveend', renderCityStopsOnZoom);
-      liveMap.on('zoomend', () => {
-        if (activeMode === 'board' && boardPolylines.length > 1) {
-          syncBoardMapLayers(false);
-        }
-      });
+
       fetchAllCityStops();
       fetchAllCityVehicles(true);
       startLivePolling();
