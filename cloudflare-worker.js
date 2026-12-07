@@ -1394,15 +1394,33 @@ async function getMunicipalCatalog() {
     routes.set(String(r.id), { id: String(r.id), dozorId: r.id, ref, type, title, stops: routeStops, dozorLines: extractDozorRoadLines(r), schedPath: '' });
   }
 
+  // Зберігаємо обидві сторони вулиці окремо, якщо вони рознесені (> 28 м), щоб зупинки не «перескакували» на протилежний бік
   const groupedByName = new Map();
   for (const st of stopsMap.values()) {
     if (!st.name) continue;
-    const key = st.norm;
-    if (!groupedByName.has(key)) groupedByName.set(key, { id: st.id, ids: [st.id], name: st.name, norm: st.norm, lat: st.lat, lon: st.lon, routes: [...st.routes] });
-    else {
-      const grp = groupedByName.get(key);
-      grp.ids.push(st.id);
-      for (const rt of st.routes) if (!grp.routes.some(x => x.key === rt.key)) grp.routes.push(rt);
+    let matchedGrp = null;
+    for (const [k, g] of groupedByName.entries()) {
+      if (g.norm === st.norm && haversineMeters(g.lat, g.lon, st.lat, st.lon) <= 32) {
+        matchedGrp = g;
+        break;
+      }
+    }
+    if (!matchedGrp) {
+      const uniqKey = `${st.norm}__${st.id}`;
+      groupedByName.set(uniqKey, {
+        id: st.id,
+        ids: [st.id],
+        name: st.name,
+        norm: st.norm,
+        lat: st.lat,
+        lon: st.lon,
+        routes: [...st.routes]
+      });
+    } else {
+      if (!matchedGrp.ids.includes(st.id)) matchedGrp.ids.push(st.id);
+      for (const rt of st.routes) {
+        if (!matchedGrp.routes.some(x => x.key === rt.key)) matchedGrp.routes.push(rt);
+      }
     }
   }
 
@@ -1934,11 +1952,30 @@ export default {
       }
 
       if (action === 'all_stops') {
-        const allOut = catalog.groupedStops.map(st => ({
+        const dedupedPlatforms = [];
+        for (const st of catalog.stops) {
+          if (!st.name || typeof st.lat !== 'number' || typeof st.lon !== 'number') continue;
+          const dup = dedupedPlatforms.find(p => p.norm === st.norm && haversineMeters(p.lat, p.lon, st.lat, st.lon) <= 18);
+          if (dup) {
+            for (const rt of st.routes) {
+              if (!dup.routes.some(x => x.key === rt.key)) dup.routes.push(rt);
+            }
+          } else {
+            dedupedPlatforms.push({
+              id: st.id,
+              name: st.name,
+              norm: st.norm,
+              lat: Number(st.lat.toFixed(5)),
+              lon: Number(st.lon.toFixed(5)),
+              routes: [...st.routes]
+            });
+          }
+        }
+        const allOut = dedupedPlatforms.map(st => ({
           id: st.id,
           name: st.name,
-          lat: Number(st.lat.toFixed(5)),
-          lon: Number(st.lon.toFixed(5)),
+          lat: st.lat,
+          lon: st.lon,
           routes: st.routes
             .slice()
             .sort((a, b) => (a.type === b.type ? (parseInt(a.ref, 10) || 0) - (parseInt(b.ref, 10) || 0) : a.type === 'trolleybus' ? -1 : 1))

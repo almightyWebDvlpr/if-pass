@@ -218,10 +218,12 @@
     .map-route-legend {
       display: none;
       align-items: center;
-      gap: 6px;
-      overflow-x: auto;
+      flex-wrap: wrap;
+      gap: 5px;
+      max-height: 70px;
+      overflow-y: auto;
       scrollbar-width: none;
-      padding: 2px 2px 6px;
+      padding: 2px 0 4px;
       pointer-events: auto;
       -webkit-overflow-scrolling: touch;
     }
@@ -978,23 +980,78 @@
       text-overflow: ellipsis;
     }
 
-    /* Стрілки-шеврони напрямку руху прямо вздовж лінії маршруту */
-    .route-dir-chevron {
-      width: 15px;
-      height: 15px;
-      border-radius: 50%;
-      background: var(--rc, #ea580c);
-      color: #ffffff;
-      border: 1.5px solid rgba(255, 255, 255, 0.92);
-      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
-      display: flex;
+    .bus-marker .bm-eta {
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+    .bus-marker.stale {
+      opacity: 0.56;
+      border-style: dashed !important;
+    }
+    .bus-marker .bm-stale {
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.18);
+      color: #d97706;
+      font-family: 'Inter', sans-serif;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    :root[data-theme="dark"] .bus-marker .bm-stale {
+      color: #fbbf24;
+    }
+
+    /* Інтерактивні кружечки всіх зупинок міста при зумі 15+ */
+    .city-stop-pin {
+      display: inline-flex;
       align-items: center;
-      justify-content: center;
-      pointer-events: none;
+      gap: 4px;
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+      user-select: none;
     }
-    :root[data-theme="dark"] .route-dir-chevron {
-      border-color: rgba(12, 14, 18, 0.92);
+    .city-stop-pin .csp-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2.4px solid var(--bus);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      flex-shrink: 0;
     }
+    .city-stop-pin.trolley .csp-dot {
+      border-color: var(--trolley);
+    }
+    .city-stop-pin:hover .csp-dot,
+    .city-stop-pin:active .csp-dot {
+      transform: scale(1.28);
+      box-shadow: 0 0 0 4px var(--emerald-soft);
+    }
+    .city-stop-pin .csp-lbl {
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      background: var(--glass-hud);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+      font-size: 9.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      max-width: 138px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Стрілки-шеврони напрямку руху прямо вздовж лінії маршруту */
+    :root[data-theme="dark"]
 
     /* Повноцінний свайп панелі (translateY) */
     .radar-sheet {
@@ -1266,7 +1323,7 @@
     const QR_MAP_KEY = 'if_qr_code_map_v1';
     const MANUAL_STOP_KEY = 'if_manual_stop_v1';
     const LAST_COORDS_KEY = 'if_last_coords_v1';
-    const ALL_STOPS_CACHE_KEY = 'if_all_stops_cache_v28';
+    const ALL_STOPS_CACHE_KEY = 'if_all_stops_cache_v29';
 
     // 7. Захист від «гонки запитів» (AbortController по доменах запитів)
     const activeFetchControllers = new Map();
@@ -1492,7 +1549,7 @@
         if (typeof st.lat !== 'number' || typeof st.lon !== 'number') continue;
         if (!bounds.contains([st.lat, st.lon])) continue;
         const cleanName = prettifyStopName(st.name);
-        if (activeMode === 'board' && (String(st.id) === activeStopId || (activeStopName && cleanName.toLowerCase() === activeStopName))) {
+        if (activeMode === 'board' && activeStopId && String(st.id) === activeStopId) {
           continue;
         }
 
@@ -1611,41 +1668,6 @@
       return segs;
     }
 
-    // 3. Додає орієнтовані за азимутом шеврони напрямку руху › прямо вздовж лінії маршруту
-    function buildRouteDirectionChevrons(multiSegs, color, spacingMeters = 380) {
-      const chevrons = [];
-      let totalPlaced = 0;
-      const MAX_CHEVRONS = 42;
-
-      for (const seg of multiSegs) {
-        if (!Array.isArray(seg) || seg.length < 2) continue;
-        let carryDist = spacingMeters * 0.52;
-        for (let i = 0; i < seg.length - 1; i++) {
-          if (totalPlaced >= MAX_CHEVRONS) break;
-          const p1 = seg[i], p2 = seg[i + 1];
-          const segLen = distMetersSimple(p1[0], p1[1], p2[0], p2[1]);
-          if (segLen < 3) continue;
-
-          while (carryDist + segLen >= spacingMeters && totalPlaced < MAX_CHEVRONS) {
-            const need = spacingMeters - carryDist;
-            const ratio = Math.max(0, Math.min(1, need / segLen));
-            const cLat = p1[0] + (p2[0] - p1[0]) * ratio;
-            const cLon = p1[1] + (p2[1] - p1[1]) * ratio;
-            const deg = Math.round(calcGeoBearing(p1[0], p1[1], p2[0], p2[1]));
-
-            const html = `<div class="route-dir-chevron" style="--rc:${color};transform:translate(-50%,-50%) rotate(${deg}deg)"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></div>`;
-            const icon = L.divIcon({ className: 'bus-marker-wrap', html, iconSize: [0, 0], iconAnchor: [0, 0] });
-            chevrons.push(L.marker([cLat, cLon], { icon, interactive: false, keyboard: false, zIndexOffset: -50 }));
-
-            totalPlaced++;
-            carryDist = -(segLen - need);
-          }
-          carryDist += segLen;
-        }
-      }
-      return chevrons;
-    }
-
     function createCrispRouteLayer(rawSegsOrPts, color, weightCore = 4.4, onClick = null) {
       const multiSegs = normalizeToMultiSegments(rawSegsOrPts);
       if (!multiSegs.length) return null;
@@ -1669,8 +1691,7 @@
         smoothFactor: 0.85
       });
       if (typeof onClick === 'function') core.on('click', onClick);
-      const chevrons = buildRouteDirectionChevrons(multiSegs, color, 380);
-      return L.layerGroup([casing, core, ...chevrons]);
+      return L.layerGroup([casing, core]);
     }
 
     function renderBoardMapLegend() {
