@@ -295,23 +295,7 @@
     }
 
     .arrival-row.route-muted { opacity: 0.45; }
-    .arr-right-wrap { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .arr-focus-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      border: 1px solid var(--divider);
-      background: var(--min-chip-bg);
-      color: var(--text-muted);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: transform 0.12s ease, color 0.15s ease, border-color 0.15s ease;
-    }
-    .arr-focus-btn:hover { color: var(--text-main); border-color: var(--glass-border); }
-    .arr-focus-btn:active { transform: scale(0.91); }
+
 
     .glass-pill {
       height: 36px;
@@ -935,16 +919,19 @@
       color: #fbbf24;
     }
 
-    /* Інтерактивні кружечки всіх зупинок міста при зумі 15+ */
+    /* Інтерактивні кружечки всіх зупинок міста при зумі 15+ (точна прив'язка центру крапки до координат) */
     .city-stop-pin {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      transform: translate(-50%, -50%);
+      position: relative;
+      width: 0;
+      height: 0;
       cursor: pointer;
       user-select: none;
     }
     .city-stop-pin .csp-dot {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -50%);
       width: 11px;
       height: 11px;
       border-radius: 50%;
@@ -952,17 +939,20 @@
       border: 2.4px solid var(--bus);
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
       transition: transform 0.14s ease, box-shadow 0.14s ease;
-      flex-shrink: 0;
     }
     .city-stop-pin.trolley .csp-dot {
       border-color: var(--trolley);
     }
     .city-stop-pin:hover .csp-dot,
     .city-stop-pin:active .csp-dot {
-      transform: scale(1.28);
+      transform: translate(-50%, -50%) scale(1.28);
       box-shadow: 0 0 0 4px var(--emerald-soft);
     }
     .city-stop-pin .csp-lbl {
+      position: absolute;
+      left: 9px;
+      top: 0;
+      transform: translateY(-50%);
       padding: 1.5px 6px;
       border-radius: 999px;
       background: var(--glass-hud);
@@ -1044,7 +1034,7 @@
 
     /* Повноцінний свайп панелі (translateY) */
     .radar-sheet {
-      top: calc(max(12px, env(safe-area-inset-top)) + 48px) !important;
+      top: var(--sheet-top, calc(max(12px, env(safe-area-inset-top)) + 48px)) !important;
       bottom: calc(max(12px, env(safe-area-inset-bottom)) + 68px);
       transform: translateY(var(--sheet-y, 26%));
       transition: transform 0.34s var(--ease);
@@ -1689,6 +1679,7 @@
       if (activeMode !== 'board' || !Array.isArray(liveState.arrivals) || !liveState.arrivals.length) {
         box.classList.remove('visible');
         box.innerHTML = '';
+        syncSheetTopOffset();
         return;
       }
 
@@ -1748,6 +1739,7 @@
         btn.onclick = () => toggleBoardLegendRoute(item.key);
         box.appendChild(btn);
       });
+      requestAnimationFrame(() => { syncSheetTopOffset(); setSheetSnap(sheetSnap); });
     }
 
     function toggleBoardLegendRoute(routeKey) {
@@ -2222,6 +2214,16 @@
     let isDraggingSheet = false;
     let suppressHandleClickUntil = 0;
 
+    function syncSheetTopOffset() {
+      const sheet = document.getElementById('radarSheet');
+      const hud = document.querySelector('.hud-top');
+      if (!sheet || !hud) return;
+      const hudBottom = Math.ceil(hud.getBoundingClientRect().bottom);
+      if (hudBottom > 20) {
+        sheet.style.setProperty('--sheet-top', (hudBottom + 8) + 'px');
+      }
+    }
+
     function getSnapPx(snapName) {
       const sheet = document.getElementById('radarSheet');
       const h = sheet ? sheet.offsetHeight : 560;
@@ -2235,6 +2237,7 @@
       const sheet = document.getElementById('radarSheet');
       const hint = document.getElementById('sheetHint');
       if (!sheet) return;
+      syncSheetTopOffset();
       sheet.classList.remove('dragging');
       sheet.style.setProperty('--sheet-y', getSnapPx(snapName) + 'px');
       if (hint) {
@@ -3231,18 +3234,7 @@
         const walkHtml = !isMuted ? renderWalkEtaBadgeHtml(item.eta, boardWalkInfo) : '';
         const boardMeta = `<span>${boardPart}${distStr ? ` · ${distStr}` : ''}${srcTag}</span>${acHtml}${walkHtml}`;
         const dirText = prettifyStopName(item.dirLabel || item.title || `Маршрут №${item.route}`);
-        const canFocus = !!(item.board || (typeof item.lat === 'number' && typeof item.lon === 'number'));
-        const focusBtnHtml = canFocus
-          ? `<button type="button" class="arr-focus-btn" title="Показати борт на карті" aria-label="Показати борт на карті"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>`
-          : '';
-        btn.innerHTML = `<div class="arr-left"><span class="arr-badge ${trolley ? 'trolley' : ''}" ${badgeStyle}>${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span><div class="arr-info"><span class="arr-dir">${escapeHtml(dirText)}</span><span class="arr-meta">${boardMeta}</span></div></div><div class="arr-right-wrap">${focusBtnHtml}<div class="arr-eta"><span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span><span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span></div></div>`;
-        const focusEl = btn.querySelector('.arr-focus-btn');
-        if (focusEl) {
-          focusEl.onclick = e => {
-            e.stopPropagation();
-            focusBoardVehicleOnMap(item.board, item.lat, item.lon, item.type, item.route);
-          };
-        }
+        btn.innerHTML = `<div class="arr-left"><span class="arr-badge ${trolley ? 'trolley' : ''}" ${badgeStyle}>${typeIcon(item.type)}${escapeHtml(item.ref || item.route)}</span><div class="arr-info"><span class="arr-dir">${escapeHtml(dirText)}</span><span class="arr-meta">${boardMeta}</span></div></div><div class="arr-eta"><span class="eta-val ${isSoon ? 'soon' : ''}">${isSoon ? '<span class="eta-live-dot"></span>' : ''}${item.eta === 0 ? '<1' : item.eta} хв</span><span class="eta-hint">${item.board ? 'Оплатити ↗' : 'На лінії'}</span></div>`;
         btn.onclick = () => { if (!item.board) return; selectLiveVehicle({ board: item.board, route: item.route, type: item.type, title: item.fullTitle || item.title, dirLabel: item.dirLabel || item.title || '', hasAc: !!item.hasAc, dist: item.dist }); switchMode('pay'); };
         list.appendChild(btn);
       });
