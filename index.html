@@ -1790,6 +1790,66 @@
       return segs;
     }
 
+    // Акуратне паралельне розведення ліній маршрутів (зі спрощенням вершин та обмеженням заломів на поворотах)
+    function offsetMultiSegmentsSmooth(multiSegs, offsetPx) {
+      if (!liveMap || !offsetPx || Math.abs(offsetPx) < 0.25) return multiSegs;
+      const z = liveMap.getZoom();
+      return multiSegs.map(seg => {
+        if (!Array.isArray(seg) || seg.length < 2) return seg;
+        let proj = seg.map(pt => liveMap.project(pt, z));
+        // Спрощуємо густі мікро-вершини перед зсувом, щоб не виникало гострих зубців і петель
+        if (L.LineUtil && typeof L.LineUtil.simplify === 'function' && proj.length > 3) {
+          proj = L.LineUtil.simplify(proj, 2.4);
+        }
+        if (proj.length < 2) return seg;
+
+        const shifted = [];
+        for (let i = 0; i < proj.length; i++) {
+          let n1x = 0, n1y = 0, has1 = false;
+          let n2x = 0, n2y = 0, has2 = false;
+          if (i > 0) {
+            const dx1 = proj[i].x - proj[i - 1].x, dy1 = proj[i].y - proj[i - 1].y;
+            const l1 = Math.hypot(dx1, dy1);
+            if (l1 > 0.5) { n1x = -dy1 / l1; n1y = dx1 / l1; has1 = true; }
+          }
+          if (i < proj.length - 1) {
+            const dx2 = proj[i + 1].x - proj[i].x, dy2 = proj[i + 1].y - proj[i].y;
+            const l2 = Math.hypot(dx2, dy2);
+            if (l2 > 0.5) { n2x = -dy2 / l2; n2y = dx2 / l2; has2 = true; }
+          }
+
+          let nx = 0, ny = 0, scale = 1;
+          if (has1 && has2) {
+            const dot = n1x * n2x + n1y * n2y;
+            if (dot < -0.65) {
+              // Гострий розворот (~180°): не витягуємо кут, беремо чисту нормаль першого ребра
+              nx = n1x; ny = n1y; scale = 1;
+            } else {
+              nx = n1x + n2x; ny = n1y + n2y;
+              const nLen = Math.hypot(nx, ny);
+              if (nLen > 0.001) {
+                nx /= nLen; ny /= nLen;
+                scale = Math.min(1.18, 1 / Math.max(0.7, Math.sqrt((1 + dot) * 0.5)));
+              }
+            }
+          } else if (has1) {
+            nx = n1x; ny = n1y;
+          } else if (has2) {
+            nx = n2x; ny = n2y;
+          }
+
+          if (nx !== 0 || ny !== 0) {
+            const ll = liveMap.unproject(L.point(proj[i].x + nx * offsetPx * scale, proj[i].y + ny * offsetPx * scale), z);
+            shifted.push([ll.lat, ll.lng]);
+          } else {
+            const ll = liveMap.unproject(proj[i], z);
+            shifted.push([ll.lat, ll.lng]);
+          }
+        }
+        return shifted;
+      });
+    }
+
     function createCrispRouteLayer(rawSegsOrPts, color, weightCore = 4.4, onClick = null) {
       const multiSegs = normalizeToMultiSegments(rawSegsOrPts);
       if (!multiSegs.length) return null;
@@ -1930,7 +1990,7 @@
       const visArrivals = getVisibleBoardArrivals();
       const activeRouteKeys = new Set(visArrivals.map(a => getRouteKeyNorm(a.type, a.route)));
 
-      // Малюємо чіткі двошарові траси строго по геометрії вулиць без викривлень
+      // Малюємо траси «Табло» у 2 шари: спершу всі підкладки-обводки знизу, потім усі кольорові лінії поруч зверху (як на схемі метро)
       const visibleBoardRoutes = [...(liveState.boardRoutes || [])].reverse().filter(br => {
         const rKey = getRouteKeyNorm(br.type, br.route);
         if (activeRouteKeys.size > 0 && !activeRouteKeys.has(rKey)) return false;
@@ -1938,15 +1998,45 @@
         return true;
       });
 
-      visibleBoardRoutes.forEach(br => {
-        const rawGeom = br.segments || br.pts;
-        const color = getBoardRouteColor(br.type, br.route);
-        const layer = createCrispRouteLayer(rawGeom, color, 4.4);
-        if (layer) {
-          layer.addTo(liveMap);
-          boardPolylines.push(layer);
+      const totalVis = visibleBoardRoutes.length;
+      const isDark = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark';
+      const casingColor = isDark ? 'rgba(9, 10, 14, 0.88)' : 'rgba(255, 255, 255, 0.92)';
+      const lineWeight = totalVis >= 3 ? 3.4 : (totalVis === 2 ? 3.8 : 4.4);
+      const stepPx = totalVis >= 4 ? 2.4 : 2.8;
+
+      const preparedRoutes = [];
+      visibleBoardRoutes.forEach((br, idx) => {
+        let multiSegs = normalizeToMultiSegments(br.segments || br.pts);
+        if (!multiSegs.length) return;
+        if (totalVis > 1) {
+          const rawOffset = (idx - (totalVis - 1) / 2) * stepPx;
+          const clampedOffset = Math.max(-6.4, Math.min(6.4, rawOffset));
+          multiSegs = offsetMultiSegmentsSmooth(multiSegs, clampedOffset);
         }
+        preparedRoutes.push({ multiSegs, color: getBoardRouteColor(br.type, br.route) });
       });
+
+      if (preparedRoutes.length > 0) {
+        const casings = preparedRoutes.map(pr => L.polyline(pr.multiSegs, {
+          color: casingColor,
+          weight: lineWeight + 2.2,
+          opacity: 0.86,
+          lineCap: 'round',
+          lineJoin: 'round',
+          smoothFactor: 0.7,
+          interactive: false
+        }));
+        const cores = preparedRoutes.map(pr => L.polyline(pr.multiSegs, {
+          color: pr.color,
+          weight: lineWeight,
+          opacity: 0.96,
+          lineCap: 'round',
+          lineJoin: 'round',
+          smoothFactor: 0.7
+        }));
+        const combinedGroup = L.layerGroup([...casings, ...cores]).addTo(liveMap);
+        boardPolylines.push(combinedGroup);
+      }
 
       // Ставимо маркер самої зупинки Табло + 4. Розумний fitBounds під «зупинку + найближчий борт» у видиму верхню частину карти
       const st = liveState.stop;
@@ -2090,6 +2180,11 @@
       });
       updateMapTiles(document.documentElement.getAttribute('data-theme') || 'dark');
       liveMap.on('zoomend moveend', renderCityStopsOnZoom);
+      liveMap.on('zoomend', () => {
+        if (activeMode === 'board' && boardPolylines.length > 0 && (liveState.boardRoutes || []).length > 1) {
+          syncBoardMapLayers(false);
+        }
+      });
 
       fetchAllCityStops();
       fetchAllCityVehicles(true);

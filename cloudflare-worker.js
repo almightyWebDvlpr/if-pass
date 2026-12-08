@@ -1278,13 +1278,88 @@ async function routeStopBranchOnStreets(branch) {
   return null;
 }
 
+async function appendUncoveredSpurSegments(rt, baseSegments) {
+  const stops = Array.isArray(rt?.stops) ? rt.stops : [];
+  if (!Array.isArray(baseSegments) || !baseSegments.length || stops.length < 2) return baseSegments;
+
+  // Збираємо опорні точки вже знайденої траси (з кроком для швидкості)
+  const basePts = [];
+  for (const seg of baseSegments) {
+    if (!Array.isArray(seg) || !seg.length) continue;
+    const step = seg.length > 60 ? 2 : 1;
+    for (let i = 0; i < seg.length; i += step) basePts.push(seg[i]);
+    basePts.push(seg[seg.length - 1]);
+  }
+  if (!basePts.length) return baseSegments;
+
+  // Знаходимо зупинки маршруту, які не покриті базовою лінією OSM (наприклад, вихідна гілка 55 до Міського кладовища)
+  const uncovered = [];
+  for (const st of stops) {
+    if (typeof st.lat !== 'number' || typeof st.lon !== 'number') continue;
+    let minD = Infinity;
+    for (let i = 0; i < basePts.length; i++) {
+      const d = haversineMeters(st.lat, st.lon, basePts[i][0], basePts[i][1]);
+      if (d < minD) minD = d;
+      if (minD <= 220) break;
+    }
+    if (minD > 220) {
+      // Дедуплікуємо парні зупинки на протилежних боках дороги (< 45 м)
+      const dup = uncovered.some(u => haversineMeters(u.lat, u.lon, st.lat, st.lon) <= 45);
+      if (!dup) uncovered.push(st);
+    }
+  }
+
+  if (!uncovered.length) return baseSegments;
+
+  // Знаходимо найближчу точку приєднання на базовій трасі для першої непокритої зупинки
+  let bestAnchor = null;
+  let bestPairDist = Infinity;
+  let startIdx = 0;
+  for (let uIdx = 0; uIdx < uncovered.length; uIdx++) {
+    const u = uncovered[uIdx];
+    for (let bIdx = 0; bIdx < basePts.length; bIdx++) {
+      const d = haversineMeters(u.lat, u.lon, basePts[bIdx][0], basePts[bIdx][1]);
+      if (d < bestPairDist) {
+        bestPairDist = d;
+        bestAnchor = { lat: basePts[bIdx][0], lon: basePts[bIdx][1] };
+        startIdx = uIdx;
+      }
+    }
+  }
+
+  if (!bestAnchor || bestPairDist > 6000) return baseSegments;
+
+  // Вибудовуємо непокриті зупинки послідовно від точки приєднання (nearest-neighbor без стрибків)
+  const remaining = uncovered.slice();
+  const ordered = [bestAnchor, remaining.splice(startIdx, 1)[0]];
+  while (remaining.length > 0) {
+    const last = ordered[ordered.length - 1];
+    let nearestI = 0, nearestD = Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const d = haversineMeters(last.lat, last.lon, remaining[i].lat, remaining[i].lon);
+      if (d < nearestD) { nearestD = d; nearestI = i; }
+    }
+    if (nearestD > 4200) break;
+    ordered.push(remaining.splice(nearestI, 1)[0]);
+  }
+
+  try {
+    const spurSeg = await routeStopBranchOnStreets(ordered);
+    if (Array.isArray(spurSeg) && spurSeg.length >= 4) {
+      return [...baseSegments, spurSeg];
+    }
+  } catch {}
+
+  return baseSegments;
+}
+
 async function getStreetAccurateSegments(rt) {
   if (!rt) return [];
-  const memKey = `v27:${rt.id}`;
+  const memKey = `v38:${rt.id}`;
   const memHit = cachedRoadPaths.get(memKey);
   if (memHit && Date.now() < memHit.exp) return memHit.segments;
 
-  const edgeCacheReq = new Request(`https://if-route-seg-cache.local/v27/route-${encodeURIComponent(String(rt.id))}.json`);
+  const edgeCacheReq = new Request(`https://if-route-seg-cache.local/v38/route-${encodeURIComponent(String(rt.id))}.json`);
   try {
     if (typeof caches !== 'undefined' && caches.default) {
       const hit = await caches.default.match(edgeCacheReq);
@@ -1304,6 +1379,10 @@ async function getStreetAccurateSegments(rt) {
   try {
     const osmRels = await loadOsmTransitRelations();
     segments = matchOsmSegmentsForRoute(rt, osmRels);
+    if (segments && segments.length > 0) {
+      // Домальовуємо по дорогах відгалуження/зупинки, яких немає в OSM (напр., гілка №55 до Міського кладовища)
+      segments = await appendUncoveredSpurSegments(rt, segments);
+    }
   } catch {}
 
   // 2. Якщо в DozoR є власні закодовані полілінії
