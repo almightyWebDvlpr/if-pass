@@ -1583,10 +1583,10 @@
           st.curLon = st.fromLon + (st.toLon - st.fromLon) * smoothT;
           mk.setLatLng([st.curLat, st.curLon]);
           if (t < 1) hasActiveMotion = true;
-        } else if (st.spd >= 7 && !st.isStale && elapsed < st.durMs + 4200) {
-          // М'який dead-reckoning за поточною швидкістю та азимутом (обмежено до 22 м, щоб не з'їжджати з дороги)
+        } else if (st.spd >= 7 && !st.isStale && elapsed < st.durMs + 1800) {
+          // М'який dead-reckoning за поточною швидкістю та азимутом (обмежено до 12 м під 5-сек інтервал)
           const extraSec = Math.max(0, (elapsed - (st.glideDist >= 2.5 ? st.durMs : 0)) / 1000);
-          const projMeters = Math.min(22, (st.spd / 3.6) * 0.42 * extraSec);
+          const projMeters = Math.min(12, (st.spd / 3.6) * 0.35 * extraSec);
           if (projMeters >= 0.6) {
             const [pLat, pLon] = projectPointByMeters(st.toLat, st.toLon, st.bearing, projMeters);
             st.curLat = pLat;
@@ -2019,11 +2019,30 @@
       stopVehicleAnimationLoop();
     }
 
+    function getActiveTargetRouteIds() {
+      const ids = new Set();
+      if (activeMode === 'schedule' && currentRouteDetail) {
+        const cand = currentRouteDetail.dozorId != null ? String(currentRouteDetail.dozorId) : String(currentRouteDetail.id || '');
+        if (/^\d+$/.test(cand)) ids.add(cand);
+        return Array.from(ids);
+      }
+      if (activeMode === 'board') {
+        (liveState.boardRoutes || []).forEach(br => {
+          if (br?.rId != null && /^\d+$/.test(String(br.rId))) ids.add(String(br.rId));
+        });
+        (liveState.arrivals || []).forEach(a => {
+          if (a?.rId != null && /^\d+$/.test(String(a.rId))) ids.add(String(a.rId));
+        });
+        return Array.from(ids).slice(0, 16);
+      }
+      return [];
+    }
+
     function runLivePollTick() {
       if (document.hidden) return;
       pollTickCount++;
-      fetchAllCityVehicles();
-      if (activeMode === 'board' && pollTickCount % 2 === 0 && !liveState.scanning) {
+      fetchAllCityVehicles(false);
+      if (activeMode === 'board' && pollTickCount % 3 === 0 && !liveState.scanning) {
         if (liveState.manualStopId) loadBoardByStopId(liveState.manualStopId, false);
         else if (lastCoords) fetchNearbyByCoords(lastCoords.lat, lastCoords.lon, null, null, 'gps', false);
       }
@@ -2032,7 +2051,7 @@
     function startLivePolling() {
       if (document.hidden) return;
       if (livePollTimer) clearInterval(livePollTimer);
-      livePollTimer = setInterval(runLivePollTick, 12000);
+      livePollTimer = setInterval(runLivePollTick, 5000);
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -2091,15 +2110,33 @@
       const workerUrl = getWorkerUrl();
       if (!workerUrl || !liveMap) return;
       const ctrl = beginAbortableFetch('liveVehicles');
+      const targetRIds = getActiveTargetRouteIds();
       try {
         const qs = new URLSearchParams({ action: 'live' });
+        if (targetRIds.length > 0) qs.set('rIds', targetRIds.join(','));
         if (lastCoords) { qs.set('lat', lastCoords.lat.toFixed(6)); qs.set('lon', lastCoords.lon.toFixed(6)); }
         const res = await fetch(`${workerUrl}?${qs.toString()}`, { signal: ctrl.signal });
         const data = await res.json();
         if (!isCurrentFetchController('liveVehicles', ctrl)) return;
         if (res.ok && data.ok && Array.isArray(data.vehicles)) {
           lastLivePollAt = Date.now();
-          allCityVehicles = data.vehicles;
+          if (data.targeted && Array.isArray(data.rIds) && data.rIds.length > 0) {
+            const rIdSet = new Set(data.rIds.map(String));
+            const keptOthers = (allCityVehicles || []).filter(v => !rIdSet.has(String(v.rId)));
+            allCityVehicles = [...keptOthers, ...data.vehicles];
+
+            // Живе 5-секундне оновлення бейджів бортів на відкритому маршруті в «Розкладі»
+            if (activeMode === 'schedule' && currentRouteDetail) {
+              const curDozorId = currentRouteDetail.dozorId != null ? String(currentRouteDetail.dozorId) : String(currentRouteDetail.id || '');
+              if (curDozorId && rIdSet.has(curDozorId)) {
+                currentRouteDetail.vehicles = data.vehicles.filter(v => String(v.rId) === curDozorId);
+                renderRouteDetailBoards(currentRouteDetail);
+              }
+            }
+          } else {
+            allCityVehicles = data.vehicles;
+          }
+
           if (liveState.selectedVehicle) {
             const fresh = allCityVehicles.find(x => x.board === liveState.selectedVehicle.board);
             if (fresh) {
@@ -2156,6 +2193,10 @@
         // У вкладці «Табло» показуємо на карті в реальному часі саме ті маршрути й борти, які увімкнені на табло та в легенді
         const visArrivals = getVisibleBoardArrivals().filter(a => !hiddenBoardRouteKeys.has(getRouteKeyNorm(a.type, a.route)));
         const allowedRoutes = new Set(visArrivals.map(a => getRouteKeyNorm(a.type, a.route)));
+        (liveState.boardRoutes || []).forEach(br => {
+          const rk = getRouteKeyNorm(br.type, br.route);
+          if (!hiddenBoardRouteKeys.has(rk) && liveState.boardDirFilter === 'all') allowedRoutes.add(rk);
+        });
         const etaByBoard = new Map();
         visArrivals.forEach(a => {
           if (a.board && (!etaByBoard.has(String(a.board)) || a.eta < etaByBoard.get(String(a.board)))) {
@@ -2269,20 +2310,20 @@
               curLat: v.lat, curLon: v.lon,
               glideDist: 0,
               startPerf: nowPerf,
-              durMs: 11200,
+              durMs: 4800,
               spd: spdNum,
               bearing: deg,
               isStale
             });
           } else {
-            // Плавна інтерполяція між поточною екранною точкою та новою GPS-точкою впродовж 11.2 с
+            // Плавна інтерполяція між поточною екранною точкою та новою GPS-точкою впродовж 4.8 с
             vehicleMotionMap.set(key, {
               fromLat: curLat, fromLon: curLon,
               toLat: v.lat, toLon: v.lon,
               curLat, curLon,
               glideDist,
               startPerf: nowPerf,
-              durMs: 11200,
+              durMs: 4800,
               spd: spdNum,
               bearing: deg,
               isStale
@@ -2303,7 +2344,7 @@
             curLat: v.lat, curLon: v.lon,
             glideDist: 0,
             startPerf: nowPerf,
-            durMs: 11200,
+            durMs: 4800,
             spd: spdNum,
             bearing: deg,
             isStale
@@ -2644,6 +2685,7 @@
       } else {
         renderRealMapMarkers();
       }
+      fetchAllCityVehicles(true);
     }
 
     function switchRouteSubtab(tab) {
@@ -3030,6 +3072,61 @@
       dirBtn.classList.remove('loading');
     }
 
+    function renderRouteDetailBoards(rt) {
+      if (!rt) return;
+      const tr = isTrolleyType(rt.type);
+      const kickerEl = document.getElementById('rdKicker');
+      const boardsSec = document.getElementById('rdBoardsSection');
+      const boardsList = document.getElementById('rdBoardsList');
+      const vehicles = Array.isArray(rt.vehicles) ? rt.vehicles : [];
+      const vCount = vehicles.length;
+
+      if (kickerEl) {
+        if (vCount > 0) { kickerEl.className = 'stop-kicker'; kickerEl.textContent = `● На лінії зараз: ${vCount} борт.`; }
+        else { kickerEl.className = 'stop-kicker offline'; kickerEl.textContent = '○ Наразі немає бортів на лінії'; }
+      }
+      if (!boardsSec || !boardsList) return;
+      if (vCount === 0) {
+        boardsSec.style.display = 'none';
+        boardsList.innerHTML = '';
+        return;
+      }
+
+      boardsSec.style.display = 'flex';
+      boardsList.innerHTML = '';
+      const routeEndpoints = parseDirectionEndpoints(rt.title || '');
+      vehicles.forEach(v => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `vehicle-chip ${tr ? 'trolley' : 'bus'}`;
+        const vStale = getVehicleStaleMinutes(v);
+        const vStatusTxt = vStale >= 2 ? `сигнал ${vStale} хв тому` : (v.spd > 0 ? v.spd + ' км/год' : 'стоїть');
+        const vAc = vehicleHasAc(v);
+
+        let resolvedDir = String(v.dirLabel || '').trim();
+        if (!resolvedDir) {
+          const liveHit = (allCityVehicles || []).find(x => String(x.board) === String(v.board));
+          if (liveHit?.dirLabel) resolvedDir = String(liveHit.dirLabel).trim();
+        }
+        if (!resolvedDir && typeof v.lat === 'number' && typeof v.lon === 'number' && Array.isArray(rt.stops) && rt.stops.length >= 2) {
+          const firstSt = rt.stops[0];
+          const lastSt = rt.stops[rt.stops.length - 1];
+          const dStart = distMetersSimple(v.lat, v.lon, firstSt.lat, firstSt.lon);
+          const dEnd = distMetersSimple(v.lat, v.lon, lastSt.lat, lastSt.lon);
+          resolvedDir = dStart <= dEnd
+            ? (routeEndpoints.to || prettifyStopName(lastSt.name))
+            : (routeEndpoints.from || prettifyStopName(firstSt.name));
+        }
+        const rawDir = prettifyStopName(resolvedDir);
+        const cleanDirLabel = rawDir ? (rawDir.startsWith('→') ? rawDir : `→ ${rawDir}`) : '';
+        const dirChipHtml = cleanDirLabel ? `<span class="v-dir">${escapeHtml(cleanDirLabel)}</span>` : '';
+
+        b.innerHTML = `<span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span><span class="v-board">${escapeHtml(v.board)}</span>${renderAcBadgeHtml(vAc, true)}${dirChipHtml}<span class="v-dist">${vStatusTxt}</span>`;
+        b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dirLabel: cleanDirLabel || v.dirLabel || '', hasAc: vAc, dist: null }); switchMode('pay'); };
+        boardsList.appendChild(b);
+      });
+    }
+
     async function openRouteDetail(routeSummary) {
       vibrate(6);
       document.getElementById('scheduleListWrap').style.display = 'none';
@@ -3080,47 +3177,7 @@
         currentRouteDetail = rt;
         saveOfflineRouteDetail(routeSummary.id, rt);
 
-        const vCount = (rt.vehicles || []).length;
-        if (vCount > 0) { kickerEl.className = 'stop-kicker'; kickerEl.textContent = `● На лінії зараз: ${vCount} борт.`; }
-        else { kickerEl.className = 'stop-kicker offline'; kickerEl.textContent = '○ Наразі немає бортів на лінії'; }
-
-        const boardsSec = document.getElementById('rdBoardsSection'), boardsList = document.getElementById('rdBoardsList');
-        if (vCount > 0) {
-          boardsSec.style.display = 'flex';
-          boardsList.innerHTML = '';
-          const routeEndpoints = parseDirectionEndpoints(rt.title || '');
-          rt.vehicles.forEach(v => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.className = `vehicle-chip ${tr ? 'trolley' : 'bus'}`;
-            const vStale = getVehicleStaleMinutes(v);
-            const vStatusTxt = vStale >= 2 ? `сигнал ${vStale} хв тому` : (v.spd > 0 ? v.spd + ' км/год' : 'стоїть');
-            const vAc = vehicleHasAc(v);
-
-            // Визначаємо напрямок руху борту: з воркера -> з живого списку міста -> за координатами відносно кінцевих
-            let resolvedDir = String(v.dirLabel || '').trim();
-            if (!resolvedDir) {
-              const liveHit = (allCityVehicles || []).find(x => String(x.board) === String(v.board));
-              if (liveHit?.dirLabel) resolvedDir = String(liveHit.dirLabel).trim();
-            }
-            if (!resolvedDir && typeof v.lat === 'number' && typeof v.lon === 'number' && Array.isArray(rt.stops) && rt.stops.length >= 2) {
-              const firstSt = rt.stops[0];
-              const lastSt = rt.stops[rt.stops.length - 1];
-              const dStart = distMetersSimple(v.lat, v.lon, firstSt.lat, firstSt.lon);
-              const dEnd = distMetersSimple(v.lat, v.lon, lastSt.lat, lastSt.lon);
-              resolvedDir = dStart <= dEnd
-                ? (routeEndpoints.to || prettifyStopName(lastSt.name))
-                : (routeEndpoints.from || prettifyStopName(firstSt.name));
-            }
-            const rawDir = prettifyStopName(resolvedDir);
-            const cleanDirLabel = rawDir ? (rawDir.startsWith('→') ? rawDir : `→ ${rawDir}`) : '';
-            const dirChipHtml = cleanDirLabel ? `<span class="v-dir">${escapeHtml(cleanDirLabel)}</span>` : '';
-
-            b.innerHTML = `<span class="v-tag">${typeIcon(rt.type)}${escapeHtml(rt.ref)}</span><span class="v-board">${escapeHtml(v.board)}</span>${renderAcBadgeHtml(vAc, true)}${dirChipHtml}<span class="v-dist">${vStatusTxt}</span>`;
-            b.onclick = () => { selectLiveVehicle({ board: v.board, route: rt.ref, type: rt.type, title: rt.title, dirLabel: cleanDirLabel || v.dirLabel || '', hasAc: vAc, dist: null }); switchMode('pay'); };
-            boardsList.appendChild(b);
-          });
-        }
+        renderRouteDetailBoards(rt);
 
         selectedDayIdx = pickDefaultDayIndex(rt.schedule?.days || []);
         document.getElementById('rdTabSched').classList.add('active');
@@ -3252,7 +3309,7 @@
         liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
         liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
         liveState.boardRoutes = Array.isArray(data.boardRoutes) ? data.boardRoutes : [];
-        renderStopBoard(); renderLiveVehicles(); if (activeMode === 'board') syncBoardMapLayers(shouldFitView || isNewStop);
+        renderStopBoard(); renderLiveVehicles(); if (activeMode === 'board') { syncBoardMapLayers(shouldFitView || isNewStop); fetchAllCityVehicles(isNewStop); }
       } catch (err) {
         if (isAbortError(err) || !isCurrentFetchController('stopBoard', ctrl)) return;
         document.getElementById('arrivalsList').innerHTML = '<div class="board-empty">Не вдалося завантажити дані зупинки.</div>';

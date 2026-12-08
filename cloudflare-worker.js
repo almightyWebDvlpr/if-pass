@@ -832,6 +832,8 @@ async function getRouteScheduleFromRozklad(type, ref, customPath = '', catalogSt
 
 let cachedLiveVehicles = null;
 let cachedLiveExp = 0;
+let cachedLiveUpdatedAt = 0;
+const cachedTargetedLive = new Map();
 const cachedRoadPaths = new Map();
 
 function safeJsonParse(text) {
@@ -1477,15 +1479,44 @@ async function buildMergedRoutesList(catalog) {
   });
 }
 
-async function fetchDevicesBatch(cookie, idsBatch) {
-  if (!idsBatch.length) return [];
-  try {
-    const r = await fetchWithTimeout(`${DOZOR_BASE}/data?t=2&p=${idsBatch.join(',')}`, { headers: { 'Cookie': cookie, 'Referer': `${DOZOR_BASE}/ua`, 'X-Requested-With': 'XMLHttpRequest', 'User-Agent': UA } }, 6000);
+async function fetchDevicesBatchEx(cookie, idsBatch, retryWithFreshCookie = false) {
+  if (!idsBatch.length) return { ok: true, data: [] };
+  const doCall = async ck => {
+    const r = await fetchWithTimeout(`${DOZOR_BASE}/data?t=2&p=${idsBatch.join(',')}`, {
+      headers: {
+        'Cookie': ck,
+        'Referer': `${DOZOR_BASE}/ua`,
+        'X-Requested-With': 'XMLHttpRequest',
+        'User-Agent': UA
+      }
+    }, 5200);
+    if (!r.ok) return { ok: false, data: [] };
     const parsed = safeJsonParse(await r.text());
-    return Array.isArray(parsed?.data) ? parsed.data : [];
+    if (Array.isArray(parsed?.data)) return { ok: true, data: parsed.data };
+    return { ok: false, data: [] };
+  };
+  try {
+    const first = await doCall(cookie);
+    if (first.ok) return first;
+    if (retryWithFreshCookie) {
+      const freshCookie = await ensureCookie(true);
+      return await doCall(freshCookie);
+    }
+    return first;
   } catch {
-    return [];
+    if (retryWithFreshCookie) {
+      try {
+        const freshCookie = await ensureCookie(true);
+        return await doCall(freshCookie);
+      } catch {}
+    }
+    return { ok: false, data: [] };
   }
+}
+
+async function fetchDevicesBatch(cookie, idsBatch) {
+  const res = await fetchDevicesBatchEx(cookie, idsBatch, false);
+  return res.data;
 }
 
 async function fetchStopArrivalsByStop(cookie, stopIds) {
@@ -1916,6 +1947,92 @@ export default {
       }
 
       if (action === 'live') {
+        const rIdsParam = (url.searchParams.get('rIds') || '').trim();
+        const hasCoord = Number.isFinite(latParam) && Number.isFinite(lonParam);
+
+        const buildLiveVehiclesFromGroups = groupList => {
+          const out = [];
+          for (const grp of groupList) {
+            const rId = grp.rId ?? grp.aId ?? grp.id;
+            const rt = catalog.routes.get(String(rId));
+            if (!rt) continue;
+            for (const dev of (grp.dvs || [])) {
+              const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat;
+              const vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng;
+              if (typeof vLat !== 'number' || typeof vLon !== 'number') continue;
+              const gNb = String(dev.gNb || dev.bNb || '').trim();
+              const board = extractBoardNumber(gNb);
+              if (!board) continue;
+              const freshMeta = evaluateVehicleFreshness(rt, dev, vLat, vLon, board);
+              const liveDev = {
+                id: dev.id,
+                rId: Number(rId) || rId,
+                board,
+                plate: gNb,
+                route: rt.ref,
+                type: rt.type,
+                title: rt.title,
+                lat: vLat,
+                lon: vLon,
+                dist: null,
+                spd: typeof dev.spd === 'number' ? dev.spd : 0,
+                azi: typeof dev.azi === 'number' ? dev.azi : null,
+                atTerminus: freshMeta.atTerminus,
+                signalAgeSec: freshMeta.signalAgeSec,
+                staleMin: freshMeta.staleMin,
+                hasAc: detectVehicleAc(dev)
+              };
+              liveDev.dirLabel = resolveArrivalDirection(rt, null, liveDev);
+              out.push(liveDev);
+            }
+          }
+          return out;
+        };
+
+        // Точковий режим: опитуємо в DozoR лише 1–16 потрібних маршрутів одним швидким запитом (як офіційний DozoR)
+        if (rIdsParam) {
+          const requestedIds = Array.from(new Set(
+            rIdsParam.split(',').map(s => s.trim()).filter(s => /^\d+$/.test(s) && catalog.routes.has(s))
+          )).slice(0, 16);
+
+          if (requestedIds.length > 0) {
+            const cacheKey = requestedIds.slice().sort().join(',');
+            const cachedHit = cachedTargetedLive.get(cacheKey);
+            let targetedVehicles = null;
+
+            if (cachedHit && Date.now() < cachedHit.exp) {
+              targetedVehicles = cachedHit.vehicles;
+            } else {
+              try {
+                const cookie = await ensureCookie(false);
+                const resEx = await fetchDevicesBatchEx(cookie, requestedIds, true);
+                if (resEx.ok) {
+                  targetedVehicles = buildLiveVehiclesFromGroups(resEx.data);
+                  cachedTargetedLive.set(cacheKey, { vehicles: targetedVehicles, exp: Date.now() + 2500 });
+                  if (cachedTargetedLive.size > 40) {
+                    const nowTs = Date.now();
+                    for (const [k, val] of cachedTargetedLive.entries()) {
+                      if (nowTs >= val.exp + 15000) cachedTargetedLive.delete(k);
+                    }
+                  }
+                } else if (cachedHit) {
+                  targetedVehicles = cachedHit.vehicles;
+                }
+              } catch {
+                if (cachedHit) targetedVehicles = cachedHit.vehicles;
+              }
+            }
+
+            if (Array.isArray(targetedVehicles)) {
+              const outVehicles = hasCoord
+                ? targetedVehicles.map(v => ({ ...v, dist: haversineMeters(latParam, lonParam, v.lat, v.lon) }))
+                : targetedVehicles;
+              return new Response(JSON.stringify({ ok: true, targeted: true, rIds: requestedIds, vehicles: outVehicles }), { headers: CORS_HEADERS });
+            }
+          }
+        }
+
+        // Загальноміський режим: короткий кеш 3.5 с + захист від зникнення бортів при таймауті окремого пакета
         let baseVehicles = cachedLiveVehicles;
         if (!baseVehicles || Date.now() >= cachedLiveExp) {
           try {
@@ -1923,38 +2040,38 @@ export default {
             const ids = catalog.allDozorIds;
             const chunks = [];
             for (let i = 0; i < ids.length; i += 10) chunks.push(ids.slice(i, i + 10));
-            const batchResults = await Promise.all(chunks.map(ch => fetchDevicesBatch(cookie, ch)));
+            const batchResults = await Promise.all(chunks.map(ch => fetchDevicesBatchEx(cookie, ch, false)));
             const fresh = [];
-            for (const groupList of batchResults) {
-              for (const grp of groupList) {
-                const rId = grp.rId ?? grp.aId ?? grp.id, rt = catalog.routes.get(String(rId));
-                if (!rt) continue;
-                for (const dev of (grp.dvs || [])) {
-                  const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng;
-                  if (typeof vLat !== 'number' || typeof vLon !== 'number') continue;
-                  const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
-                  if (!board) continue;
-                  const freshMeta = evaluateVehicleFreshness(rt, dev, vLat, vLon, board);
-                  const liveDev = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist: null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: freshMeta.atTerminus, signalAgeSec: freshMeta.signalAgeSec, staleMin: freshMeta.staleMin, hasAc: detectVehicleAc(dev, board, rt.type) };
-                  liveDev.dirLabel = resolveArrivalDirection(rt, null, liveDev);
-                  fresh.push(liveDev);
+            const prevAgeMs = Date.now() - cachedLiveUpdatedAt;
+            const canReuseFailedChunk = Array.isArray(cachedLiveVehicles) && prevAgeMs < 35000;
+            let anyChunkOk = false;
+
+            batchResults.forEach((resEx, idx) => {
+              if (resEx.ok) {
+                anyChunkOk = true;
+                fresh.push(...buildLiveVehiclesFromGroups(resEx.data));
+              } else if (canReuseFailedChunk) {
+                const failedSet = new Set(chunks[idx].map(String));
+                for (const pv of cachedLiveVehicles) {
+                  if (failedSet.has(String(pv.rId))) fresh.push(pv);
                 }
               }
-            }
-            if (fresh.length > 0 || !cachedLiveVehicles) {
+            });
+
+            if (anyChunkOk || !cachedLiveVehicles) {
               baseVehicles = fresh;
               cachedLiveVehicles = fresh;
-              cachedLiveExp = Date.now() + 6000;
+              cachedLiveUpdatedAt = Date.now();
+              cachedLiveExp = Date.now() + 3500;
             }
           } catch {
             baseVehicles = cachedLiveVehicles || [];
           }
         }
-        const hasCoord = Number.isFinite(latParam) && Number.isFinite(lonParam);
         const allVehicles = hasCoord
           ? baseVehicles.map(v => ({ ...v, dist: haversineMeters(latParam, lonParam, v.lat, v.lon) }))
           : baseVehicles;
-        return new Response(JSON.stringify({ ok: true, vehicles: allVehicles }), { headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ ok: true, targeted: false, vehicles: allVehicles }), { headers: CORS_HEADERS });
       }
 
       if (action === 'routes') {
@@ -1979,7 +2096,7 @@ export default {
           let title = vRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : vRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище (вихідні дні)' : `Маршрут №${vRef}`;
           try { const idx = await getRozkladRouteIndex(); const hit = idx.byTypeAndRef.get(`${vType}:${vRef}`) || idx.byRefOnly.get(vRef); if (hit?.title) title = decodeHtmlEntities(hit.title); } catch {}
           const rozPathPts = baseDozorRoute ? await getStreetAccurateSegments(baseDozorRoute) : [];
-          return new Response(JSON.stringify({ ok: true, route: { id: routeIdParam, ref: vRef, type: vType, title, stops: baseDozorRoute ? baseDozorRoute.stops : [], pathPts: rozPathPts, vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
+          return new Response(JSON.stringify({ ok: true, route: { id: routeIdParam, dozorId: baseDozorRoute ? baseDozorRoute.dozorId : null, ref: vRef, type: vType, title, stops: baseDozorRoute ? baseDozorRoute.stops : [], pathPts: rozPathPts, vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
         }
 
         const rt = catalog.routes.get(String(routeIdParam));
@@ -1994,7 +2111,7 @@ export default {
         const seenStopNames = new Set(), uniqueStops = [];
         for (const s of rt.stops) { const k = normText(s.name); if (!s.name || seenStopNames.has(k)) continue; seenStopNames.add(k); uniqueStops.push({ id: s.id, name: s.name, lat: s.lat, lon: s.lon }); }
         const pathPts = await getStreetAccurateSegments(rt);
-        return new Response(JSON.stringify({ ok: true, route: { id: rt.id, ref: rt.ref, type: rt.type, title: rt.title, stops: uniqueStops, pathPts, vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ ok: true, route: { id: rt.id, dozorId: rt.dozorId, ref: rt.ref, type: rt.type, title: rt.title, stops: uniqueStops, pathPts, vehicles: activeVehicles, schedule } }), { headers: CORS_HEADERS });
       }
 
       if (action === 'all_stops') {
@@ -2232,7 +2349,7 @@ export default {
         const brt = catalog.routes.get(brId);
         if (!brt || !Array.isArray(brt.stops) || brt.stops.length < 2) return null;
         const segments = await getStreetAccurateSegments(brt);
-        return { route: brt.ref, type: brt.type, segments, pts: segments };
+        return { rId: brt.dozorId, route: brt.ref, type: brt.type, segments, pts: segments };
       }))).filter(Boolean);
       return new Response(JSON.stringify({ ok: true, city: CITY_SLUG, checkedRoutes: candidateIds.length, stop: nearestStop, vehicles: vehicles.slice(0, 24), arrivals: finalArrivals, boardRoutes }), { headers: CORS_HEADERS });
     } catch (err) {
