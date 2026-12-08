@@ -1,4 +1,4 @@
-const CACHE_NAME = 'if-pass-v41';
+const CACHE_NAME = 'if-pass-v42';
 const ASSETS = [
   './',
   './index.html',
@@ -11,11 +11,19 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', event => {
@@ -25,7 +33,7 @@ self.addEventListener('fetch', event => {
     const isHtml = event.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
     if (isHtml) {
       event.respondWith(
-        fetch(event.request).then(resp => {
+        fetch(new Request(event.request, { cache: 'no-cache' })).then(resp => {
           if (resp && resp.status === 200) {
             const clone = resp.clone();
             caches.open(CACHE_NAME).then(c => c.put(url.pathname, clone));

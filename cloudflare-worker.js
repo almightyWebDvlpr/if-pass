@@ -814,6 +814,152 @@ function extractDayDepartureMins(schedule, isWeekend) {
   return out.sort((a, b) => a - b);
 }
 
+const cachedRouteWindows = new Map();
+
+function parseOffsetMin(rawOff) {
+  const n = parseInt(String(rawOff || '').replace(/\D+/g, ''), 10);
+  return Number.isFinite(n) && n >= 0 && n <= 120 ? n : null;
+}
+
+function summarizeDirectionWindow(sched, isWeekend) {
+  if (!sched || !sched.found) return null;
+  const deps = extractDayDepartureMins(sched, isWeekend);
+  if (!deps.length) return { activeToday: false, firstDep: null, lastDep: null, maxOffset: 0, stops: [] };
+  const stops = Array.isArray(sched.rozkladStops) ? sched.rozkladStops : [];
+  let maxOffset = 0;
+  for (const st of stops) {
+    const off = parseOffsetMin(st.offset);
+    if (off != null && off > maxOffset) maxOffset = off;
+  }
+  if (maxOffset < 18) maxOffset = Math.min(44, Math.max(24, stops.length * 1.45));
+  return {
+    activeToday: true,
+    firstDep: deps[0],
+    lastDep: deps[deps.length - 1],
+    maxOffset: Math.round(maxOffset),
+    stops
+  };
+}
+
+async function getRouteOperatingWindow(rt, isWeekend, allowNetworkFetch = false) {
+  if (!rt) return null;
+  const normRef = normalizeRefKey(rt.ref);
+  const rule = getSpecialRouteRule(normRef);
+  if (rule) {
+    if ((isWeekend && rule.noWeekend) || (!isWeekend && rule.noWork)) {
+      return { found: true, activeToday: false, dirs: [] };
+    }
+  }
+
+  const winKey = `${rt.type}:${normRef}:${isWeekend ? 'wknd' : 'work'}`;
+  const memWin = cachedRouteWindows.get(winKey);
+  if (memWin && Date.now() < memWin.exp) return memWin.win;
+
+  const defCache = cachedRozkladSchedules.get(`${rt.type}:${normRef}:default`);
+  if (!allowNetworkFetch && !defCache) return null;
+
+  try {
+    const fwd = await getRouteScheduleFromRozklad(rt.type, normRef, '', []);
+    if (!fwd || !fwd.found) {
+      const notFoundWin = { found: false, activeToday: true, dirs: [] };
+      cachedRouteWindows.set(winKey, { exp: Date.now() + 2 * 60 * 60 * 1000, win: notFoundWin });
+      return notFoundWin;
+    }
+    let rev = null;
+    if (fwd.reversePath) {
+      const revCacheKey = `${rt.type}:${normRef}:${fwd.reversePath}`;
+      if (allowNetworkFetch || cachedRozkladSchedules.has(revCacheKey)) {
+        rev = await getRouteScheduleFromRozklad(rt.type, normRef, fwd.reversePath, []);
+      }
+    }
+
+    const dirs = [
+      summarizeDirectionWindow(fwd, isWeekend),
+      rev ? summarizeDirectionWindow(rev, isWeekend) : null
+    ].filter(Boolean);
+
+    const activeDirs = dirs.filter(d => d.activeToday);
+    const win = {
+      found: true,
+      activeToday: activeDirs.length > 0,
+      dirs: activeDirs
+    };
+    cachedRouteWindows.set(winKey, { exp: Date.now() + 4 * 60 * 60 * 1000, win });
+    if (cachedRouteWindows.size > 160) {
+      const firstK = cachedRouteWindows.keys().next().value;
+      if (firstK) cachedRouteWindows.delete(firstK);
+    }
+    return win;
+  } catch {
+    return null;
+  }
+}
+
+function isNightCurfewWindow(totalMins) {
+  // З 23:10 до 05:20 громадський транспорт в Івано-Франківську не курсує
+  return totalMins >= (23 * 60 + 10) || totalMins < (5 * 60 + 20);
+}
+
+function isArrivalWithinOperatingHours(rt, win, stopNameNorm, finalEta, dev, gpsCalc, kyivNow) {
+  const nowM = kyivNow.totalMins;
+  if (isNightCurfewWindow(nowM)) return false;
+
+  const expPass = nowM + Math.max(0, finalEta || 0);
+  // Жоден рейс міського транспорту ІФ не прибуває на зупинки у вікні 23:15 – 05:25
+  if (expPass >= (23 * 60 + 15) || expPass < (5 * 60 + 25)) return false;
+
+  const spd = typeof dev?.spd === 'number' ? dev.spd : 0;
+  const isMoving = spd >= 4 && (dev?.staleMin || 0) < 2;
+  const isStationaryAtTerminus = !!(gpsCalc?.atTerminus && spd <= 1);
+
+  if (win && win.found) {
+    if (!win.activeToday || !win.dirs.length) return false;
+
+    let maxLastDep = 0;
+    let minFirstDep = Infinity;
+    let bestStopLastPass = null;
+    let maxRouteEndPass = 0;
+
+    for (const d of win.dirs) {
+      if (d.lastDep > maxLastDep) maxLastDep = d.lastDep;
+      if (d.firstDep < minFirstDep) minFirstDep = d.firstDep;
+      const routeEnd = d.lastDep + d.maxOffset;
+      if (routeEnd > maxRouteEndPass) maxRouteEndPass = routeEnd;
+
+      if (stopNameNorm && Array.isArray(d.stops) && d.stops.length) {
+        const hit = d.stops.find(rs => {
+          const rn = normText(rs.name);
+          return rn === stopNameNorm || (stopNameNorm.length >= 5 && (rn.includes(stopNameNorm) || stopNameNorm.includes(rn)));
+        });
+        const off = hit ? parseOffsetMin(hit.offset) : null;
+        if (off != null) {
+          const passAtStop = d.lastDep + off;
+          if (bestStopLastPass == null || passAtStop > bestStopLastPass) bestStopLastPass = passAtStop;
+        }
+      }
+    }
+
+    // Якщо борт стоїть на кінцевій (spd <= 1) вже після останнього планового відправлення + 8 хв — нових рейсів сьогодні більше не буде
+    if (isStationaryAtTerminus && nowM > maxLastDep + 8) return false;
+
+    const effectiveLastPass = bestStopLastPass != null ? bestStopLastPass : maxRouteEndPass;
+    const graceMin = isMoving ? 16 : 8;
+    if (expPass > effectiveLastPass + graceMin) return false;
+
+    // Ранковий захист: не показувати прогрів бортів у депо за 20+ хв до першого виїзду
+    if (Number.isFinite(minFirstDep) && nowM < minFirstDep - 12 && !isMoving) return false;
+    return true;
+  }
+
+  // Резервні правила для маршрутів без графіка на if.rozklad.in.ua (приватні перевізники)
+  if (nowM >= (22 * 60 + 30)) {
+    if (!dev || !isMoving || isStationaryAtTerminus) return false;
+    if (expPass > (22 * 60 + 55)) return false;
+  }
+  if (nowM < (5 * 60 + 45) && (!dev || !isMoving)) return false;
+  return true;
+}
+
 async function getRouteScheduleFromRozklad(type, ref, customPath = '', catalogStops = []) {
   const normRef = normalizeRefKey(ref);
   const rule = getSpecialRouteRule(normRef);
@@ -1869,7 +2015,8 @@ function computeLiveGpsEta(rt, dev, targetStopId) {
   if (sIdx === -1) return null;
 
   const proj = projectVehicleOnRoute(rt, dev);
-  if (!proj || proj.distToNearestStop > 1200) return null;
+  const maxCorridorM = (dev.spd || 0) >= 4 ? 460 : 260;
+  if (!proj || proj.distToNearestStop > maxCorridorM) return null;
 
   const N = stops.length;
   const vIdx = proj.vIdx;
@@ -2177,11 +2324,50 @@ function extractDozorPacketAgeSec(dev, nowMs) {
   return Math.max(0, diffSec);
 }
 
+function checkDepotOrOffRouteParked(rt, vLat, vLon, spd) {
+  if (typeof vLat !== 'number' || typeof vLon !== 'number') return { inDepot: false, offRouteParked: false };
+  const stops = Array.isArray(rt?.stops) ? rt.stops : [];
+  let minStopDist = Infinity;
+  for (let i = 0; i < stops.length; i++) {
+    const d = haversineMeters(vLat, vLon, stops[i].lat, stops[i].lon);
+    if (d < minStopDist) minStopDist = d;
+    if (minStopDist <= 80) break;
+  }
+
+  // Закрита територія депо КП «ЕАТ» (вул. Тролейбусна, 40): поза вуличними зупинками (> 95 м) при низькій швидкості
+  const inEatDepotBox = vLat >= 48.9424 && vLat <= 48.9466 && vLon >= 24.6988 && vLon <= 24.7052;
+  const inDepot = inEatDepotBox && (spd || 0) <= 4 && minStopDist > 95;
+
+  // Стоянка в гаражі / відстійнику осторонь маршруту (> 320 м від будь-якої зупинки маршруту при spd <= 1)
+  const offRouteParked = stops.length >= 2 && (spd || 0) <= 1 && minStopDist > 320;
+  return { inDepot, offRouteParked };
+}
+
+function shouldHideInactiveVehicle(fm, spd, kyivNow) {
+  if (!fm) return false;
+  if (fm.inDepot || fm.offRouteParked) return true;
+  if ((fm.staleMin || 0) >= 8) return true;
+
+  const nowM = kyivNow ? kyivNow.totalMins : getKyivTimeInfo().totalMins;
+  // Нічне вікно 23:10 – 05:20: приховуємо всі нічні трекери в парку/відстої
+  if (isNightCurfewWindow(nowM)) {
+    if (nowM >= (23 * 60 + 20) || nowM < (5 * 60 + 15)) return true;
+    if ((spd || 0) < 6 || (fm.staleMin || 0) >= 1) return true;
+  }
+  // Пізній вечір 22:35 – 23:10: приховуємо машини, що вже завершили зміну і стоять без руху
+  if (nowM >= (22 * 60 + 35)) {
+    if ((spd || 0) <= 1 && (fm.atTerminus || (fm.immobileSec || 0) >= 90 || (fm.staleMin || 0) >= 2)) return true;
+    if ((fm.staleMin || 0) >= 2) return true;
+  }
+  return false;
+}
+
 function evaluateVehicleFreshness(rt, dev, vLat, vLon, board) {
   const now = Date.now();
   const atTerminus = checkIsAtRouteTerminus(rt, vLat, vLon);
   const spd = typeof dev?.spd === 'number' ? dev.spd : 0;
   const pktAgeSec = extractDozorPacketAgeSec(dev, now);
+  const parkMeta = checkDepotOrOffRouteParked(rt, vLat, vLon, spd);
 
   let immobileSec = 0;
   if (board && typeof vLat === 'number' && typeof vLon === 'number') {
@@ -2200,7 +2386,6 @@ function evaluateVehicleFreshness(rt, dev, vLat, vLon, board) {
     }
   }
 
-  // Періодичне очищення старих записів у пам'яті ізолята
   if (vehicleSignalTracker.size > 450) {
     for (const [k, val] of vehicleSignalTracker.entries()) {
       if (now - val.lastMovedAt > 45 * 60 * 1000) vehicleSignalTracker.delete(k);
@@ -2214,7 +2399,14 @@ function evaluateVehicleFreshness(rt, dev, vLat, vLon, board) {
     signalAgeSec = immobileSec;
   }
   const staleMin = signalAgeSec >= 120 ? Math.floor(signalAgeSec / 60) : 0;
-  return { atTerminus, signalAgeSec, staleMin };
+  return {
+    atTerminus,
+    signalAgeSec,
+    staleMin,
+    immobileSec,
+    inDepot: parkMeta.inDepot,
+    offRouteParked: parkMeta.offRouteParked
+  };
 }
 
 export default {
@@ -2271,6 +2463,7 @@ export default {
         const rIdsParam = (url.searchParams.get('rIds') || '').trim();
         const hasCoord = Number.isFinite(latParam) && Number.isFinite(lonParam);
 
+        const liveKyivNow = getKyivTimeInfo();
         const buildLiveVehiclesFromGroups = groupList => {
           const out = [];
           for (const grp of groupList) {
@@ -2285,6 +2478,8 @@ export default {
               const board = extractBoardNumber(gNb);
               if (!board) continue;
               const freshMeta = evaluateVehicleFreshness(rt, dev, vLat, vLon, board);
+              const devSpd = typeof dev.spd === 'number' ? dev.spd : 0;
+              if (shouldHideInactiveVehicle(freshMeta, devSpd, liveKyivNow)) continue;
               const liveDev = {
                 id: dev.id,
                 rId: Number(rId) || rId,
@@ -2412,13 +2607,31 @@ export default {
             baseDozorRoute ? fetchDevicesBatch(cookie, [baseDozorRoute.dozorId]) : Promise.resolve([]),
             getRouteScheduleFromRozklad(vType, vRef, schedPath, catalog.groupedStops)
           ]);
+          const kyivRouteNow = getKyivTimeInfo();
+          const rozDeps = extractDayDepartureMins(schedule, kyivRouteNow.isWeekend);
+          const rozLastDep = rozDeps.length ? rozDeps[rozDeps.length - 1] : null;
+          const rozServiceEnded = isNightCurfewWindow(kyivRouteNow.totalMins) || (rozLastDep != null && kyivRouteNow.totalMins > rozLastDep + 52);
           const activeVehicles = [];
-          for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const fm = baseDozorRoute ? evaluateVehicleFreshness(baseDozorRoute, dev, vLat, vLon, board) : { atTerminus: false, signalAgeSec: 0, staleMin: 0 }; const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin, hasAc: detectVehicleAc(dev, board, vType) }; av.dirLabel = baseDozorRoute ? resolveArrivalDirection(baseDozorRoute, null, av) : ''; activeVehicles.push(av); } }
+          for (const grp of rawGroups) {
+            for (const dev of (grp.dvs || [])) {
+              const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
+              const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng;
+              const vSpd = typeof dev.spd === 'number' ? dev.spd : 0;
+              if (!board) continue;
+              const fm = baseDozorRoute ? evaluateVehicleFreshness(baseDozorRoute, dev, vLat, vLon, board) : { atTerminus: false, signalAgeSec: 0, staleMin: 0, immobileSec: 0, inDepot: false, offRouteParked: false };
+              if (shouldHideInactiveVehicle(fm, vSpd, kyivRouteNow)) continue;
+              if (rozServiceEnded && vSpd < 5) continue;
+              if (rozLastDep != null && kyivRouteNow.totalMins > rozLastDep + 15 && fm.atTerminus && vSpd <= 1) continue;
+              const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: vSpd, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin, hasAc: detectVehicleAc(dev) };
+              av.dirLabel = baseDozorRoute ? resolveArrivalDirection(baseDozorRoute, null, av) : '';
+              activeVehicles.push(av);
+            }
+          }
           let title = vRef === '41(В)' ? 'Міське кладовище — м-н "Каскад"' : vRef === '55*' ? 'АС-2 — с. Драгомирчани — Міське кладовище (вихідні дні)' : `Маршрут №${vRef}`;
           try { const idx = await getRozkladRouteIndex(); const hit = idx.byTypeAndRef.get(`${vType}:${vRef}`) || idx.byRefOnly.get(vRef); if (hit?.title) title = decodeHtmlEntities(hit.title); } catch {}
           const adherence = evaluateRouteScheduleAdherence(baseDozorRoute, activeVehicles, schedule);
           const rozPathPts = baseDozorRoute ? await getStreetAccurateSegments(baseDozorRoute) : [];
-          return new Response(JSON.stringify({ ok: true, route: { id: routeIdParam, dozorId: baseDozorRoute ? baseDozorRoute.dozorId : null, ref: vRef, type: vType, title, stops: baseDozorRoute ? baseDozorRoute.stops : [], pathPts: rozPathPts, vehicles: activeVehicles, adherence, schedule } }), { headers: CORS_HEADERS });
+          return new Response(JSON.stringify({ ok: true, route: { id: routeIdParam, dozorId: baseDozorRoute ? baseDozorRoute.dozorId : null, ref: vRef, type: vType, title, stops: baseDozorRoute ? baseDozorRoute.stops : [], pathPts: rozPathPts, vehicles: activeVehicles, serviceEnded: rozServiceEnded && activeVehicles.length === 0, adherence, schedule } }), { headers: CORS_HEADERS });
         }
 
         const rt = catalog.routes.get(String(routeIdParam));
@@ -2428,13 +2641,31 @@ export default {
           fetchDevicesBatch(cookie, [rt.dozorId]),
           getRouteScheduleFromRozklad(rt.type, rt.ref, schedPath, catalog.groupedStops)
         ]);
+        const kyivRouteNow = getKyivTimeInfo();
+        const regDeps = extractDayDepartureMins(schedule, kyivRouteNow.isWeekend);
+        const regLastDep = regDeps.length ? regDeps[regDeps.length - 1] : null;
+        const regServiceEnded = isNightCurfewWindow(kyivRouteNow.totalMins) || (regLastDep != null && kyivRouteNow.totalMins > regLastDep + 52);
         const activeVehicles = [];
-        for (const grp of rawGroups) for (const dev of (grp.dvs || [])) { const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb); const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng; if (board) { const fm = evaluateVehicleFreshness(rt, dev, vLat, vLon, board); const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin, hasAc: detectVehicleAc(dev, board, rt.type) }; av.dirLabel = resolveArrivalDirection(rt, null, av); activeVehicles.push(av); } }
+        for (const grp of rawGroups) {
+          for (const dev of (grp.dvs || [])) {
+            const gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
+            const vLat = dev.loc?.lat ?? dev.lat ?? dev.pt?.lat, vLon = dev.loc?.lng ?? dev.loc?.lon ?? dev.lng ?? dev.lon ?? dev.pt?.lng;
+            const vSpd = typeof dev.spd === 'number' ? dev.spd : 0;
+            if (!board) continue;
+            const fm = evaluateVehicleFreshness(rt, dev, vLat, vLon, board);
+            if (shouldHideInactiveVehicle(fm, vSpd, kyivRouteNow)) continue;
+            if (regServiceEnded && vSpd < 5) continue;
+            if (regLastDep != null && kyivRouteNow.totalMins > regLastDep + 15 && fm.atTerminus && vSpd <= 1) continue;
+            const av = { board, plate: gNb, lat: vLat ?? null, lon: vLon ?? null, spd: vSpd, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin, hasAc: detectVehicleAc(dev) };
+            av.dirLabel = resolveArrivalDirection(rt, null, av);
+            activeVehicles.push(av);
+          }
+        }
         const seenStopNames = new Set(), uniqueStops = [];
         for (const s of rt.stops) { const k = normText(s.name); if (!s.name || seenStopNames.has(k)) continue; seenStopNames.add(k); uniqueStops.push({ id: s.id, name: s.name, lat: s.lat, lon: s.lon }); }
         const adherence = evaluateRouteScheduleAdherence(rt, activeVehicles, schedule);
         const pathPts = await getStreetAccurateSegments(rt);
-        return new Response(JSON.stringify({ ok: true, route: { id: rt.id, dozorId: rt.dozorId, ref: rt.ref, type: rt.type, title: rt.title, stops: uniqueStops, pathPts, vehicles: activeVehicles, adherence, schedule } }), { headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ ok: true, route: { id: rt.id, dozorId: rt.dozorId, ref: rt.ref, type: rt.type, title: rt.title, stops: uniqueStops, pathPts, vehicles: activeVehicles, serviceEnded: regServiceEnded && activeVehicles.length === 0, adherence, schedule } }), { headers: CORS_HEADERS });
       }
 
       if (action === 'all_stops') {
@@ -2518,7 +2749,9 @@ export default {
       for (let i = 0; i < candidateIds.length; i += 5) chunks.push(candidateIds.slice(i, i + 5));
       const [batchResults, rawArrivals] = await Promise.all([Promise.all(chunks.map(ch => fetchDevicesBatch(cookie, ch))), fetchStopArrivalsByStop(cookie, stopIdsForBoard)]);
 
-      const vehicles = [], deviceById = new Map(), closestByRoute = new Map(), routeDevicesMap = new Map();
+      const kyivNow = getKyivTimeInfo();
+      const vehicles = [], deviceById = new Map(), routeDevicesMap = new Map();
+
       for (const groupList of batchResults) {
         for (const grp of groupList) {
           const rId = grp.rId ?? grp.aId ?? grp.id, rt = catalog.routes.get(String(rId));
@@ -2529,11 +2762,34 @@ export default {
             const dist = haversineMeters(lat, lon, vLat, vLon), gNb = String(dev.gNb || dev.bNb || '').trim(), board = extractBoardNumber(gNb);
             if (!board) continue;
             const fm = evaluateVehicleFreshness(rt, dev, vLat, vLon, board);
-            const vObj = { id: dev.id, rId, board, plate: gNb, route: rt.ref, type: rt.type, title: rt.title, lat: vLat, lon: vLon, dist, spd: typeof dev.spd === 'number' ? dev.spd : 0, azi: typeof dev.azi === 'number' ? dev.azi : null, atTerminus: fm.atTerminus, signalAgeSec: fm.signalAgeSec, staleMin: fm.staleMin, hasAc: detectVehicleAc(dev, board, rt.type) };
+            const vSpd = typeof dev.spd === 'number' ? dev.spd : 0;
+            if (shouldHideInactiveVehicle(fm, vSpd, kyivNow)) continue;
+
+            const vObj = {
+              id: dev.id,
+              rId,
+              board,
+              plate: gNb,
+              route: rt.ref,
+              type: rt.type,
+              title: rt.title,
+              lat: vLat,
+              lon: vLon,
+              dist,
+              spd: vSpd,
+              azi: typeof dev.azi === 'number' ? dev.azi : null,
+              atTerminus: fm.atTerminus,
+              signalAgeSec: fm.signalAgeSec,
+              staleMin: fm.staleMin,
+              immobileSec: fm.immobileSec,
+              hasAc: detectVehicleAc(dev)
+            };
             vObj.dirLabel = resolveArrivalDirection(rt, null, vObj);
             if (dev.id != null) deviceById.set(dev.id, vObj);
-            const rKeyStr = String(rId); if (!routeDevicesMap.has(rKeyStr)) routeDevicesMap.set(rKeyStr, []); routeDevicesMap.get(rKeyStr).push(vObj);
-            if (!closestByRoute.has(rId) || dist < closestByRoute.get(rId).dist) closestByRoute.set(rId, vObj);
+            const rKeyStr = String(rId);
+            if (!routeDevicesMap.has(rKeyStr)) routeDevicesMap.set(rKeyStr, []);
+            routeDevicesMap.get(rKeyStr).push(vObj);
+
             if (dist > radius) continue;
             let rankDist = dist;
             if (!manualStop && Number.isFinite(userHdg) && userSpd > 2.2 && vObj.azi !== null && angleDiff(userHdg, vObj.azi) > 110) rankDist += 120;
@@ -2544,138 +2800,182 @@ export default {
       vehicles.sort((a, b) => a.rankDist - b.rankDist);
 
       const arrivals = [], seenBoardStop = new Set(), seenFallback = new Set();
+      const targetStopNorm = nearestStop?.name ? normText(nearestStop.name) : '';
 
-      const kyivNow = getKyivTimeInfo();
-      // 1. Обробляємо прогнози DozoR t=3 та підтягуємо реальну геопозицію машини для точного GPS ETA
+      // У вечірній/нічний/ранковий час (21:10 – 06:30) підвантажуємо й кешуємо реальні вікна курсування маршрутів цієї зупинки з if.rozklad.in.ua
+      const needStrictScheduleCheck = kyivNow.totalMins >= (21 * 60 + 10) || kyivNow.totalMins < (6 * 60 + 30);
+      const activeCandidateRouteIds = new Set();
       for (const item of rawArrivals) {
-        const rId = item.rId ?? item.aId, rt = catalog.routes.get(String(rId));
-        if (!rt) continue;
-        const dozorEta = parseInt(item.t, 10);
-        if (!Number.isFinite(dozorEta) || dozorEta < 0 || dozorEta > 90) continue;
+        const rId = item.rId ?? item.aId;
+        if (rId != null) activeCandidateRouteIds.add(String(rId));
+      }
+      for (const rIdStr of routeDevicesMap.keys()) activeCandidateRouteIds.add(rIdStr);
 
-        let dev = item.dId != null ? deviceById.get(item.dId) : null;
-        let gpsCalc = dev ? computeLiveGpsEta(rt, dev, item._stopId) : null;
-
-        // Якщо dId не прийшов — шукаємо найближчий борт, який реально їде маршрутом до цієї сторони зупинки
-        if (!dev) {
-          const rDevs = routeDevicesMap.get(String(rId)) || [];
-          let bestDiff = Infinity;
-          for (const cand of rDevs) {
-            const cCalc = computeLiveGpsEta(rt, cand, item._stopId);
-            if (!cCalc) continue;
-            const diff = Math.abs(cCalc.eta - dozorEta);
-            if (diff < bestDiff) {
-              bestDiff = diff;
-              dev = cand;
-              gpsCalc = cCalc;
-            }
-          }
-          if (!dev) dev = closestByRoute.get(rId) || null;
-        }
-
-        const dirLabel = resolveArrivalDirection(rt, item._stopId, dev);
-        let finalEta = dozorEta;
-        let etaSource = 'dozor';
-        let routeDist = dev?.dist ?? null;
-
-        if (gpsCalc) {
-          routeDist = gpsCalc.routeDistMeters;
-          const waitingAtTerminus = (dev.spd || 0) <= 1 && gpsCalc.atTerminus && dozorEta > gpsCalc.eta + 3;
-          if (waitingAtTerminus) {
-            finalEta = dozorEta;
-            etaSource = 'terminus';
-          } else {
-            finalEta = gpsCalc.eta;
-            etaSource = 'gps';
-          }
-        }
-
-        const bKey = dev?.board ? `${rId}:${item._stopId}:${dev.board}` : '';
-        const fKey = `${rId}:${item._stopId}:${finalEta}`;
-        if (bKey && seenBoardStop.has(bKey)) continue;
-        if (!bKey && seenFallback.has(fKey)) continue;
-        if (bKey) seenBoardStop.add(bKey);
-        else seenFallback.add(fKey);
-
-        const adh1 = evaluateArrivalAdherence(rt, dev, gpsCalc, dozorEta, finalEta, etaSource, item._stopId, kyivNow);
-        arrivals.push({
-          rId: String(rId),
-          route: rt.ref,
-          type: rt.type,
-          title: dirLabel || rt.title,
-          fullTitle: rt.title,
-          stopId: item._stopId,
-          dirLabel,
-          eta: finalEta,
-          dozorEta,
-          etaSource,
-          delayMin: adh1.delayMin,
-          schedStatus: adh1.schedStatus,
-          plannedTime: adh1.plannedTime,
-          expectedTime: adh1.expectedTime,
-          spd: dev?.spd ?? null,
-          azi: dev?.azi ?? null,
-          lat: dev?.lat ?? null,
-          lon: dev?.lon ?? null,
-          board: dev?.board || '',
-          staleMin: dev?.staleMin || 0,
-          atTerminus: dev?.atTerminus || false,
-          hasAc: !!dev?.hasAc,
-          dist: routeDist
-        });
+      const routeWindowsMap = new Map();
+      if (!isNightCurfewWindow(kyivNow.totalMins) && activeCandidateRouteIds.size > 0) {
+        const rList = Array.from(activeCandidateRouteIds).map(id => catalog.routes.get(id)).filter(Boolean).slice(0, 10);
+        await Promise.all(rList.map(async rt => {
+          const win = await getRouteOperatingWindow(rt, kyivNow.isWeekend, needStrictScheduleCheck);
+          if (win) routeWindowsMap.set(String(rt.id), win);
+        }));
       }
 
-      // 2. Додаємо живі машини на маршруті, які реально наближаються до зупинки по GPS, але ще не потрапили у t=3
-      for (const sid of stopIdsForBoard) {
-        for (const [rIdStr, rDevs] of routeDevicesMap.entries()) {
-          const rt = catalog.routes.get(rIdStr);
-          if (!rt || !rt.stops.some(s => s.id === sid)) continue;
-          for (const dev of rDevs) {
-            const bKey = `${rIdStr}:${sid}:${dev.board}`;
-            if (seenBoardStop.has(bKey)) continue;
-            const gpsCalc = computeLiveGpsEta(rt, dev, sid);
-            if (!gpsCalc || gpsCalc.eta > 28 || gpsCalc.routeDistMeters > 10000) continue;
-            if ((dev.spd || 0) <= 1 && gpsCalc.atTerminus) continue;
-            seenBoardStop.add(bKey);
-            const dirLabel = resolveArrivalDirection(rt, sid, dev);
-            const adh2 = evaluateArrivalAdherence(rt, dev, gpsCalc, null, gpsCalc.eta, 'gps', sid, kyivNow);
-            arrivals.push({
-              rId: rIdStr,
-              route: rt.ref,
-              type: rt.type,
-              title: dirLabel || rt.title,
-              fullTitle: rt.title,
-              stopId: sid,
-              dirLabel,
-              eta: gpsCalc.eta,
-              dozorEta: null,
-              etaSource: 'gps',
-              delayMin: adh2.delayMin,
-              schedStatus: adh2.schedStatus,
-              plannedTime: adh2.plannedTime,
-              expectedTime: adh2.expectedTime,
-              spd: dev.spd ?? null,
-              azi: dev.azi ?? null,
-              lat: dev.lat ?? null,
-              lon: dev.lon ?? null,
-              board: dev.board,
-              staleMin: dev.staleMin || 0,
-              atTerminus: dev.atTerminus || false,
-              hasAc: !!dev.hasAc,
-              dist: gpsCalc.routeDistMeters
-            });
+      if (!isNightCurfewWindow(kyivNow.totalMins)) {
+        // 1. Обробляємо прогнози DozoR t=3 з обов'язковою перевіркою живого борту та годин роботи маршруту
+        for (const item of rawArrivals) {
+          const rId = item.rId ?? item.aId, rIdStr = String(rId), rt = catalog.routes.get(rIdStr);
+          if (!rt) continue;
+          const dozorEta = parseInt(item.t, 10);
+          if (!Number.isFinite(dozorEta) || dozorEta < 0 || dozorEta > 75) continue;
+
+          let dev = null;
+          let gpsCalc = null;
+
+          if (item.dId != null) {
+            dev = deviceById.get(item.dId) || null;
+            // Якщо dId вказував на відфільтрований борт із депо/відстою — ігноруємо цей фантомний рейс!
+            if (!dev) continue;
+            gpsCalc = computeLiveGpsEta(rt, dev, item._stopId);
+          } else {
+            const rDevs = routeDevicesMap.get(rIdStr) || [];
+            // Якщо на всьому маршруті немає жодного живого борту, не показуємо статичні «привиди» t=3 без dId
+            if (!rDevs.length) continue;
+            let bestDiff = Infinity;
+            for (const cand of rDevs) {
+              const cCalc = computeLiveGpsEta(rt, cand, item._stopId);
+              if (!cCalc) continue;
+              const diff = Math.abs(cCalc.eta - dozorEta);
+              if (diff <= 22 && diff < bestDiff) {
+                bestDiff = diff;
+                dev = cand;
+                gpsCalc = cCalc;
+              }
+            }
+            // Без підтвердженого борту, що реально їде до цієї зупинки, у вечірній/нічний час статичний слот t=3 відкидаємо
+            if (!dev && needStrictScheduleCheck) continue;
+          }
+
+          if (dev) {
+            if ((dev.staleMin || 0) >= 4) continue;
+            // Якщо борт уже проїхав зупинку або стоїть осторонь траси (gpsCalc === null), не прив'язуємо його до прогнозу
+            if (!gpsCalc) continue;
+            // Борт, який стоїть на кінцевій без руху понад 18 хв — на перерві або завершив зміну
+            if (gpsCalc.atTerminus && (dev.spd || 0) <= 1 && (dev.immobileSec || 0) >= 18 * 60) continue;
+          }
+
+          const dirLabel = resolveArrivalDirection(rt, item._stopId, dev);
+          let finalEta = dozorEta;
+          let etaSource = 'dozor';
+          let routeDist = dev?.dist ?? null;
+
+          if (gpsCalc && dev) {
+            routeDist = gpsCalc.routeDistMeters;
+            const stationaryAtTerminus = (dev.spd || 0) <= 1 && gpsCalc.atTerminus;
+            if (stationaryAtTerminus) {
+              finalEta = Math.max(dozorEta, gpsCalc.eta + 2);
+              etaSource = 'terminus';
+            } else if ((dev.spd || 0) <= 1 && (dev.staleMin || 0) >= 2) {
+              // Стоїть поза кінцевою понад 2 хв — не видаємо за активний GPS-рух
+              continue;
+            } else {
+              finalEta = gpsCalc.eta;
+              etaSource = 'gps';
+            }
+          }
+
+          const win = routeWindowsMap.get(rIdStr) || null;
+          if (!isArrivalWithinOperatingHours(rt, win, targetStopNorm, finalEta, dev, gpsCalc, kyivNow)) {
+            continue;
+          }
+
+          const bKey = dev?.board ? `${rIdStr}:${item._stopId}:${dev.board}` : '';
+          const fKey = `${rIdStr}:${item._stopId}:${finalEta}`;
+          if (bKey && seenBoardStop.has(bKey)) continue;
+          if (!bKey && seenFallback.has(fKey)) continue;
+          if (bKey) seenBoardStop.add(bKey);
+          else seenFallback.add(fKey);
+
+          const adh1 = evaluateArrivalAdherence(rt, dev, gpsCalc, dozorEta, finalEta, etaSource, item._stopId, kyivNow);
+          arrivals.push({
+            rId: rIdStr,
+            route: rt.ref,
+            type: rt.type,
+            title: dirLabel || rt.title,
+            fullTitle: rt.title,
+            stopId: item._stopId,
+            dirLabel,
+            eta: finalEta,
+            dozorEta,
+            etaSource,
+            delayMin: adh1.delayMin,
+            schedStatus: adh1.schedStatus,
+            plannedTime: adh1.plannedTime,
+            expectedTime: adh1.expectedTime,
+            spd: dev?.spd ?? null,
+            azi: dev?.azi ?? null,
+            lat: dev?.lat ?? null,
+            lon: dev?.lon ?? null,
+            board: dev?.board || '',
+            staleMin: dev?.staleMin || 0,
+            atTerminus: dev?.atTerminus || false,
+            hasAc: !!dev?.hasAc,
+            dist: routeDist
+          });
+        }
+
+        // 2. Додаємо лише реально РУХОМІ живі машини на маршруті, які наближаються до зупинки по GPS, але ще не потрапили у t=3
+        for (const sid of stopIdsForBoard) {
+          for (const [rIdStr, rDevs] of routeDevicesMap.entries()) {
+            const rt = catalog.routes.get(rIdStr);
+            if (!rt || !rt.stops.some(s => s.id === sid)) continue;
+            const win = routeWindowsMap.get(rIdStr) || null;
+
+            for (const dev of rDevs) {
+              const bKey = `${rIdStr}:${sid}:${dev.board}`;
+              if (seenBoardStop.has(bKey)) continue;
+              // Не додаємо стоячі або застарілі борти, яких немає у прогнозі t=3!
+              const activelyMoving = (dev.spd || 0) >= 4 || ((dev.spd || 0) >= 2 && (dev.immobileSec || 0) < 60);
+              if (!activelyMoving || (dev.staleMin || 0) >= 1) continue;
+
+              const gpsCalc = computeLiveGpsEta(rt, dev, sid);
+              if (!gpsCalc || gpsCalc.atTerminus || gpsCalc.eta > 22 || gpsCalc.routeDistMeters > 8500) continue;
+              if (!isArrivalWithinOperatingHours(rt, win, targetStopNorm, gpsCalc.eta, dev, gpsCalc, kyivNow)) continue;
+
+              seenBoardStop.add(bKey);
+              const dirLabel = resolveArrivalDirection(rt, sid, dev);
+              const adh2 = evaluateArrivalAdherence(rt, dev, gpsCalc, null, gpsCalc.eta, 'gps', sid, kyivNow);
+              arrivals.push({
+                rId: rIdStr,
+                route: rt.ref,
+                type: rt.type,
+                title: dirLabel || rt.title,
+                fullTitle: rt.title,
+                stopId: sid,
+                dirLabel,
+                eta: gpsCalc.eta,
+                dozorEta: null,
+                etaSource: 'gps',
+                delayMin: adh2.delayMin,
+                schedStatus: adh2.schedStatus,
+                plannedTime: adh2.plannedTime,
+                expectedTime: adh2.expectedTime,
+                spd: dev.spd ?? null,
+                azi: dev.azi ?? null,
+                lat: dev.lat ?? null,
+                lon: dev.lon ?? null,
+                board: dev.board,
+                staleMin: dev.staleMin || 0,
+                atTerminus: dev.atTerminus || false,
+                hasAc: !!dev.hasAc,
+                dist: gpsCalc.routeDistMeters
+              });
+            }
           }
         }
       }
 
       arrivals.sort((a, b) => a.eta - b.eta);
-      if (!arrivals.length && vehicles.length) {
-        for (const v of vehicles.slice(0, 6)) {
-          const rt = catalog.routes.get(String(v.rId));
-          const dirLabel = rt ? resolveArrivalDirection(rt, stopIdsForBoard[0] || null, v) : v.title;
-          arrivals.push({ rId: String(v.rId), route: v.route, type: v.type, title: dirLabel || v.title, fullTitle: v.title, stopId: null, dirLabel, eta: Math.max(1, Math.round(v.dist / 330)), dozorEta: null, etaSource: 'gps', spd: v.spd ?? null, azi: v.azi ?? null, lat: v.lat ?? null, lon: v.lon ?? null, board: v.board, staleMin: v.staleMin || 0, atTerminus: v.atTerminus || false, hasAc: !!v.hasAc, dist: v.dist });
-        }
-      }
+      const serviceEndedNow = arrivals.length === 0 && (isNightCurfewWindow(kyivNow.totalMins) || kyivNow.totalMins >= (22 * 60 + 15) || kyivNow.totalMins < (5 * 60 + 50));
 
       const finalArrivals = arrivals.slice(0, 12);
       const boardRouteIds = Array.from(new Set(finalArrivals.map(a => a.rId).filter(Boolean).map(String)));
@@ -2685,7 +2985,7 @@ export default {
         const segments = await getStreetAccurateSegments(brt);
         return { rId: brt.dozorId, route: brt.ref, type: brt.type, segments, pts: segments };
       }))).filter(Boolean);
-      return new Response(JSON.stringify({ ok: true, city: CITY_SLUG, checkedRoutes: candidateIds.length, stop: nearestStop, vehicles: vehicles.slice(0, 24), arrivals: finalArrivals, boardRoutes }), { headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ ok: true, city: CITY_SLUG, checkedRoutes: candidateIds.length, stop: nearestStop, serviceEnded: serviceEndedNow, vehicles: vehicles.slice(0, 24), arrivals: finalArrivals, boardRoutes }), { headers: CORS_HEADERS });
     } catch (err) {
       return new Response(JSON.stringify({ ok: false, error: String(err.message || err) }), { status: 502, headers: CORS_HEADERS });
     }

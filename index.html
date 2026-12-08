@@ -1623,7 +1623,7 @@
     let dirSpun = false;
     let sheetExpandedMap = false;
 
-    let liveState = { scanning: false, stop: null, manualStopId: null, vehicles: [], arrivals: [], boardRoutes: [], selectedVehicle: null, updatedAt: null, boardDirFilter: 'all' };
+    let liveState = { scanning: false, stop: null, manualStopId: null, serviceEnded: false, vehicles: [], arrivals: [], boardRoutes: [], selectedVehicle: null, updatedAt: null, boardDirFilter: 'all' };
     let scannerStream = null;
     let scannerRaf = null;
 
@@ -3769,7 +3769,12 @@
 
       if (kickerEl) {
         if (vCount > 0) { kickerEl.className = 'stop-kicker'; kickerEl.textContent = `● На лінії зараз: ${vCount} борт.`; }
-        else { kickerEl.className = 'stop-kicker offline'; kickerEl.textContent = '○ Наразі немає бортів на лінії'; }
+        else {
+          const nh = new Date().getHours();
+          const endedTxt = (rt.serviceEnded || nh >= 22 || nh < 6) ? '○ Рух на сьогодні завершено' : '○ Наразі немає бортів на лінії';
+          kickerEl.className = 'stop-kicker offline';
+          kickerEl.textContent = endedTxt;
+        }
       }
 
       // Живий статус «Графік vs GPS» у заголовку маршруту («Розклад»)
@@ -4024,6 +4029,7 @@
         if (!resp.ok || !data.ok) throw new Error('Error');
         liveState.updatedAt = Date.now();
         liveState.stop = data.stop || null;
+        liveState.serviceEnded = !!data.serviceEnded;
         liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
         liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : [];
         liveState.boardRoutes = Array.isArray(data.boardRoutes) ? data.boardRoutes : [];
@@ -4155,7 +4161,7 @@
         if (!resp.ok || !data.ok) throw new Error('DozoR error');
         const prevStopId = liveState.stop?.id;
         liveState.scanning = false; liveState.updatedAt = Date.now(); passScreen.classList.remove('scanning');
-        liveState.stop = data.stop || null; liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : []; liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : []; liveState.boardRoutes = Array.isArray(data.boardRoutes) ? data.boardRoutes : [];
+        liveState.stop = data.stop || null; liveState.serviceEnded = !!data.serviceEnded; liveState.vehicles = Array.isArray(data.vehicles) ? data.vehicles : []; liveState.arrivals = Array.isArray(data.arrivals) ? data.arrivals : []; liveState.boardRoutes = Array.isArray(data.boardRoutes) ? data.boardRoutes : [];
         renderStopBoard(); if (activeMode === 'board') syncBoardMapLayers(shouldFitView || liveState.stop?.id !== prevStopId);
         if (liveState.vehicles.length > 0) {
           gpsBtn.className = sourceLabel === 'fallback' ? 'glass-pill gps-pill-btn' : 'glass-pill gps-pill-btn locked';
@@ -4297,8 +4303,19 @@
       const trafficSumEl = document.getElementById('boardTrafficSummary');
       if (!liveState.arrivals.length) {
         if (trafficSumEl) { trafficSumEl.classList.remove('visible'); trafficSumEl.innerHTML = ''; }
+        document.getElementById('boardDirPills').classList.remove('visible');
+        document.getElementById('boardDirPills').innerHTML = '';
         renderBoardMapLegend();
-        list.innerHTML = `<div class="board-empty"><span>${liveState.stop ? 'Наразі немає активного транспорту в дорозі до цієї зупинки.' : 'Поблизу немає зупинок КП «ЕАТ» — скористайтеся пошуком.'}</span><button type="button" class="manual-prompt-btn" onclick="focusStopSearch()">Обрати іншу зупинку</button></div>`;
+
+        const nowHr = new Date().getHours();
+        const isNightHours = liveState.serviceEnded || nowHr >= 22 || nowHr < 6;
+        if (liveState.stop && isNightHours) {
+          kicker.className = 'stop-kicker offline';
+          kicker.textContent = '○ Рух транспорту завершено';
+          list.innerHTML = `<div class="board-empty"><span>Курсування транспорту на цій зупинці на сьогодні завершено. Перші рейси — вранці за розкладом.</span><button type="button" class="manual-prompt-btn" onclick="switchMode('schedule')">Переглянути розклад руху →</button></div>`;
+        } else {
+          list.innerHTML = `<div class="board-empty"><span>${liveState.stop ? 'Наразі немає активного транспорту в дорозі до цієї зупинки.' : 'Поблизу немає зупинок КП «ЕАТ» — скористайтеся пошуком.'}</span><button type="button" class="manual-prompt-btn" onclick="focusStopSearch()">Обрати іншу зупинку</button></div>`;
+        }
         return;
       }
 
@@ -4575,7 +4592,19 @@
       }
 
       initRealMap(); initSheetSwipe(); renderRecent(); updateActiveTicketBar(); setInterval(updateActiveTicketBar, 1000);
-      if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+      if ('serviceWorker' in navigator) {
+        let refreshingSw = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (refreshingSw) return;
+          refreshingSw = true;
+          window.location.reload();
+        });
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+            try { reg.update(); } catch {}
+          }).catch(() => {});
+        });
+      }
     })();
   </script>
 </body>
