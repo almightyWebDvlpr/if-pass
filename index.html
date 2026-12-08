@@ -892,25 +892,87 @@
       border: 2.5px solid #ffffff;
       box-shadow: 0 0 0 6px var(--emerald-soft);
     }
+    .stop-loc-wrap {
+      position: relative;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+    .stop-loc-anchor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--emerald);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 0 4px var(--emerald-soft), 0 2px 7px rgba(0,0,0,0.42);
+      transform: translate(-50%, -50%);
+    }
     .stop-loc-pin {
+      position: absolute;
+      left: 0;
+      top: 0;
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 3px 8px 3px 6px;
+      padding: 3px 9px 3px 7px;
       border-radius: 999px;
       background: var(--cta-bg);
       color: var(--cta-text);
       border: 1.5px solid var(--emerald);
-      box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.38);
       font-family: 'Inter', sans-serif;
       font-size: 10.5px;
       font-weight: 700;
       white-space: nowrap;
-      transform: translate(-50%, -50%);
+      pointer-events: none;
+      transform: translate(-50%, calc(-100% - 13px));
+      transition: transform 0.16s ease;
+    }
+    .stop-loc-pin::after {
+      content: "";
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: var(--cta-bg);
+      border-right: 1.5px solid var(--emerald);
+      border-bottom: 1.5px solid var(--emerald);
+      left: 50%;
+      bottom: -4.2px;
+      transform: translateX(-50%) rotate(45deg);
+    }
+    .stop-loc-wrap[data-pos="bottom"] .stop-loc-pin {
+      transform: translate(-50%, 13px);
+    }
+    .stop-loc-wrap[data-pos="bottom"] .stop-loc-pin::after {
+      bottom: auto;
+      top: -4.2px;
+      transform: translateX(-50%) rotate(225deg);
+    }
+    .stop-loc-wrap[data-pos="left"] .stop-loc-pin {
+      transform: translate(calc(-100% - 13px), -50%);
+    }
+    .stop-loc-wrap[data-pos="left"] .stop-loc-pin::after {
+      left: auto;
+      right: -4.2px;
+      bottom: auto;
+      top: 50%;
+      transform: translateY(-50%) rotate(-45deg);
+    }
+    .stop-loc-wrap[data-pos="right"] .stop-loc-pin {
+      transform: translate(13px, -50%);
+    }
+    .stop-loc-wrap[data-pos="right"] .stop-loc-pin::after {
+      left: -4.2px;
+      bottom: auto;
+      top: 50%;
+      transform: translateY(-50%) rotate(135deg);
     }
     .stop-loc-pin .sp-dot {
-      width: 7px;
-      height: 7px;
+      width: 6.5px;
+      height: 6.5px;
       border-radius: 50%;
       background: var(--emerald);
       flex-shrink: 0;
@@ -2049,6 +2111,95 @@
       } catch {}
     }
 
+    let activeStopPillBox = null;
+
+    function computeActiveStopCalloutLayout(st) {
+      if (!liveMap || !st || typeof st.lat !== 'number' || typeof st.lon !== 'number') {
+        return { pos: 'top', box: null };
+      }
+      const clean = prettifyStopName(st.name || '');
+      const pt = liveMap.latLngToContainerPoint([st.lat, st.lon]);
+      const estW = Math.min(230, Math.max(76, clean.length * 6.5 + 26));
+      const estH = 25;
+      const gap = 13;
+
+      const candidates = [
+        { pos: 'top',    x1: pt.x - estW / 2, x2: pt.x + estW / 2, y1: pt.y - gap - estH, y2: pt.y - gap, pref: 0 },
+        { pos: 'bottom', x1: pt.x - estW / 2, x2: pt.x + estW / 2, y1: pt.y + gap,        y2: pt.y + gap + estH, pref: 2 },
+        { pos: 'right',  x1: pt.x + gap,      x2: pt.x + gap + estW, y1: pt.y - estH / 2, y2: pt.y + estH / 2, pref: 5 },
+        { pos: 'left',   x1: pt.x - gap - estW, x2: pt.x - gap,      y1: pt.y - estH / 2, y2: pt.y + estH / 2, pref: 6 }
+      ];
+
+      // Збираємо сусідні точки зупинок (включно з парною платформою через дорогу) та маркер користувача
+      const activeId = st.id != null ? String(st.id) : '';
+      const obstacles = [];
+      for (let i = 0; i < allCityStops.length; i++) {
+        const other = allCityStops[i];
+        if (!other || (activeId && String(other.id) === activeId)) continue;
+        if (typeof other.lat !== 'number' || typeof other.lon !== 'number') continue;
+        if (Math.abs(other.lat - st.lat) > 0.004 || Math.abs(other.lon - st.lon) > 0.006) continue;
+        const op = liveMap.latLngToContainerPoint([other.lat, other.lon]);
+        if (Math.hypot(op.x - pt.x, op.y - pt.y) <= 260) {
+          obstacles.push({ x: op.x, y: op.y, r: 9 });
+        }
+      }
+      if (lastCoords && typeof lastCoords.lat === 'number' && typeof lastCoords.lon === 'number') {
+        const up = liveMap.latLngToContainerPoint([lastCoords.lat, lastCoords.lon]);
+        if (Math.hypot(up.x - pt.x, up.y - pt.y) <= 260) {
+          obstacles.push({ x: up.x, y: up.y, r: 11 });
+        }
+      }
+
+      const mapSize = liveMap.getSize ? liveMap.getSize() : { x: 390, y: 700 };
+      let best = candidates[0];
+      let bestScore = Infinity;
+
+      for (const c of candidates) {
+        let penalty = c.pref;
+        // Штраф за вихід за краї екрана карти
+        if (c.x1 < 8) penalty += (8 - c.x1) * 2.5;
+        if (c.x2 > mapSize.x - 8) penalty += (c.x2 - (mapSize.x - 8)) * 2.5;
+        if (c.y1 < 54) penalty += (54 - c.y1) * 2.0;
+
+        for (const ob of obstacles) {
+          const pad = ob.r + 4;
+          const hitX = ob.x >= (c.x1 - pad) && ob.x <= (c.x2 + pad);
+          const hitY = ob.y >= (c.y1 - pad) && ob.y <= (c.y2 + pad);
+          if (hitX && hitY) {
+            // Відстань від точки сусідньої зупинки до центру плашки: чим глибше перекриття, тим більший штраф
+            const cx = (c.x1 + c.x2) * 0.5, cy = (c.y1 + c.y2) * 0.5;
+            const dCenter = Math.hypot(ob.x - cx, ob.y - cy);
+            penalty += 5000 + Math.max(0, 140 - dCenter);
+          } else {
+            // Легке відштовхування від найближчої сусідньої точки, щоб плашка відхилялася у вільний бік
+            const dx = Math.max(c.x1 - ob.x, 0, ob.x - c.x2);
+            const dy = Math.max(c.y1 - ob.y, 0, ob.y - c.y2);
+            const clearance = Math.hypot(dx, dy);
+            if (clearance < 18) penalty += (18 - clearance) * 8;
+          }
+        }
+
+        if (penalty < bestScore) {
+          bestScore = penalty;
+          best = c;
+        }
+      }
+
+      return { pos: best.pos, box: { x1: best.x1, x2: best.x2, y1: best.y1, y2: best.y2 } };
+    }
+
+    function refreshActiveStopCalloutPos() {
+      if (!liveMap || activeMode !== 'board' || !stopMarker || !liveState.stop) {
+        activeStopPillBox = null;
+        return;
+      }
+      const layout = computeActiveStopCalloutLayout(liveState.stop);
+      activeStopPillBox = layout.box;
+      const el = stopMarker.getElement ? stopMarker.getElement() : null;
+      const wrap = el ? el.querySelector('.stop-loc-wrap') : null;
+      if (wrap) wrap.setAttribute('data-pos', layout.pos);
+    }
+
     function renderCityStopsOnZoom() {
       if (!liveMap || typeof L === 'undefined') return;
       if (!cityStopsLayer) cityStopsLayer = L.layerGroup().addTo(liveMap);
@@ -2062,7 +2213,11 @@
       const activeStopId = liveState.stop?.id != null ? String(liveState.stop.id) : '';
       const activeStopName = liveState.stop?.name ? prettifyStopName(liveState.stop.name).toLowerCase() : '';
 
+      refreshActiveStopCalloutPos();
       const placedLabelBoxes = [];
+      if (activeMode === 'board' && activeStopPillBox) {
+        placedLabelBoxes.push(activeStopPillBox);
+      }
       for (let i = 0; i < allCityStops.length; i++) {
         const st = allCityStops[i];
         if (typeof st.lat !== 'number' || typeof st.lon !== 'number') continue;
@@ -2129,6 +2284,7 @@
       if (!liveMap) return;
       boardPolylines.forEach(pl => { try { liveMap.removeLayer(pl); } catch {} });
       boardPolylines = [];
+      activeStopPillBox = null;
       if (stopMarker) {
         try { liveMap.removeLayer(stopMarker); } catch {}
         stopMarker = null;
@@ -2526,9 +2682,11 @@
       const st = liveState.stop;
       if (st && typeof st.lat === 'number' && typeof st.lon === 'number') {
         const shortStop = escapeHtml(prettifyStopName(st.name));
-        const pinHtml = `<div class="stop-loc-pin"><span class="sp-dot"></span><span>${shortStop}</span></div>`;
+        const calloutLayout = computeActiveStopCalloutLayout(st);
+        activeStopPillBox = calloutLayout.box;
+        const pinHtml = `<div class="stop-loc-wrap" data-pos="${calloutLayout.pos}"><span class="stop-loc-anchor"></span><div class="stop-loc-pin"><span class="sp-dot"></span><span>${shortStop}</span></div></div>`;
         const icon = L.divIcon({ className: 'bus-marker-wrap', html: pinHtml, iconSize: [0, 0], iconAnchor: [0, 0] });
-        stopMarker = L.marker([st.lat, st.lon], { icon, zIndexOffset: 850 }).addTo(liveMap);
+        stopMarker = L.marker([st.lat, st.lon], { icon, zIndexOffset: 850, interactive: false }).addTo(liveMap);
 
         if (fitView) {
           const visibleAllowed = visArrivals.filter(a => !hiddenBoardRouteKeys.has(getRouteKeyNorm(a.type, a.route)));
