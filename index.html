@@ -1805,15 +1805,18 @@
 
         const shifted = [];
         for (let i = 0; i < proj.length; i++) {
+          // Канонічна нормаль (незалежна від напрямку ребра в OSM): усі маршрути на одній вулиці зсуваються в єдиній системі координат!
           let n1x = 0, n1y = 0, has1 = false;
           let n2x = 0, n2y = 0, has2 = false;
           if (i > 0) {
-            const dx1 = proj[i].x - proj[i - 1].x, dy1 = proj[i].y - proj[i - 1].y;
+            let dx1 = proj[i].x - proj[i - 1].x, dy1 = proj[i].y - proj[i - 1].y;
+            if (dx1 < 0 || (Math.abs(dx1) < 1e-6 && dy1 < 0)) { dx1 = -dx1; dy1 = -dy1; }
             const l1 = Math.hypot(dx1, dy1);
             if (l1 > 0.5) { n1x = -dy1 / l1; n1y = dx1 / l1; has1 = true; }
           }
           if (i < proj.length - 1) {
-            const dx2 = proj[i + 1].x - proj[i].x, dy2 = proj[i + 1].y - proj[i].y;
+            let dx2 = proj[i + 1].x - proj[i].x, dy2 = proj[i + 1].y - proj[i].y;
+            if (dx2 < 0 || (Math.abs(dx2) < 1e-6 && dy2 < 0)) { dx2 = -dx2; dy2 = -dy2; }
             const l2 = Math.hypot(dx2, dy2);
             if (l2 > 0.5) { n2x = -dy2 / l2; n2y = dx2 / l2; has2 = true; }
           }
@@ -2001,8 +2004,8 @@
       const totalVis = visibleBoardRoutes.length;
       const isDark = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark';
       const casingColor = isDark ? 'rgba(9, 10, 14, 0.88)' : 'rgba(255, 255, 255, 0.92)';
-      const lineWeight = totalVis >= 3 ? 3.4 : (totalVis === 2 ? 3.8 : 4.4);
-      const stepPx = totalVis >= 4 ? 2.4 : 2.8;
+      const lineWeight = totalVis >= 3 ? 3.2 : (totalVis === 2 ? 3.6 : 4.4);
+      const stepPx = totalVis >= 4 ? 3.4 : (totalVis === 3 ? 3.6 : 4.0);
 
       const preparedRoutes = [];
       visibleBoardRoutes.forEach((br, idx) => {
@@ -2010,7 +2013,7 @@
         if (!multiSegs.length) return;
         if (totalVis > 1) {
           const rawOffset = (idx - (totalVis - 1) / 2) * stepPx;
-          const clampedOffset = Math.max(-6.4, Math.min(6.4, rawOffset));
+          const clampedOffset = Math.max(-10.5, Math.min(10.5, rawOffset));
           multiSegs = offsetMultiSegmentsSmooth(multiSegs, clampedOffset);
         }
         preparedRoutes.push({ multiSegs, color: getBoardRouteColor(br.type, br.route) });

@@ -1229,7 +1229,7 @@ async function routeStopBranchOnStreets(branch) {
       const res = await fetchWithTimeout('https://valhalla1.openstreetmap.de/route', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
-        body: JSON.stringify({ locations, costing: 'bus', directions_options: { narrative: false } })
+        body: JSON.stringify({ locations, costing: 'auto', directions_options: { narrative: false } })
       }, 5500);
       if (!res.ok) { valhallaOk = false; break; }
       const json = safeJsonParse(await res.text());
@@ -1345,21 +1345,27 @@ async function appendUncoveredSpurSegments(rt, baseSegments) {
 
   try {
     const spurSeg = await routeStopBranchOnStreets(ordered);
-    if (Array.isArray(spurSeg) && spurSeg.length >= 4) {
+    if (Array.isArray(spurSeg) && spurSeg.length >= 2) {
       return [...baseSegments, spurSeg];
     }
   } catch {}
+
+  // Гарантований резерв: якщо зовнішні роутери (Valhalla/OSRM) дали таймаут, з'єднуємо впорядковану гілку зупинок напряму
+  if (ordered.length >= 2) {
+    const fallbackSeg = ordered.map(p => [Number(p.lat.toFixed(5)), Number(p.lon.toFixed(5))]);
+    return [...baseSegments, fallbackSeg];
+  }
 
   return baseSegments;
 }
 
 async function getStreetAccurateSegments(rt) {
   if (!rt) return [];
-  const memKey = `v38:${rt.id}`;
+  const memKey = `v39:${rt.id}`;
   const memHit = cachedRoadPaths.get(memKey);
   if (memHit && Date.now() < memHit.exp) return memHit.segments;
 
-  const edgeCacheReq = new Request(`https://if-route-seg-cache.local/v38/route-${encodeURIComponent(String(rt.id))}.json`);
+  const edgeCacheReq = new Request(`https://if-route-seg-cache.local/v39/route-${encodeURIComponent(String(rt.id))}.json`);
   try {
     if (typeof caches !== 'undefined' && caches.default) {
       const hit = await caches.default.match(edgeCacheReq);
